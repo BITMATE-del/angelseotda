@@ -1,5 +1,5 @@
 // Staging-only migration. Keep existing Telegram identities and sessions intact.
-import {randomBytes,scryptSync} from "node:crypto";
+import {randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
 if (process.env.RAILWAY_ENVIRONMENT_NAME !== "staging" ||
     process.env.BACKEND_MODE !== "railway_postgres_staging" || !process.env.DATABASE_URL)
@@ -53,19 +53,41 @@ try {
    await tx`create index if not exists arena_message_actor on arena_messages(actor,at desc)`;
    const initial=process.env.ARENA_ADMIN_INITIAL_PASSWORD;
    if(initial){
-     const [found]=await tx`select a.id, o.account_id from public.angel_accounts a
-      left join public.arena_operators o on o.account_id=a.id where a.web_login='admin'`;
+     const [found]=await tx`select a.id, a.web_digest, o.account_id from public.angel_accounts a
+      left join public.arena_operators o on o.account_id=a.id where a.web_login='admin' for update of a`;
+     if(found && !found.account_id)throw Error("ADMIN_ALREADY_IN_USE");
+     // Keep the existing admin minimum and the web login maximum.
+     if(initial.length<20 || initial.length>128 || !initial.trim()){
+       if(!found)throw Error("INVALID_SEED");
+       console.warn("ADMIN_ENV_INVALID_LENGTH_OR_BLANK_KEEPING_EXISTING");
+       return;
+     }
+     const derive=salt=>scryptSync(initial,salt,64,{N:32768,r:8,p:3,maxmem:67108864});
+     const matches=value=>{
+       if(!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(value))return false;
+       const [salt,hash]=value.split(":");
+       return timingSafeEqual(derive(salt),Buffer.from(hash,"hex"));
+     };
+     if(found && matches(found.web_digest)){
+       console.log("ARENA_OPERATOR_CONFIRMED");
+       return;
+     }
+     const salt=randomBytes(16).toString("hex");
+     const digest=salt+":"+derive(salt).toString("hex");
      if(!found){
-       if(initial.length<20)throw Error("INVALID_SEED");
-       const salt=randomBytes(16).toString("hex");
-       const digest=salt+":"+scryptSync(initial,salt,64,{N:32768,r:8,p:3,maxmem:67108864}).toString("hex");
        const [a]=await tx`insert into public.angel_accounts(nickname,web_login,web_digest)
          values('admin','admin',${digest}) returning id`;
        await tx`insert into public.angel_wallets(account_id,balance) values(${a.id},0)`;
        await tx`insert into public.arena_operators(account_id) values(${a.id})`;
        console.log("ARENA_OPERATOR_CREATED");
-     }else if(!found.account_id)throw Error("ADMIN_ALREADY_IN_USE");
-     else console.log("ARENA_OPERATOR_CONFIRMED");
+     }else{
+       await tx`update public.angel_accounts set web_digest=${digest} where id=${found.id}`;
+       await tx`update public.angel_auth_sessions set revoked_at=now()
+         where account_id=${found.id} and revoked_at is null`;
+     }
+     const [saved]=await tx`select web_digest from public.angel_accounts where web_login='admin'`;
+     if(!matches(saved?.web_digest))throw Error("ADMIN_ENV_VERIFY_FAILED");
+     console.log("ADMIN_ENV_VERIFIED",found?"ROTATED":"CREATED");
    }
  });
  console.log("ARENA_WEB_READY");
