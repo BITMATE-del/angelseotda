@@ -6,7 +6,7 @@ import {Face} from "./Face";
 import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low} from "@/lib/game/arenaLow";
 
-type Player={id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
+type Player={idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
 type Table={log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 export function WebAdmin(){
@@ -31,6 +31,7 @@ export function WebTables({game}:{game:number}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
  const [chat,write]=useState(""),[messages,receive]=useState<any[]>([]),[muted,mute]=useState(false);
  const [invite,setInvite]=useState(()=>typeof window==="undefined"?"":location.hash.split("/")[2]??"");
+ const [auto,autoSet]=useState(()=>localStorage.getItem("arenaAutoReady")==="1");
  const [watch,observe]=useState(""),[note,info]=useState("");
  const [seconds,tick]=useState(60),delta=useRef(0),pending=useRef(false);
  const [rooms,set]=useState<Table[]|null>(null);
@@ -93,6 +94,11 @@ export function WebTables({game}:{game:number}){
    finally{sending.current=false;lock(false);void refresh()}
  }
  const over=room?.phase==="end";
+ useEffect(()=>{
+   if(!auto||!over||!owner)return;
+   const timer=setTimeout(()=>{if(!document.hidden)void act("reset")},12000);
+   return()=>clearTimeout(timer)
+ },[room?.turn,over,auto,owner]);
  const waiting=room?.phase==="wait";
  const quick=rooms?.find(t=>!t.locked&&!t.privateRoom&&t.phase==="wait"&&t.players.length<t.max);
  const watching=rooms?.find(t=>t.id===watch);
@@ -120,9 +126,10 @@ export function WebTables({game}:{game:number}){
       <h3>{room.title} · {phase(room.phase)}</h3>
       <p>{room.n}장 · {room.players.length}/{room.max}명</p>
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
-      {room.players.map((p,i)=><div className="aa-row" key={i}><b>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
-       <span>{over?(p.won?"승리 · ":"")+p.label:waiting?p.away?"자리 비움":p.ready||i===0?"준비 완료":"대기":p.done?"선택 완료":"선택 중"}{draw&&p.draws?.length?" · "+p.draws.join("/")+"장":""}</span>
+      {room.players.map((p,i)=><div className="aa-row" key={i}><b className={!p.done&&!waiting&&!over?"at-active":""}>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
+       <span>{over?(p.won?"승리 · ":"")+p.label:waiting?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||i===0?"준비 완료":"대기":p.done?"선택 완료":"선택 중"}{draw&&p.draws?.length?" · "+p.draws.join("/")+"장":""}</span>
        {!p.me&&<details className="at-person"><summary>메뉴</summary>
+        {p.idle&&waiting&&(owner||i===0)&&<button onClick={()=>{if(confirm("2분 이상 미접속한 참가자의 좌석을 비울까요?"))void act("idle",room.id,{other:p.id})}}>빈자리 정리</button>}
         {owner&&waiting&&<button onClick={()=>act("transfer",room.id,{other:p.id})}>방장 위임</button>}
         <button onClick={()=>aux({action:"link",other:p.id,kind:"friend"})}>친구 신청</button>
         <button onClick={()=>aux({action:"link",other:p.id,kind:"block"})}>차단</button>
@@ -136,6 +143,7 @@ export function WebTables({game}:{game:number}){
       <div className="aa-hand">{ordered(cards,sorted&&draw).map(id=><button key={id} aria-pressed={picked.includes(id)} disabled={busy||me?.done||!!(dori&&!dori.made)} onClick={()=>pick(picked.includes(id)?picked.filter(x=>x!==id):[...picked.slice(1-limit),id])}><Face id={id}/>{!draw&&<small>{doriMonthOf(id)}월</small>}</button>)}</div>
       {!me?.done&&<Hint game={game} cards={cards} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>} 
       <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button></>}
+      {owner&&<label><input style={{display:"inline",width:"auto",marginRight:8}} type="checkbox" checked={auto} onChange={e=>{autoSet(e.target.checked);localStorage.setItem("arenaAutoReady",e.target.checked?"1":"0")}}/>판 종료 12초 후 다음 판 준비</label>}
       <details className="at-chat"><summary>테이블 채팅 · {messages.length}</summary>
       <button onClick={()=>mute(!muted)}>{muted?"채팅 표시":"채팅 숨기기"}</button>
       {!muted&&<><div className="at-feed">{messages.slice(-15).reverse().map(m=><p key={m.id}><b>{m.name}</b>　{m.body}</p>)}</div>

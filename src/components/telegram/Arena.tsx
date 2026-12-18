@@ -136,7 +136,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       select(i<0?null:i);
       open(i>=0&&i<3&&tab==="rooms");
       if(i>=0)choose(i===1);
-      window.scrollTo(0,0);
+      if(slug==="games")requestAnimationFrame(()=>document.getElementById("games")?.scrollIntoView());else window.scrollTo(0,0);
     }
     sync();window.addEventListener("hashchange",sync);
     return ()=>window.removeEventListener("hashchange",sync);
@@ -149,7 +149,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
   },[Boolean(accountPanel)]);
   const current=game===null?null:games[game];
   return <main className="aa" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&!page?"aa-inner aa-lobby":"aa-inner"}>
-    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.portrait} {identity}</button></div></header>
+    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?.portrait}<span>{identity}</span></button></div></header>
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
     {page?(user?<Member page={page} user={user} key={page}/>:<div className="aa-box"><p>로그인 후 이용할 수 있어요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>):game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div>

@@ -10,12 +10,18 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
      const u=token?await getRailwaySession(token):null;
 
      const body=await request.text();
-     if(body.length>2048)return json({},413);
+     if(body.length>35000)return json({},413);
      const {arena}=await import("@/lib/railway/arena.server");
-     const input=JSON.parse(body);
+     let input;
+     try{input=JSON.parse(body)}catch{return json({},400)}
+     if(!input||typeof input.action!=="string"||(input.action!=="profile"&&body.length>2048))return json({},400);
+     if(input.action==="otherSessions"&&u&&token){
+       const {revokeOthers}=await import("@/lib/railway/session.server");
+       return json({count:await revokeOthers(u.id,token)});
+     }
      if(!u&&input?.action!=="lobby")return json({},401);
      const data=await arena(u!,input);
-     if(["create","ready","join","start","pick","leave","say","reset","away","tick","transfer","manage"].includes(input.action)){
+     if(["create","ready","join","start","pick","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
        const peers=(globalThis as any).__arenaPeers;
        if(peers)for(const [peer,game] of peers)if(game===input.game||input.action==="manage"){
          try{peer.send("refresh")}catch{peers.delete(peer)}
@@ -26,6 +32,9 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
      const msg=e instanceof Error?e.message:"";
      if(msg==="FORBIDDEN")return json({},403);
      if(["SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
+     if((e as any)?.code==="23505")return json({error:"TAKEN"},409);
+     const state=globalThis as any;
+     state.__arenaErrors=(state.__arenaErrors??0)+1;
      console.error("ARENA_REQUEST_FAILED",(e as any)?.code??"UNKNOWN");return json({},503);
    }
  }

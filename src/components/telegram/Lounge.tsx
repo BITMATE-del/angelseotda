@@ -32,6 +32,14 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
   try{set(await request({action:"staff",query:term}))}catch(e){show((e as Error).message)}
  }
  useEffect(()=>{void load()},[overview]);
+ useEffect(()=>{
+   const timer=setInterval(async()=>{
+    if(document.hidden)return;
+    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors)show("미처리 호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
+    catch{show("운영 서버와 연결을 확인해 주세요.")}
+   },30000);
+   return()=>clearInterval(timer)
+ },[]);
  async function save(key:string,value:string,other?:string){
    if(other&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
    try{await request({action:"manage",key,value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
@@ -44,7 +52,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  return <section className="at-panel">
  {message&&<p role="status">{message}</p>}
  {data&&<>
- <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
+ <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>서버 오류 {data.errors}건</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
  <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
@@ -72,6 +80,21 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
 
 export function Member({page,user}:{page:string,user:any}){
  const [data,set]=useState<any>(null),[message,show]=useState(""),[query,q]=useState(""),[period,periodSet]=useState("week"),[game,select]=useState(-1);
+ const [photo,setPhoto]=useState(user.photo??"");
+ async function photoFile(file?:File){
+   if(!file)return;
+   if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>5000000){show("5MB 이하의 JPG, PNG, WebP 파일을 선택하세요.");return}
+   try{
+    const image=await createImageBitmap(file);
+    const side=Math.min(image.width,image.height);
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=120;
+    canvas.getContext("2d")!.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,120,120);
+    image.close();
+    const uri=canvas.toDataURL("image/webp",.77);
+    if(!uri.startsWith("data:image/webp")||uri.length>=32000)throw Error();
+    setPhoto(uri)
+   }catch{show("이 파일을 읽을 수 없어요. 다른 사진을 선택하세요.")}
+ }
  const [alias,rename]=useState(user.nickname),[portrait,avatar]=useState(user.portrait||"♠");
  const [rest,restSet]=useState(()=>Number(localStorage.getItem("arenaRest")||0));
  async function load(){
@@ -96,7 +119,7 @@ export function Member({page,user}:{page:string,user:any}){
  {data?.rows.map((m:any)=>{
  const friend=m.relation==="friend"&&m.incoming==="friend";
  const link=(kind:string)=>send({action:"link",kind,other:m.id});
- return <div className="aa-box" key={m.id}><b>{m.portrait} {m.name}</b> · {m.online?"접속 중":"오프라인"}<p>{m.games}전 {m.wins}승 · {pct(m)} · {level(m.games*10+m.wins*5)}</p>
+ return <div className="aa-box" key={m.id}><b>{m.photo?<img className="at-profile" src={m.photo} alt=""/>:m.portrait} {m.name}</b> · {m.online?"접속 중":"오프라인"}<p>{m.games}전 {m.wins}승 · {pct(m)} · {level(m.games*10+m.wins*5)}</p>
  <div className="at-combos">{friend&&m.room&&<a href={"#"+slug[m.room.game]+"/rooms/"+m.room.id}>친구 방으로</a>}
  <button onClick={()=>link(m.relation?"remove":"friend")}>{m.relation==="block"?"차단 해제":friend?"친구 삭제":m.relation?"신청 취소":m.incoming?"친구 수락":"친구 신청"}</button>
  {m.relation!=="block"&&<button onClick={()=>link("block")}>차단</button>}</div></div>})}
@@ -106,16 +129,20 @@ export function Member({page,user}:{page:string,user:any}){
  <p>한국 시간 · 시즌은 분기별로 집계합니다. 공동 승리도 1승으로 계산해요.</p>
  {data?.rows.map((r:any,i:number)=><div key={i} className="aa-row"><b>{i+1}　{r.portrait} {r.name}</b><span>{r.wins}승 / {r.games}판 · {pct(r)}</span></div>)}
  {!data?.rows.length&&<p>아직 이 기간의 대전 기록이 없어요.</p>}</>:<>
- <div className="aa-box"><div className="at-tools"><b>{user.portrait} {user.nickname}</b><span>{level(xp)} · {xp} XP</span></div>
+ <div className="aa-box"><div className="at-tools"><b>{user.photo?<img className="at-profile" src={user.photo} alt=""/>:user.portrait} {user.nickname}</b><span>{level(xp)} · {xp} XP</span></div>
  <p>{total}전 {wins}승 · 최근 30판 최장 {best}연승</p><p>{total>=1?"첫 대전 달성":"첫 대전에 도전하세요"} {best>=3?" · 연승의 달인":""} {stats.length===3?" · 올라운더":""}</p>
  {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
- <details><summary>프로필 편집</summary><input maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
+ <details><summary>프로필 편집</summary>
+ <label>프로필 사진<input type="file" accept="image/jpeg,image/webp,image/png" onChange={e=>void photoFile(e.target.files?.[0])}/></label>
+ {photo&&<><img src={photo} className="at-profile" alt="프로필 미리보기"/><button type="button" onClick={()=>setPhoto("")}>사진 제거</button></>}
+ <label>닉네임</label><input maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
  <div className="at-combos">{["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].map(x=><button key={x} aria-pressed={portrait===x} onClick={()=>avatar(x)}>{x}</button>)}</div>
- <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait})}>프로필 저장</button></details>
+ <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait,photo})}>프로필 저장</button></details>
  <details><summary>최근 대전 다시 보기 · 최대 30판</summary>
  {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary><Replay {...x.details}/></details>)}
  {!matches.length&&<p>함께하기에서 한 판을 완료하면 기록이 남아요.</p>}</details>
- <details><summary>로그인 기록 · 한국 시간</summary>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
+ <details><summary>로그인 기록 · 한국 시간</summary><p>활성 로그인 {data?.active??0}개</p>
+ <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
  <Password/>
  <details><summary>휴식 알림</summary><div className="at-combos">{[0,30,60,90].map(x=><button key={x} aria-pressed={rest===x} onClick={()=>{localStorage.setItem("arenaRest",String(x));restSet(x);window.dispatchEvent(new Event("arena-rest"))}}>{x?x+"분":"끔"}</button>)}</div></details>
  <details><summary>고객센터 · 문의 및 답변</summary><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void send({action:"ticket",kind:"문의",body:new FormData(form).get("body")});form.reset()}}><input name="body" placeholder="문의 내용을 적어 주세요" maxLength={500} required/><button>접수</button></form>

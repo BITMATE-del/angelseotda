@@ -89,6 +89,16 @@ try{
    stage="history";
    check((await arena(a,{action:"history"},db)).matches.length===4);
    check((await arena(b,{action:"rank",period:"month",game:-1},db)).rows.length>0);
+   stage="extra";
+   check((await arena(a,{action:"history"},db)).active===1);
+   check((await arena(a,{action:"signals"},db)).calls>=0);
+   const temp=await arena(a,{action:"create",title:"idle",game:1},db);
+   await arena(b,{action:"join",game:1,id:temp.id},db);
+   await arena(b,{action:"away",game:1,id:temp.id},db);
+   await arena(a,{action:"transfer",game:1,id:temp.id,other:b.id},db);
+   await tx`update arena_people set seen=now()-interval '3 minutes' where id=${b.id}`;
+   check((await arena(a,{action:"idle",game:1,id:temp.id,other:b.id},db)).players.length===1);
+   await arena(a,{action:"leave",game:1,id:temp.id},db);
    stage="locked";
    const room=await arena(a,{action:"create",title:"QA",game:0,n:2,privateRoom:true,password:"QA123"},db);
    check(!(await arena(b,{action:"list",game:0},db)).rooms.some(r=>r.id===room.id));

@@ -28,7 +28,7 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
        ws.onerror=()=>resolve("error");
        ws.onclose=()=>resolve("closed")
      });
-     console.log("ARENA_WS",result);ws.close();
+     console.log("ARENA_WS",result);ws.close();if(result!=="hello")throw Error("SOCKET_CHECK_FAILED");
    }
    const started=Date.now();
    const lat=[];

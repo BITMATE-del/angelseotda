@@ -213,3 +213,59 @@
  .at-table .aa-hand{gap:2.5%}
  .aa .at-table{padding-inline:5%}
 }
+
+/* Preserve the play area above compact browser controls. */
+.aa[data-game]:not([data-game="home"]) header{margin-bottom:10px;padding:9px 0}
+.aa:not([data-game="home"]) nav{margin-bottom:8px}
+.aa:not([data-game="home"]) .aa-tabs{margin:5px 0}
+.aa:not([data-game="home"]) .aa-tabs button{padding:8px 0}
+.aa:not([data-game="home"]) .at-tools{margin:6px 0}
+.aa:not([data-game="home"]) .at-tools button{padding-block:7px}
+.aa .aa-practice{margin-top:10px;padding:16px 5%}
+.aa-practice .aa-hand{margin:12px auto 8px}
+.aa-practice .aa-hand>*{max-width:min(8.25vh,76px)}
+.aa-practice .aa-hand:has(i)>*{max-width:min(6.4vh,61px)}
+.aa-practice .aa-dealer i{width:58px;height:58px}
+.aa-practice p,.aa-practice h2{margin:5px 0}
+.aa-practice h2{font-size:22px}
+.aa-practice .aa-hand:has(button){margin-top:17px}
+.aa-practice .aa-go{margin-top:6px;padding:11px}
+.aa-practice .aa-hand small{margin-top:1px}
+.aa .aa-box .at-profile,.at-profile{width:54px;height:54px;border:2px solid var(--edge);border-radius:50%;object-fit:cover}
+.aa button.at-chip{border:1px solid #e0bd7c60;background:#302416;color:var(--edge);padding:8px 13px;border-radius:20px}
+.at-panel .aa-box .at-danger{color:#ffc5a7}
+.aa .aa-box .aa-go{margin:10px 0}
+.aa .at-table .aa-row:has(.at-active){border-left:2px solid var(--edge);padding-left:9px}
+.aa .at-table .aa-row .at-active{color:#ffe3ab}
+.aa .at-user button{display:flex;align-items:center;gap:6px}
+.aa .at-user button img,.aa-row .at-profile{width:26px;height:26px}
+.aa .at-user button span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.at-panel .aa-box .at-profile{display:inline-block;vertical-align:middle}
+.aa .at-user .aa-login{padding:6px 12px}
+.at-people{display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}
+.at-people span{text-align:center;padding:5px 9px;border-radius:18px;background:#14131190}
+.aa .aa-practice .aa-hand .aa-face{backface-visibility:hidden}
+.aa .at-table .aa-hand .aa-face{height:auto}
+.aa .at-table .aa-hand button{display:flex;flex-direction:column;align-items:center}
+.aa .at-table .aa-hand .aa-face{flex-shrink:0}
+.aa .aa-practice .at-result{letter-spacing:1px}
+@media(max-width:759px){
+ .aa footer a{padding:14px 0}
+ .aa-title small{font-size:10px}
+ .at-table .aa-hand>*{min-width:0}
+ .aa .at-table .aa-face{max-width:100%}
+ .at-panel form{flex-wrap:wrap}
+ .at-panel form>input{flex:1}
+ .aa-practice .aa-hand>*{max-width:min(8.8svh,64px)}
+ .aa-practice .aa-hand:has(i)>*{max-width:min(6.8svh,50px)}
+ .aa .at-table .aa-dealer i{width:50px;height:50px}
+ .aa .aa-practice .at-tools,.aa .aa-practice .at-combos{margin:7px 0}
+ .aa-lobby .aa-tile .aa-photo{background-position-y:30%}
+}
+@media(max-height:730px){
+ .aa:not([data-game="home"]) header{display:none}
+ .aa:not([data-game="home"]) nav{margin-top:10px}
+ .aa .at-table .aa-dealer i{width:42px;height:42px}
+ .aa-practice p{font-size:12px}
+ .aa-practice .aa-hand{margin:7px auto}
+}

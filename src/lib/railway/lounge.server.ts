@@ -17,12 +17,13 @@ export async function lounge(sql:any,u:any,b:any){
  }
  requireOk(id,"FORBIDDEN");
  if(action==="history"){
-   const [matches,stats,sessions,issues]=await Promise.all([
+   const [matches,stats,sessions,issues,active]=await Promise.all([
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
     sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins from arena_scores where member=${id} group by game`,
     sql`select at from arena_events where actor=${id} and action='login' order by at desc limit 10`,
-    sql`select at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`]);
-   return {matches,stats,sessions,issues};
+    sql`select at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
+    sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`]);
+   return {matches,stats,sessions,issues,active:active[0].n};
  }
  if(action==="rank"){
    const period=["week","month","quarter"].includes(b.period)?b.period:"month";
@@ -39,12 +40,14 @@ export async function lounge(sql:any,u:any,b:any){
    requireOk(["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].includes(b.portrait));
    const [duplicate]=await sql`select id from angel_accounts where id<>${id} and (lower(nickname)=lower(${alias}) or web_login=lower(${alias})) limit 1`;
    requireOk(!duplicate,"TAKEN");
-   await sql`update arena_people set alias=${alias},portrait=${b.portrait} where id=${id}`;
+   const photo=typeof b.photo==="string"?b.photo:"";
+   requireOk(!photo||photo.length<32000&&/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(photo));
+   await sql`update arena_people set photo=${photo},alias=${alias},portrait=${b.portrait} where id=${id}`;
    return {ok:true};
  }
  if(action==="people"){
    const q=text(b.query,30);
-   const rows=await sql`select a.id,coalesce(p.alias,a.nickname) as name,p.portrait,
+   const rows=await sql`select a.id,coalesce(p.alias,a.nickname) as name,p.portrait,p.photo,
     l.kind as relation,rev.kind as incoming,coalesce(p.seen>now()-interval '55 seconds',false) as online,
     (select count(*)::int from arena_scores where member=a.id) as games,
     (select count(*)::int from arena_scores where member=a.id and won) as wins,
@@ -93,6 +96,12 @@ export async function lounge(sql:any,u:any,b:any){
      return {ok:true};
    });
  }
+ if(action==="signals"){
+   const [op]=await sql`select role from arena_operators where account_id=${id}`;
+   requireOk(op,"FORBIDDEN");
+   const [pending]=await sql`select count(*)::int as calls from arena_cases where kind in ('호출','신고') and answer is null`;
+   return {calls:pending.calls,errors:(globalThis as any).__arenaErrors??0};
+ }
  if(action==="staff"||action==="manage"){
    const [op]=await sql`select role from arena_operators where account_id=${id}`;
    requireOk(op,"FORBIDDEN");
@@ -107,7 +116,7 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select key,value from arena_options`,
       sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`,
       sql`select (select count(*) from arena_people where seen>now()-interval '55 seconds') as online,(select count(*) from arena_web_tables where state->>'phase'='play' and touched>now()-interval '2 hours') as active,(select count(*) from arena_events where action='signup' and at>now()-interval '24 hours') as joined`]);
-     return {members,tickets,logs,history,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
+     return {errors:(globalThis as any).__arenaErrors??0,members,tickets,logs,history,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }
    const key=b.key,value=text(b.value,500),other=b.other;
    if(!["reply","quiet","close"].includes(key))requireOk(op.role==="owner","FORBIDDEN");

@@ -49,6 +49,8 @@ try {
    await tx`create table if not exists arena_messages(id bigint generated always as identity primary key,
      room uuid,actor uuid,body text, at timestamptz default now())`;
    await tx`create index if not exists arena_chat on arena_messages(room,id desc)`;
+   await tx`create index if not exists arena_online on arena_people(seen desc)`;
+   await tx`create index if not exists arena_message_actor on arena_messages(actor,at desc)`;
    const initial=process.env.ARENA_ADMIN_INITIAL_PASSWORD;
    if(initial){
      const [found]=await tx`select a.id, o.account_id from public.angel_accounts a

@@ -69,7 +69,7 @@ export async function createRailwaySession(initData: string) {
 export async function getRailwaySession(token: string, sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const rows = await sql`
-    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role, p.portrait
+    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role, p.portrait, p.photo
     from public.angel_auth_sessions s
     join public.angel_accounts a on a.id=s.account_id
     join public.angel_wallets w on w.account_id=a.id
@@ -82,7 +82,7 @@ export async function getRailwaySession(token: string, sql=db()) {
   const a = rows[0];
   if (!a) return null;
   return { id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
-    role:a['role']??null,login:a['web_login'],portrait:a['portrait']??'♠',nickname:String(a['nickname']), status:String(a['status']),
+    photo:a['photo']??"",role:a['role']??null,login:a['web_login'],portrait:a['portrait']??'♠',nickname:String(a['nickname']), status:String(a['status']),
     balance:String(a['balance']) };
 }
 
@@ -170,4 +170,11 @@ export async function changePassword(token:string,current:unknown,next:unknown){
     if(!result.length)throw Error("DENIED");
     await tx`update public.angel_auth_sessions set revoked_at=now() where account_id=${a.id} and revoked_at is null`;
  });
+}
+
+export async function revokeOthers(id:string,token:string){
+ const sql=db();
+ const rows=await sql`update angel_auth_sessions set revoked_at=now() where account_id=${id} and token_sha256<>${hashToken(token)}
+   and expires_at>now() and revoked_at is null returning account_id`;
+ return rows.length;
 }

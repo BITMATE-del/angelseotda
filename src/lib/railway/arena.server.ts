@@ -45,6 +45,12 @@ function update(t:Table,u:User,b:any){
    return;
  }
  check(p);
+ if(b.action==="idle"){
+   const target=t.players.find(x=>x.id===b.other);
+   check(target&&target!==p&&t.phase==="wait");
+   t.players=t.players.filter(x=>x!==target);
+   return;
+ }
  if(b.action==="leave"){
    t.players=t.players.filter(x=>x!==p);
    if(t.phase!=="wait")reset(t);
@@ -127,6 +133,11 @@ export async function arena(u:User,b:any,sql=database()){
      order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,(id::text=${invited}) desc,touched desc limit 60`;
    const rooms=rows.map(r=>view(r['id'],r['state'],u));
    const mine=rooms.find(r=>r.mine);
+   if(mine){
+     const seats=await sql`select id,seen>now()-interval '120 seconds' as present from arena_people
+       where id::text in (select jsonb_array_elements_text(${JSON.stringify(mine.players.map(x=>x.id))}::text::jsonb))`;
+     for(const x of mine.players)(x as any).idle=!seats.some(a=>a['id']===x.id&&a['present']);
+   }
    const messages=mine?(await sql`select m.id,m.body,m.at,coalesce(p.alias,a.nickname) as name,m.actor
     from arena_messages m join angel_accounts a on a.id=m.actor left join arena_people p on p.id=m.actor
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
@@ -162,6 +173,10 @@ export async function arena(u:User,b:any,sql=database()){
    if(b.action==="join"&&t.secret&&!t.players.some(p=>p.id===u.id)){
      const [salt,digest]=t.secret.split(":");
      if(typeof b.password!=="string"||b.password.length>32||(await hash(b.password,salt!,32) as Buffer).toString("hex")!==digest)throw Error("PASSWORD");
+   }
+   if(b.action==="idle"){
+     const [online]=await tx`select id from arena_people where id=${b.other} and seen>now()-interval '120 seconds'`;
+     check(!online&&t.players.some(x=>x.id===u.id)&&(t.players[0]?.id===u.id||t.players[0]?.id===b.other));
    }
    const was=t.phase;
    if(b.action==="tick"){
