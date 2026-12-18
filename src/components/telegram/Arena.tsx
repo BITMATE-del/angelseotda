@@ -5,9 +5,9 @@ import { compareHands, evaluateSutda2 } from "@/lib/game/sutda2Rules";
 import "./arena.css";
 
 const games = [
-  {name:"섯다", en:"SEOTDA", hint:"세 장 중 두 장을 선택하세요", art:["03-gwang","08-gwang"]},
-  {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요", art:["02-a","03-normal","05-a"]},
-  {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환", art:["0","14","28","42"]}
+  {name:"섯다", en:"SEOTDA", hint:"세 장 중 두 장을 선택하세요"},
+  {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요"},
+  {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환"}
 ];
 const rank = (id:string) => Number(id)%13+1;
 const suit = (id:string) => Math.floor(Number(id)/13);
@@ -76,7 +76,7 @@ function Practice({game}:{game:number}){
   }
   const verdict=over?result():null;
   return <article className="aa-practice">
-    <small>컴퓨터</small>
+    <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/><small>컴퓨터</small></div>
     <div className="aa-hand">{cpu.map(id=>over?<Face key={id} id={id}/>:<i key={id} className="aa-face"/>)}</div>
     <div aria-live="polite">{verdict?<><p>{verdict.other}</p><h2>{verdict.diff===0?"무승부":verdict.diff>0?"승리":"패배"}</h2><p>{verdict.me}</p></>:
       <><h2>{draw?["아침","점심","저녁"][step]:games[game]!.name}</h2>
@@ -95,14 +95,14 @@ export function Arena({children,choose,identity,busy}:{children:ReactNode;choose
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
   const current=game===null?null:games[game];
-  return <main className="aa"><div className="aa-inner">
-    <header><strong>ANGEL <em>ARENA</em></strong><small>{identity}</small></header>
-    {game===null?<><small>GAME LOBBY</small><h1>엔젤아레나</h1>
+  return <main className="aa"><div className={game===null?"aa-inner aa-lobby":"aa-inner"}>
+    <header><strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong><small>{identity}</small></header>
+    {game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div><div className="aa-grid">
       {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{select(i);choose(i===1)}}>
-        <small>0{i+1}　/　{g.en}</small><h2>{g.name}</h2>
-        <span>{i===2?"로우바둑이":"카드 연습"}　→</span>
-        <div className="aa-art" aria-hidden>{g.art.map((id,j)=><div key={id} style={{transform:"rotate("+((j-(g.art.length-1)/2)*15)+"deg)"}}><Face id={id}/></div>)}</div>
-      </button>)}
+        <span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>
+        <small>{g.en}</small><h2>{g.name}</h2>
+        <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
+      </button>)}</div>
       <p>로그인 없이 컴퓨터와 연습할 수 있어요</p></>:
       <><nav><button disabled={busy} onClick={()=>{open(false);select(null)}}>← 로비</button><b>{current?.name}</b><small>연습</small></nav>
       {game!==2&&<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>open(false)}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>open(true)}>텔레그램 대기방</button></div>}
