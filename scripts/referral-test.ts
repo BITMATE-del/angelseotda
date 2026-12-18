@@ -100,6 +100,16 @@ export async function verifyPartners(){
    assert.equal(results.poll[0].choice,2);assert.equal(results.rows[0].votes,1);
    await write(owner,"edit",{...event,...e,revision:1,ends:"2021-01-01T00:00:00Z"});
    await assert.rejects(write(m,"vote",{kind:"events",...e,choice:1}),/STALE/);
+   const daily=await write(owner,"create",{...event,category:"일일 달성",goal:1,seq:1});
+   const cup=await write(owner,"create",{...event,category:"토너먼트",goal:2,seq:4});
+   const progress=(a:any,x:any)=>community(sql,a,{action:"communityRead",kind:"events",id:x.id});
+   for(const day of [0,1])await t`insert into arena_scores(turn,member,game,won,label,details,at) values(${randomUUID()},${m.id},1,false,'QA','{}'::jsonb,now()-${day}::int*interval '24 hours')`;
+   assert.equal((await progress(m,daily)).rows[0].completed,1);
+   assert.equal((await progress(m,cup)).rows[0].completed,2);
+   assert.equal((await progress(p,cup)).rows[0].completed,0);
+   assert.equal((await progress(null,cup)).qualified,undefined);
+   assert((await progress(owner,cup)).qualified.some((x:any)=>x.login===m.web_login));
+   console.log("ARENA_GOALS_AND_BOARD_OK");
    console.log("ARENA_COMMUNITY_OK");
    throw rollback;
   })}catch(e){if(e!==rollback)throw e}

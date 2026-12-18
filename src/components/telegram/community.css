@@ -99,3 +99,38 @@
 }
 
 @media(min-width:900px) and (max-width:1100px){.aa.ar[data-game=home] .aa-inner:has(.ar-nav){max-width:1152px}.aa.ar[data-game=home] .ar-nav{gap:13px}.aa.ar .at-user>span{max-width:78px}}
+.cm-stairs{display:grid;gap:14px;position:relative;margin-top:18px}
+.cm .cm-stair{--bar:#00856b;background:#fff;border:1px solid #e3eaf0;border-radius:20px;display:flex;align-items:center;gap:22px;padding:22px 26px;text-align:left;box-shadow:0 4px 12px #193d5f05}
+.cm-stairs .cm-stair:nth-child(2){margin-left:3%;--bar:#2779cb}
+.cm-stairs .cm-stair:nth-child(3){margin-left:6%;--bar:#8052ca}
+.cm-stairs .cm-stair:nth-child(n+4){margin-left:9%}
+.cm .cm-stairs button.cm-stair:hover{border-color:var(--bar);transform:translateY(-2px)}
+.cm .cm-stair>i{display:grid;place-items:center;background:color-mix(in srgb,var(--bar) 12%,white);width:65px;height:65px;flex:none;border-radius:20px;color:var(--bar)}
+.cm-stepinfo{flex:1;min-width:0}
+.cm-stepinfo b{font-size:21px;letter-spacing:-.04em;display:block;margin:3px 0 12px}
+.aa.ar .cm-stepinfo small{font-size:12px;color:var(--bar);font-weight:750;letter-spacing:.025em}
+.cm-track{height:9px;border-radius:9px;background:#e8eef4;overflow:hidden}
+.cm-track>div{height:100%;background:var(--bar);border-radius:9px}
+.cm-count{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;font-size:13px;margin-top:7px}
+.aa.ar .cm .cm-count strong{font-family:inherit;font-size:14px;color:var(--bar);letter-spacing:0}
+.cm .cm-stair.cm-cup{--bar:#ffda88;background:linear-gradient(120deg,#132948,#234b73);color:white}
+.cm .cm-cup>i{background:#ffffff1f}
+.cm-cup .cm-track{background:#ffffff30}
+.cm-paper .cm-stair{margin:18px 0}
+.cm .cm-login,.cm-play{display:flex;gap:5px;align-items:center;color:#007861;font-size:14px;font-weight:700;margin:15px 0}
+.cm-stairs .cm-event{width:100%}
+@media(max-width:729px){
+.cm .cm-stair{padding:15px 12px;gap:10px;border-radius:16px}
+.cm .cm-stair>i{width:39px;height:39px;border-radius:12px}
+.cm .cm-stair>i svg{width:22px}
+.cm .cm-stair>svg{display:none}
+.cm .cm-stairs .cm-stair{margin-left:0}
+.cm .cm-stairs .cm-stair:nth-child(2){margin-left:5px}
+.cm .cm-stairs .cm-stair:nth-child(3){margin-left:10px}
+.cm .cm-stairs .cm-stair:nth-child(n+4){margin-left:15px}
+.cm-stepinfo b{font-size:17px}
+.aa.ar .cm .cm-count strong,.cm-count{font-size:12px}
+.cm .cm-tools{gap:7px}
+.cm .cm-tools>div{gap:3px}
+.cm .cm-tools button{padding-inline:9px}
+}
