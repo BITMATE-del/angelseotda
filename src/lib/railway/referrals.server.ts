@@ -30,29 +30,7 @@ export async function migrateReferrals(db:any){
    alter table arena_trial_splits add column cut int generated always as
     (case when pot_milli is null then fee*rate else (fee::bigint*pot_milli/33)::int end) stored;
  end if;
- end; $migration// Staging only. All allocations are non-redeemable simulation data, in hundredths of a point.
-export async function migrateReferrals(db:any){
- await db.begin(async(t:any)=>{
- await t`create table if not exists arena_partners(
-  partner uuid primary key references angel_accounts(id),code text unique not null check(code ~ '^[A-Z0-9_]{4,20}$'),
-  rate int not null check(rate between 0 and 100),enabled boolean not null default true, revision int not null default 1)`;
- await t`create table if not exists arena_referrals(
-  member uuid primary key references angel_accounts(id),partner uuid not null references arena_partners(partner),
-  joined timestamptz not null default now(),check(member<>partner))`;
- await t`create index if not exists arena_referrals_partner on arena_referrals(partner)`;
- await t`create table if not exists arena_trial_splits(
-  turn uuid primary key,at timestamptz not null default now(),game int not null,partner uuid references arena_partners(partner),
-  fee int not null check(fee>=0),rate int not null check(rate between 0 and 100),cut int generated always as (fee*rate) stored,
-  check(partner is not null or rate=0))`;
- await t`create index if not exists arena_trial_by_partner on arena_trial_splits(partner,at desc)`;
- await t`create unique index if not exists arena_ref_member_pair on arena_referrals(member,partner)`;
- await t`alter table arena_trial_splits add column if not exists winner_id uuid`;
- await t`do $block$ begin
- if not exists (select 1 from pg_constraint where conrelid='arena_trial_splits'::regclass and conname='arena_ref_winner_pair') then
- alter table arena_trial_splits add constraint arena_ref_winner_pair foreign key(winner_id,partner) references arena_referrals(member,partner) not valid;
- end if;
- end; $block$`;
-;
+ end; $migration$`;
  await t`create or replace function arena_guard_trial_partner() returns trigger language plpgsql as $guard$
  begin
  if new.partner is not null and (new.winner_id is null or not exists (
