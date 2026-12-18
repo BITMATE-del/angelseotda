@@ -34,7 +34,9 @@ export function WebAdmin(){
  useEffect(()=>{void refresh()},[]);
  return <main className="aa"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>운영 현황</strong><button onClick={refresh}>새로고침</button></header>
-  {error?<p role="alert">{error}</p>:!data?<p>조회 중…</p>:<>
+  {error?<div className="aa-box"><h2>관리자 로그인이 필요합니다</h2>
+   <p role="alert">{error.startsWith("로그인")?"운영 계정으로 로그인하면 회원 수와 방 현황을 확인할 수 있어요.":error}</p>
+   <a className="aa-go block text-center mt-4" href="/?login=admin">로비에서 로그인</a></div>:!data?<p>조회 중…</p>:<>
   <h2>전체 회원 {data.summary.total}명 · 웹 가입 {data.summary.web}명</h2>
   <p>최근 2시간 내 활동한 웹 연습방 · 최대 100개</p>
   {data.tables.map((t,i)=><div className="aa-row" key={i}><b>{["섯다","도리짓고땡","바둑이"][t.game]} · {t.title}</b><span>{phase(t.phase)} · {t.seats}명</span></div>)}

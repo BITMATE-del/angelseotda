@@ -95,6 +95,7 @@ export function RailwayTelegramPreview() {
   const [showAccount,setShowAccount]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
+    if(new URLSearchParams(window.location.search).get("login")==="admin")setShowAccount(true);
     fetch("/api/public/railway-auth",{cache:"no-store",signal:controller.signal})
       .then(async r=>{
         if(r.status===401){setScreen("outside");return}
@@ -118,6 +119,7 @@ export function RailwayTelegramPreview() {
       if(!r.ok)throw Error(r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
       const {account:member}=await r.json();
       setAccount(member);setScreen("ready");setShowAccount(false);
+      if(member.nickname==="admin"&&new URLSearchParams(location.search).get("login")==="admin")location.replace("/admin");
     }catch(e){setMessage(e instanceof Error?e.message:"로그인에 실패했습니다.")}
     finally{setBusy(false)}
   }

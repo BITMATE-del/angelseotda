@@ -17,5 +17,8 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
      console.log("ARENA_HTTP",path,r.status);
      if(r.status!==status)throw Error("HTTP_CHECK_FAILED");
    }
+   const wrong=await fetch(base+"/api/public/arena",{method:"POST",headers:{origin:"https://invalid.example","content-type":"application/json"},body:"{}"});
+   if(wrong.status!==403)throw Error("ORIGIN_GUARD");
+   console.log("ARENA_ORIGIN_CHECK_OK");
  }finally{app.kill()}
 }

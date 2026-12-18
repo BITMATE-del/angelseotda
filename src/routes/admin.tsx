@@ -83,7 +83,7 @@ import { cn } from "@/lib/utils";
 import { GAME_ROOM_COLUMNS } from "@/lib/rooms/roomColumns";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({
+  head: () => import.meta.env["VITE_RAILWAY_TELEGRAM_PREVIEW"]==="true"?{meta:[{title:"운영 현황 | 엔젤아레나"},{name:"robots",content:"noindex, nofollow"},{name:"description",content:"엔젤아레나 운영 화면"}]}:({
     meta: [
       { title: "운영 콘솔 · 엔젤섯다 ANGEL SUTDA" },
       { name: "description", content: "회원·포인트·충전출금·게임 운영을 처리하는 엔젤섯다 관리자 콘솔." },

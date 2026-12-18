@@ -32,6 +32,10 @@ try{
    }
    const [a,b]=members;
    stage="operator";
+   const [operator]=await tx`select a.id from public.angel_accounts a join public.arena_operators o on o.account_id=a.id where a.web_login='admin' and a.status='ACTIVE'`;
+   check(operator);
+   const snapshot=await arena({id:operator.id,nickname:"admin"},{action:"overview"},db);
+   check(snapshot.summary.web>=3);
    await arena(a,{action:"overview"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
    await tx`insert into public.arena_operators(account_id) values(${a.id})`;
    check((await arena(a,{action:"overview"},db)).summary.web>=2);
