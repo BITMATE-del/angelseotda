@@ -15,7 +15,7 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const me=r.players.find((p:any)=>p.me),f=r.flow,wait=r.phase==="wait",end=r.phase==="end";
  const slots=({6:[0,1,2,3,4,5],4:[0,1,3,5],3:[0,2,4],2:[0,3]} as any)[r.max];
  const turn=r.players.find((p:any)=>p.pos===f?.turnSeat);
- return <div className="felt" aria-label="게임 테이블">
+ return <div className="felt" data-playing={!!(f&&!end)} aria-label="게임 테이블">
  {slots.map((slot:number,i:number)=>{
    const pos=((me?.pos??1)-1+i)%r.max+1,p=r.players.find((x:any)=>x.pos===pos);
    const cls="chair chair"+slot;
@@ -50,8 +50,8 @@ export function Decision({room:r,send,busy}:any){
  const match=dori&&me.hand.length===5?validateDoriMake(me.hand,me.selected??picked):null;
  const pairCards=pair?picked:me.hand;
  return <div className="decision">
- <div className="decision-title">{title} {match?.ok&&<b>{match.hand?.label} · {match.makeTotal}짓기</b>} {pairCards.length===2&&!me.folded&&(!squeeze||me.done)&&<b>{evaluateSutda2(pairCards).name}</b>}</div>
- <div className="mycards">{me.hand.map((id:string,i:number)=>{
+ <div className="decision-title"><span>{me.pos}번 · 나 {pts(me.credit)}</span>　{title} {match?.ok&&<b>{match.hand?.label} · {match.makeTotal}짓기</b>} {pairCards.length===2&&!me.folded&&(!squeeze||me.done)&&<b>{evaluateSutda2(pairCards).name}</b>}</div>
+ <div className="mycards" aria-label="내 자리의 패">{me.hand.map((id:string,i:number)=>{
    const back=squeeze&&!me.done&&i===1;
    return <button key={id} disabled={!!(make&&!combos?.made)||!enabled&&!(back&&!busy&&!me.folded)} aria-pressed={(me.selected??picked).includes(id)} aria-label={back?"두 번째 패 쪼기":undefined}
      onClick={()=>back?send("pick",{pick:[]}):set(picked.includes(id)?picked.filter(x=>x!==id):[...picked,id].slice(-limit))}>

@@ -53,3 +53,45 @@
  .aa.ar .mycards button{width:42px}
  .aa.ar .mycards,.aa.ar .movebar{margin:5px auto}
 }
+.aa.ar .seat-table:before{display:none}
+.aa.ar .aa-inner:has(.seat-table) footer{position:static;margin-top:20px;border-radius:16px}
+.aa.ar .aa-inner:has(.decision)>header,.aa.ar .aa-inner:has(.decision)>.aa-tabs,.aa.ar .seat-table:has(.decision)>.aa-tabs{display:none}
+.aa.ar .aa-inner:has(.seat-table){padding-block:0 16px}
+.aa.ar .seat-table .felt[data-playing=true]{height:clamp(416px,57dvh,560px);margin-bottom:0}
+.aa.ar .felt[data-playing=true] .mine{display:none}
+.aa.ar .felt[data-playing=true] .felt-center{top:43%;gap:1px}
+.aa.ar .felt[data-playing=true] .chair3{top:14%}
+.aa.ar .felt[data-playing=true] .chair1,.aa.ar .felt[data-playing=true] .chair5{top:62%}
+.aa.ar .decision{position:relative;display:flex;flex-direction:column;margin-top:-138px;pointer-events:none}
+.aa.ar .decision>*{pointer-events:auto}
+.aa.ar .decision .mycards{order:-1;margin:0 auto;height:126px;pointer-events:none}
+.aa.ar .decision .mycards button{pointer-events:auto;width:62px}
+.aa.ar .decision .decision-title{margin-top:20px;padding:3px 0;font-size:14px}
+.aa.ar .decision-title span{color:#93e9ce}
+.aa.ar .decision .movebar{width:100%;margin:6px auto}
+.aa.ar .decision .at-tools{justify-content:center;gap:10px}
+.aa.ar .decision .aa-go{max-width:320px}
+.aa.ar .seat-table .decision .at-combos{justify-content:center}
+@media(max-height:830px),(max-width:640px){
+ .aa.ar .felt[data-playing=true] .felt-center .aa-dealer i{width:32px;height:32px;margin:0 0 4px}
+ .aa.ar .seat-table .felt[data-playing=true]{height:clamp(356px,51dvh,420px)}
+ .aa.ar .felt[data-playing=true] .chair3{top:16%}
+ .aa.ar .felt[data-playing=true] .felt-center{top:47%;font-size:12px}
+ .aa.ar .felt[data-playing=true] .felt-center span{font-size:11px}
+ .aa.ar .decision{margin-top:-107px}
+ .aa.ar .decision .mycards{height:98px}
+ .aa.ar .decision .mycards button{width:clamp(38px,13vw,48px)}
+ .aa.ar .decision .decision-title{font-size:13px;margin-top:14px}
+ .aa.ar .felt[data-playing=true] .chair1,.aa.ar .felt[data-playing=true] .chair5{top:56%}
+ .aa.ar .felt[data-playing=true] .chair2,.aa.ar .felt[data-playing=true] .chair4{top:21%}
+ .aa.ar .felt[data-playing=true] .chair strong{font-size:13px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .aa.ar .seat-table .felt[data-playing=true]{height:248px}
+ .aa.ar .felt[data-playing=true] .chair3{top:19%}
+ .aa.ar .felt[data-playing=true] .chair1,.aa.ar .felt[data-playing=true] .chair5{top:74%}
+ .aa.ar .felt[data-playing=true] .felt-center{top:51%}
+ .aa.ar .decision .mycards{height:87px}
+ .aa.ar .decision{margin-top:-92px}
+ .aa.ar .decision .mycards button{width:39px}
+}
