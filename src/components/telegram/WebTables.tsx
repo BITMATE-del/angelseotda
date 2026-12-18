@@ -1,3 +1,4 @@
+import {DealerPortrait} from "./DealerPortrait";
 import {request} from "./requests";
 import {Password,Staff} from "./Lounge";
 import {Hint,ordered,sound,Replay,useLive} from "./PlayTools";
@@ -27,7 +28,7 @@ export function WebAdmin(){
  </div></main>
 }
 
-export function WebTables({game}:{game:number}){
+export function WebTables({game,dealer}:{game:number;dealer?:string}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
  const [chat,write]=useState(""),[messages,receive]=useState<any[]>([]),[muted,mute]=useState(false);
  const invite=typeof window==="undefined"?"":location.hash.split("/")[2]??"";
@@ -121,7 +122,7 @@ export function WebTables({game}:{game:number}){
     {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {t.n}장 · {t.players.length}/{t.max}명</p></div>
       {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>join(t)}>{t.players.length>=t.max?"만석":"입장"}</button>}</div>)}</>:
     <div className="aa-box at-table">
-      <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/>
+      <div className="aa-dealer"><DealerPortrait game={game} custom={dealer}/>
       {room.phase==="play"&&<b className="at-clock" style={{background:"conic-gradient(#e7c184 "+seconds*6+"deg,#ffffff15 0)"}}><span>{seconds}</span></b>}</div>
       <h3>{room.title} · {phase(room.phase)}</h3>
       <p>{room.n}장 · {room.players.length}/{room.max}명</p>

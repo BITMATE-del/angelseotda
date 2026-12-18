@@ -1,3 +1,4 @@
+import {DealerPortrait} from "./DealerPortrait";
 import {ArenaArt,Sections} from "./ArenaArt";
 import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound} from "lucide-react";
 import {Hint,ordered,sound,Tools,Replay} from "./PlayTools";
@@ -24,7 +25,7 @@ function deal(game:number,count=3){
   return {mine:deck.splice(0,n),cpu:deck.splice(0,n),deck,step:0};
 }
 
-function Practice({game,guest}:{game:number;guest:boolean}){
+function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}){
   const [count,mode]=useState(3);
   const [sorted,sort]=useState(false);
   const [last,setLast]=useState<any>(null);
@@ -74,7 +75,7 @@ function Practice({game,guest}:{game:number;guest:boolean}){
   }
   return <>{game===0&&<div className="aa-tabs">{[2,3].map(n=><button key={n} aria-pressed={n===count} onClick={()=>{if(count!==n)again(n)}}>{n}장 섯다</button>)}</div>}
   <article className="aa-practice at-table">
-    <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/><small>컴퓨터{draw&&exchanges.length?" · "+exchanges.join("/")+"장 교환":""}</small></div>
+    <div className="aa-dealer"><DealerPortrait game={game} custom={dealer}/><small>컴퓨터{draw&&exchanges.length?" · "+exchanges.join("/")+"장 교환":""}</small></div>
     <div className="aa-hand">{cpu.map(id=>over?<Face key={id} id={id}/>:<i key={id} className="aa-face"/>)}</div>
     <div aria-live="polite">{verdict?<><p>{verdict.other}</p><h2 className="at-result">{verdict.diff===0?"무승부":verdict.diff>0?"승리":"패배"}</h2><p>내 패 · {verdict.me}</p><small>{draw?"유효한 카드 수가 같으면 높은 숫자부터 비교합니다.":game===1?"같은 족보는 짓기 합을 비교합니다.":"특수패 상성을 반영한 결과입니다."}</small></>:
       <><h2>{draw?["아침","점심","저녁"][step]:games[game]!.name}</h2>
@@ -180,7 +181,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       <Tools game={game}/>
       {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
       {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>2~{[6,4,3][game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
-      {rooms?signedIn?<><WebTables key={game} game={game}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:<Practice key={game} game={game} guest={!signedIn}/>}</>}
+      {rooms?signedIn?<><WebTables key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     <footer><Sections active={active}/></footer>
     </div></main>
 }

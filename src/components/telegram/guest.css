@@ -18,7 +18,7 @@
 .gh .gh-games button{padding:18px 0 14px;display:flex;align-items:center;flex-direction:column;position:relative;background:#f6f8fb;border-radius:17px;box-shadow:inset 0 0 0 1px #edf0f5;color:#1d3048}
 .gh .gh-games button:hover{background:#eef4f8}
 .gh .gh-games button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #00a784;background:#f0fcf8}
-.gh-games :is(i,img){display:block;width:65px;height:65px;border-radius:50%;background:url(/brand/arena-hosts.webp) no-repeat 0 26%/300% auto;object-fit:cover;object-position:50% 26%;margin-bottom:10px}
+.gh-games .ar-portrait{display:block;width:65px;height:65px;border-radius:50%;margin-bottom:10px}
 .gh-games button>svg{position:absolute;right:10px;top:10px;border-radius:50%;background:#009a7a;color:#fff;padding:3px;stroke-width:3}
 .gh-games b,.gh-step b{font-size:17px;letter-spacing:-.045em}
 .gh-games span{display:flex;align-items:center;gap:5px;color:#687790;font-size:13px;margin-top:2px}
@@ -60,7 +60,7 @@
 .gh .gh-cta button+button{padding-inline:14px}
 .gh-games{gap:7px}
 .gh .gh-games button{padding:14px 0 11px;border-radius:13px}
-.gh-games :is(i,img){width:52px;height:52px;margin-bottom:6px}
+.gh-games .ar-portrait{width:52px;height:52px;margin-bottom:6px}
 .gh-games button>svg{top:6px;right:5px}
 .gh-games b,.gh-step b{font-size:15px}
 .gh .gh-layout p{font-size:13px}

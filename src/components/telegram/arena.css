@@ -21,7 +21,7 @@
 .aa-title small:after{transform:scaleX(-1)}
 .aa-title h1{margin:4px 0 18px;font-size:26px;letter-spacing:1px}
 .aa-grid{display:grid;gap:14px}
-.aa-photo{display:block;background-image:url('/brand/arena-hosts.webp');background-size:300% auto;background-position-y:29%;background-repeat:no-repeat}
+.aa-photo{display:block;background-image:var(--arena-portraits);background-size:300% auto;background-position-y:29%;background-repeat:no-repeat}
 .aa-tile{--tone:#340f19;position:relative;isolation:isolate;overflow:hidden;border-radius:17px;border:1px solid #bd93616e;text-align:left;width:100%;aspect-ratio:2.25;padding-left:7%;background:radial-gradient(ellipse at left,var(--tone),#0a090a);box-shadow:0 10px 24px #0005;transition:border-color .25s}
 .aa-tile:nth-child(2){--tone:#08332e}
 .aa-tile:nth-child(3){--tone:#142747}
@@ -487,9 +487,13 @@
 @media(prefers-reduced-motion:reduce){.aa.ar *{transition:none!important;animation:none!important}}
 
 .aa.ar .ar-hero small{color:#007864;letter-spacing:.16em}.aa.ar .ar-card small{color:var(--t);letter-spacing:.13em}.ar .ar-hero,.ar .aa-grid{width:100%}.ar[data-game=home] .at-panel a.text-gold{color:#007860}.ar header .ar-nav{z-index:1}
-/* Lounge-only triptych. Account avatars and uploaded dealer overrides are independent. */
+/* Shared default artwork, separate square face crops. */
+.aa.ar{--arena-portraits:url('/brand/lounge-summer.webp?v=2')}
+.aa.ar .ar-portrait{display:block;flex:none;border-radius:50%;overflow:hidden;background-image:var(--arena-portraits);background-position-y:0;background-size:570% auto;background-repeat:no-repeat}
+.aa.ar .ar-portrait>img{width:100%;height:100%;object-fit:cover;object-position:50% 26%;border-radius:inherit}
+.aa.ar .ar-portrait>img[hidden]{display:none}
 .aa.ar .ar-card .aa-tile span.aa-photo{
- background-image:url('/brand/lounge-summer.webp?v=2');
+ background-image:var(--arena-portraits);
  background-size:300% auto;background-position-y:0;
  mask-image:linear-gradient(90deg,transparent,#000 31%);
 }
