@@ -41,3 +41,5 @@ for(const [game,n,max] of [[0,2,6],[0,3,6],[1,5,4],[2,4,3]])for(let round=0;roun
 }
 console.log("ARENA_FEE_MODEL",JSON.stringify({sums,free}));
 console.log("ARENA_FULL_1000_OK");
+import {verifyPartners} from "./referral-test";
+verifyPartners().catch(e=>{console.error("ARENA_PARTNER_FAILED",e.code??e.name,e.constraint_name??"",e.column_name??"",String(e.message).slice(0,100));process.exitCode=1});

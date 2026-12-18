@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/public/railway-auth")({
           return json({ok:true,account},200,{"Set-Cookie":cookieHeader(token)});
         }catch(error){
           const reason=error instanceof Error?error.message:"";
+          if(reason==="REFERRAL")return json({error:"REFERRAL"},422);
           const status=reason==="TAKEN"?409:reason==="LIMIT"?429:reason==="INPUT"?400:reason==="DENIED"?401:503;
           return json({error:"WEB_AUTH_FAILED"},status);
         }

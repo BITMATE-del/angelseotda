@@ -1,3 +1,4 @@
+import {split} from "./referrals.server";
 import {lounge} from "./lounge.server";
 import {scrypt as derive,randomBytes} from "node:crypto";
 import {promisify} from "node:util";
@@ -199,6 +200,7 @@ export async function arena(u:User,b:any,sql=database()){
      update(t,u,b);
    }
    if(was==="play"&&t.phase==="end"){
+     await split(tx,t);
      const details={trial:t.trial,log:t.log??[],players:t.players.map(p=>({name:p.name,hand:p.hand,chosen:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of t.players)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;

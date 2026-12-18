@@ -1,3 +1,4 @@
+import {Referrals} from "./Referrals";
 import {useEffect,useState} from "react";
 import {request} from "./requests";
 import {Replay} from "./PlayTools";
@@ -53,7 +54,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {message&&<p role="status">{message}</p>}
  {data&&<>
  <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>서버 오류 {data.errors}건</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
- <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
@@ -66,6 +67,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button onClick={()=>save("close","",t.id)}>종료</button></div>)}
  {!overview.tables.length&&<p>열린 방이 없습니다.</p>}</>}
  {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname}<p>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
+ {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
  {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 실제 차감 없음</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
@@ -136,6 +138,7 @@ export function Member({page,user}:{page:string,user:any}){
  <div className="aa-box" style={{borderColor:frame}}><div className="at-tools"><b>{user.photo?<img className="at-profile" style={{borderColor:frame}} src={user.photo} alt=""/>:user.portrait} {user.nickname} {badges.includes(bestTitle)?" · "+bestTitle:""}</b><span>{level(xp)} · {xp} XP</span></div>
  <p>{total}전 {wins}승 · 최근 30판 최장 {best}연승</p><p>{total>=1?"첫 대전 달성":"첫 대전에 도전하세요"} {best>=3?" · 연승의 달인":""} {stats.length===3?" · 올라운더":""}</p>
  {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
+ <Referrals/>
  <details><summary>업적 · 칭호 · 테두리</summary><p>대전 10 XP, 승리 시 5 XP 추가 · 칭호와 테두리는 이 기기에 저장됩니다.</p>
  <div className="at-combos">{badges.map(x=><button key={x} aria-pressed={bestTitle===x} onClick={()=>{mark(x);localStorage.setItem("arenaBadge-"+user.id,x)}}>{x}</button>)}</div>
  <div className="at-combos">{["#d8b56e","#5ae1af","#e68697","#bfd7fb"].map((x,i)=><button key={x} style={{borderColor:x}} onClick={()=>{setFrame(x);localStorage.setItem("arenaFrame-"+user.id,x)}}>{["골드","에메랄드","루비","실버"][i]}</button>)}</div></details>
@@ -177,7 +180,7 @@ function Economics({rows:all}:{rows:any[]}){
  <p>1인 1,000P 기준 · 단독 승리 시 최종 팟에서 {model==="2"?"3.3%":"1% (최대 60P)"}를 한 번 계산합니다. 공동 승리·무승부·취소 시 수수료는 없습니다. 잔액과 매출에 반영되지 않습니다.</p>
  {games.map((name,i)=>{const r=rows.find(x=>Number(x.game)===i);return <div className="aa-row" key={name}><div><b>{name} · {fmt(+r?.n||0)}판</b><p>면제 {r?.free??0}판 · 모의 팟 {fmt(+r?.pot||0)}P · 오늘 {fmt(+r?.today||0)}P</p></div><strong>{fmt(+r?.fee||0)}P</strong></div>})}
  <hr style={{margin:"20px 0",opacity:.3}}/>
- <h3>월 손익 계산기 · 선택형 상품</h3>
+ <h3>월 손익 계산기 · 선택형 상품 (총판 설정과 별도)</h3>
  <p>가정값이며 입력값은 저장되지 않습니다. 추천 매출에서 변동비를 뺀 뒤 총판 몫을 계산합니다. 포인트는 제외합니다.</p>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,190px),1fr))",gap:12,margin:"14px 0"}}>
  {["월 고정비 (원)","결제자당 월매출 (원)","환불·결제 등 변동비율 (%)","추천코드 매출 비중 (%)","총판 배분율 (%)","월 결제자 수 (명)"].map((label,i)=><label key={label}>{label}<input style={{display:"block",width:"100%",padding:10,background:"#101923",color:"#fff",border:"1px solid #64717a",borderRadius:8}} type="number" min="0" step={i>=2&&i<=4?"any":"1"} value={input[i]} onChange={e=>set(input.map((x,j)=>i===j?e.target.value:x))}/></label>)}

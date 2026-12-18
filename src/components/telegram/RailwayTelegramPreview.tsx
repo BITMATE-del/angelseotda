@@ -99,7 +99,7 @@ export function RailwayTelegramPreview() {
     if(new URLSearchParams(window.location.search).get("login")==="admin")setShowAccount(true);
     fetch("/api/public/railway-auth",{cache:"no-store",signal:controller.signal})
       .then(async r=>{
-        if(r.status===401){setScreen("outside");return}
+        if(r.status===401){setScreen("outside");if(new URLSearchParams(window.location.search).get("ref")){setSignup(true);setShowAccount(true)}return}
         if(!r.ok)throw Error();
         const data=await r.json();
         if(!data.account)throw Error();
@@ -116,8 +116,8 @@ export function RailwayTelegramPreview() {
     setBusy(true);setMessage("");
     try{
       const r=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action:signup?"signup":"login",login:data.get("login"),password:data.get("password")})});
-      if(!r.ok)throw Error(r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
+        body:JSON.stringify({action:signup?"signup":"login",login:data.get("login"),referral:signup?data.get("referral"):undefined,password:data.get("password")})});
+      if(!r.ok)throw Error(r.status===422?"사용할 수 없는 추천코드예요. 확인하거나 비워 주세요.":r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
       const {account:member}=await r.json();
       setAccount(member);setScreen("ready");setShowAccount(false);
       if(member.role&&new URLSearchParams(location.search).get("login")==="admin")location.replace("/admin");
@@ -315,6 +315,7 @@ export function RailwayTelegramPreview() {
       <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>
       <label>비밀번호<input type="password" name="password" required minLength={8} maxLength={128} placeholder="8자 이상" autoComplete={signup?"new-password":"current-password"}/></label>
       {signup&&<label>비밀번호 확인<input type="password" name="confirm" required autoComplete="new-password"/></label>}
+      {signup&&<label>추천코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="없으면 본사 직속" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후 변경 불가 · 모의 수수료 배분용, 추가 부담 없음</small></label>}
       <button disabled={busy} className="aa-go">{busy?"처리 중…":signup?"가입하고 시작하기":"로그인"}</button>
       <button type="button" disabled={busy} onClick={()=>{setSignup(!signup);setMessage("")}}>{signup?"기존 계정으로 로그인":"회원가입"}</button>
     </form>}

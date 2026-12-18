@@ -1,3 +1,4 @@
+import {attach} from "./referrals.server";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
 import { findOrCreateRailwayTelegramAccount } from "./accounts.server";
@@ -138,6 +139,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
           on conflict(web_login) do nothing returning id`;
         if(!created)throw Error("TAKEN");
         id=created.id;
+        await attach(tx,id,data.referral);
         await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
       }

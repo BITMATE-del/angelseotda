@@ -1,3 +1,4 @@
+import {referrals} from "./referrals.server";
 function requireOk(ok:unknown,msg="STALE"){if(!ok)throw Error(msg)}
 const text=(value:unknown,max=140)=>typeof value==="string"?value.trim().slice(0,max):"";
 const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f-]{36}$/.test(v);
@@ -16,6 +17,7 @@ export async function lounge(sql:any,u:any,b:any){
    return {options,counts,authenticated:!!id};
  }
  requireOk(id,"FORBIDDEN");
+ if(action==="partners"||action==="myPartner")return referrals(sql,id,b);
  if(action==="history"){
    const [matches,stats,sessions,issues,active,results]=await Promise.all([
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
