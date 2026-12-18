@@ -9,53 +9,9 @@
 import postgres from "postgres";
 import { isRoomUuid } from "./rooms.server";
 
-export const PREVIEW_ACTIONS = ["die","check","call","ping","ttadang","half","quarter","all_in"] as const;
-export type PreviewBetAction = typeof PREVIEW_ACTIONS[number];
-const MAX_UNITS = 999_999_999_999_999_999n; // < numeric(20,3) and avoids huge payloads
-const VALID = /^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/;
-
-export function toMilli(value:string):bigint {
-  if (!VALID.test(value)) throw new Error("INVALID_BET_AMOUNT");
-  const [whole,frac=""] = value.split(".");
-  const v=BigInt(whole!)*1000n+BigInt(frac.padEnd(3,"0"));
-  if (v>MAX_UNITS) throw new Error("INVALID_BET_AMOUNT");
-  return v;
-}
-export function fromMilli(value:bigint):string {
-  if (value<0n) throw new Error("INVALID_BET_AMOUNT");
-  const whole=value/1000n, fraction=(value%1000n).toString().padStart(3,"0");
-  return whole.toString()+"."+fraction;
-}
+import {PREVIEW_ACTIONS,fromMilli,toMilli,previewAdditionalAmount,type BetSample} from "../game/arenaSeotda";
+export {PREVIEW_ACTIONS,fromMilli,toMilli,previewAdditionalAmount,type BetSample,type PreviewBetAction} from "../game/arenaSeotda";
 const max=(a:bigint,b:bigint)=>a>b?a:b;
-const min=(a:bigint,b:bigint)=>a<b?a:b;
-
-export interface BetSample {
-  pot:bigint; currentBet:bigint; baseBet:bigint;
-  stageBet:bigint; balance:bigint; previousPaidActions:number;
-}
-export function previewAdditionalAmount(action:PreviewBetAction,s:BetSample):bigint|null {
-  if ([s.pot,s.currentBet,s.baseBet,s.stageBet,s.balance].some(n=>n<0n) ||
-      !Number.isInteger(s.previousPaidActions) || s.previousPaidActions<0)
-    throw new Error("INVALID_BET_STATE");
-  const owed=max(s.currentBet-s.stageBet,0n);
-  let amount:bigint;
-  switch(action) {
-    case "die":
-    case "check": amount=0n;break;
-    case "call": amount=owed;break;
-    case "ping": amount=owed+s.baseBet;break;
-    case "ttadang": {
-      const target=max(s.currentBet,s.baseBet)*2n;
-      amount=max(target-s.stageBet,owed+s.baseBet);
-      break;
-    }
-    case "half": amount=owed+max(s.pot/2n,s.baseBet);break;
-    case "quarter": amount=owed+max(s.pot/4n,s.baseBet);break;
-    case "all_in": amount=s.balance;break;
-    default:return null;
-  }
-  return min(max(amount,0n),s.balance);
-}
 export function previewActionOptions(s:BetSample) {
   const owed=max(s.currentBet-s.stageBet,0n);
   return PREVIEW_ACTIONS.map(action=>{

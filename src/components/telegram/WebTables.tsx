@@ -1,4 +1,6 @@
-import {DealerPortrait} from "./DealerPortrait";
+import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
+import {Felt,Decision} from "./Felt";
+
 import {request} from "./requests";
 import {Password,Staff} from "./Lounge";
 import {Hint,ordered,sound,Replay,useLive} from "./PlayTools";
@@ -7,8 +9,8 @@ import {Face} from "./Face";
 import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low} from "@/lib/game/arenaLow";
 
-type Player={idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
-type Table={trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
+type Player={pos:number;idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
+type Table={grade?:string;flow?:any;trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 export function WebAdmin(){
  const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
@@ -37,6 +39,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  const [seconds,tick]=useState(60),delta=useRef(0),pending=useRef(false);
  const [rooms,set]=useState<Table[]|null>(null);
  const [title,name]=useState("엔젤 연습방");
+ const [grade,choose]=useState("beginner");
  const [n,mode]=useState(3);
  const [picked,pick]=useState<string[]>([]);
  const [busy,lock]=useState(false);
@@ -80,17 +83,17 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    try{await request(body);info("처리됐어요.");write("");void refresh()}catch(e){fail((e as Error).message)}
  }
  async function say(body:string){if(body.trim()&&room)await aux({action:"say",id:room.id,game,body})}
- function join(t:Table){
+ function join(t:Table,pos?:number){
    const code=t.locked?prompt("방 비밀번호"):"";
-   if(code!==null)void act("join",t.id,{password:code})
+   if(code!==null)void act("join",t.id,{password:code,pos})
  }
  async function act(action:string,id=room?.id,extra:object={}){
    if(sending.current)return;
    sending.current=true;serial.current++;lock(true);fail("");
    try{
-     const r:Table=await request({action,game,id,title,n,password:action==="create"?password:undefined,privateRoom:hidden,...extra,turn:room?.turn,pick:dori&&!dori.made?[]:picked});
+     const r:Table=await request({action,game,id,title,n,grade,password:action==="create"?password:undefined,privateRoom:hidden,turn:room?.turn,pick:dori&&!dori.made?[]:picked,...extra});
      set(old=>[...(r.mine?[r]:[]),...(old??[]).filter(x=>x.id!==r.id)]);
-     if(action==="create")pw("");if(action==="leave")receive([]);if(!["ready","away","transfer"].includes(action))pick([]);
+     observe("");if(action==="create")pw("");if(action==="leave")receive([]);if(!["ready","away","transfer"].includes(action))pick([]);
    }catch(e){fail((e as Error).message)}
    finally{sending.current=false;lock(false);void refresh()}
  }
@@ -106,29 +109,38 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  return <section className="aa-web">
   <div className="at-tools"><small>{live?"● 실시간 연결":"자동 새로고침"}</small><button onClick={()=>void refresh()}>새로고침</button></div>
   {note&&<p role="status" onClick={()=>info("")}>{note}</p>}
-  {!room&&watching&&<div className="aa-box"><b>관전 · {watching.title}</b><p>{phase(watching.phase)} · {watching.players.map(p=>p.name+(p.done?" ✓":"")).join(" / ")}</p>
-    {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>관전 종료</button></div>}
+  {!room&&watching&&<div className="aa-box at-table seat-table"><b>{watching.phase==="wait"?"빈자리를 선택하세요":"관전"} · {watching.title}</b>
+  <Felt room={watching} game={game} seconds={Math.max(0,Math.ceil((watching.deadline-Date.now()-delta.current)/1000))} dealer={dealer} busy={busy} move={(pos:number)=>join(watching,pos)}/><p>{phase(watching.phase)} · {watching.players.map(p=>p.name+(p.done?" ✓":"")).join(" / ")}</p>
+    {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>닫기</button></div>}
   {(error||connection)&&<p role="alert">{error||connection}</p>}
   {!rooms?<p>대기방 조회 중…</p>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
     <details className="aa-box" open={!rooms.length}><summary>새 연습방 만들기</summary>
     <label>방 이름<input value={title} onChange={e=>name(e.target.value)} maxLength={30}/></label>
     {game===0&&<div className="aa-tabs">{[2,3].map(x=><button key={x} aria-pressed={n===x} onClick={()=>mode(x)}>{x}장 섯다</button>)}</div>}
+    {game===1&&<div className="aa-tabs">{DORI_GRADES.map(g=><button key={g.id} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {g.ante.toLocaleString()}P</button>)}</div>}
     <label>방 비밀번호 (선택)<input type="password" autoComplete="new-password" value={password} placeholder="비워두거나 4~32자 입력" onChange={e=>pw(e.target.value)} maxLength={32}/></label>
     <label><input style={{width:18,display:"inline",marginRight:10}} type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/>초대 링크로만 표시</label>
     <button className="aa-go" disabled={busy||!title.trim()||!!password&&password.length<4} onClick={()=>act("create")}>연습방 만들기</button>
     </details>
     <h3 className="ar-roomtitle">대기방 <span>{rooms.length}</span></h3>
     {!rooms.length&&<p>열린 방이 없어요. 첫 방을 만들어 보세요.</p>}
-    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {t.n}장 · {t.players.length}/{t.max}명</p></div>
-      {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>join(t)}>{t.players.length>=t.max?"만석":"입장"}</button>}</div>)}</>:
-    <div className="aa-box at-table">
-      <div className="aa-dealer"><DealerPortrait game={game} custom={dealer}/>
-      {room.phase==="play"&&<b className="at-clock" style={{background:"conic-gradient(#e7c184 "+seconds*6+"deg,#ffffff15 0)"}}><span>{seconds}</span></b>}</div>
-      <h3>{room.title} · {phase(room.phase)}</h3>
-      <p>{room.n}장 · {room.players.length}/{room.max}명</p>
-      {waiting&&<p>모의 계산 · 1인 1,000P 기준, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
+    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {game===1?doriGrade(t.grade)?.name:t.n+"장"} · {t.players.length}/{t.max}명</p></div>
+      {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>observe(watch===t.id?"":t.id)}>{t.players.length>=t.max?"만석":"자리 선택"}</button>}</div>)}</>:
+    <div className="aa-box at-table seat-table">
+      <div className="at-tools"><b>{room.title} · {room.n}장</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
+      <Felt room={room} game={game} seconds={seconds} dealer={dealer} busy={busy} move={(pos:number)=>act("seat",room.id,{pos})}/>
+      {waiting&&<p>모의 계산 · 1인 {game===1?(doriGrade(room.grade)?.ante??1000).toLocaleString():"1,000"}P 시작, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
-      {room.players.map((p,i)=><div className="aa-row" key={i}><b className={!p.done&&!waiting&&!over?"at-active":""}>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
+      {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
+      over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
+      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
+      <details><summary>판 기록 보기</summary><Replay players={room.players} log={room.log}/></details>
+      {owner?<button disabled={busy} className="aa-go" onClick={()=>act("reset")}>다음 판 준비</button>:<p>방장이 다음 판을 준비할 수 있어요.</p>}</>:
+      room.flow?<Decision key={room.turn} room={room} busy={busy} send={(action:string,extra:any)=>act(action,room.id,extra)}/>:<><h3>{draw?["아침","점심","저녁"][room.step]+" · 교환할 패 선택":game===0?"승부패 두 장을 선택하세요":dori?.made?"세 장의 합을 10, 20, 30으로 맞추세요":"짓기 불가 · 황"}</h3>
+      <div className="aa-hand">{ordered(cards,sorted&&draw).map(id=><button key={id} aria-pressed={picked.includes(id)} disabled={busy||me?.done||!!(dori&&!dori.made)} onClick={()=>pick(picked.includes(id)?picked.filter(x=>x!==id):[...picked.slice(1-limit),id])}><Face id={id}/>{!draw&&<small>{doriMonthOf(id)}월</small>}</button>)}</div>
+      {!me?.done&&<Hint game={game} cards={cards} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>} 
+      <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button></>}
+      <details className="seat-members"><summary>참가자 메뉴 · {room.players.length}명</summary>{room.players.map((p,i)=><div className="aa-row" key={i}><b className={!p.done&&!waiting&&!over?"at-active":""}>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
        <span>{over?(p.won?"승리 · ":"")+p.label:waiting?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||i===0?"준비 완료":"대기":p.done?"선택 완료":"선택 중"}{draw&&p.draws?.length?" · "+p.draws.join("/")+"장":""}</span>
        {!p.me&&<details className="at-person"><summary>메뉴</summary>
         {p.idle&&waiting&&(owner||i===0)&&<button onClick={()=>{if(confirm("2분 이상 미접속한 참가자의 좌석을 비울까요?"))void act("idle",room.id,{other:p.id})}}>빈자리 정리</button>}
@@ -136,16 +148,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
         <button onClick={()=>aux({action:"link",other:p.id,kind:"friend"})}>친구 신청</button>
         <button onClick={()=>aux({action:"link",other:p.id,kind:"block"})}>차단</button>
         <button onClick={()=>{const body=prompt("신고 사유");if(body)void aux({action:"ticket",kind:"신고",other:p.id,body:room.title+" · "+p.name+" · "+body})}}>신고</button>
-       </details>}</div>)} 
-      {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
-      over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
-      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
-      <Replay players={room.players} log={room.log}/>
-      {owner?<button disabled={busy} className="aa-go" onClick={()=>act("reset")}>다음 판 준비</button>:<p>방장이 다음 판을 준비할 수 있어요.</p>}</>:
-      <><h3>{draw?["아침","점심","저녁"][room.step]+" · 교환할 패 선택":game===0?"승부패 두 장을 선택하세요":dori?.made?"세 장의 합을 10, 20, 30으로 맞추세요":"짓기 불가 · 황"}</h3>
-      <div className="aa-hand">{ordered(cards,sorted&&draw).map(id=><button key={id} aria-pressed={picked.includes(id)} disabled={busy||me?.done||!!(dori&&!dori.made)} onClick={()=>pick(picked.includes(id)?picked.filter(x=>x!==id):[...picked.slice(1-limit),id])}><Face id={id}/>{!draw&&<small>{doriMonthOf(id)}월</small>}</button>)}</div>
-      {!me?.done&&<Hint game={game} cards={cards} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>} 
-      <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button></>}
+       </details>}</div>)}</details> 
       {owner&&<label><input style={{display:"inline",width:"auto",marginRight:8}} type="checkbox" checked={auto} onChange={e=>{autoSet(e.target.checked);localStorage.setItem("arenaAutoReady",e.target.checked?"1":"0")}}/>판 종료 12초 후 다음 판 준비</label>}
       <details className="at-chat"><summary>테이블 채팅 · {messages.length}</summary>
       <button onClick={()=>mute(!muted)}>{muted?"채팅 표시":"채팅 숨기기"}</button>

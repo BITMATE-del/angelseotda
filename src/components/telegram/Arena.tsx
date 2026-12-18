@@ -1,3 +1,4 @@
+import {PracticeSeotda} from "./Felt";
 import {Community} from "./Community";
 import {DealerPortrait} from "./DealerPortrait";
 import {ArenaArt,Sections} from "./ArenaArt";
@@ -16,7 +17,7 @@ import "./arena.css";
 import {GuestHub,recordPractice} from "./GuestHub";
 
 const games = [
-  {name:"섯다", en:"SEOTDA", hint:"세 장 중 두 장을 선택하세요"},
+  {name:"섯다", en:"SEOTDA", hint:"2장 · 3장 섯다"},
   {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요"},
   {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환"}
 ];
@@ -183,7 +184,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       <Tools game={game}/>
       {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
       {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>2~{[6,4,3][game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
-      {rooms?signedIn?<><WebTables key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
+      {rooms?signedIn?<><WebTables key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     <footer><Sections active={active}/></footer>
     </div></main>
 }

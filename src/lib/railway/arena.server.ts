@@ -1,3 +1,6 @@
+import {doriGrade} from "../game/dori/doriRooms";
+import {begin,play,info,visible} from "../game/arenaSeotda";
+import {emptySeatNumbers} from "../game/seatOrder";
 import {split} from "./referrals.server";
 import {lounge} from "./lounge.server";
 import {scrypt as derive,randomBytes} from "node:crypto";
@@ -9,8 +12,8 @@ import { low } from "../game/arenaLow";
 import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
-type Player={ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Player={pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
+type Table={grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 const limits=[6,4,3];
@@ -47,9 +50,15 @@ function finish(t:Table){
  t.phase="end";t.deck=[];t.deadline=0;
 }
 export function update(t:Table,u:User,b:any){
+ const max=limits[t.game]!;
+ for(const x of t.players) x.pos??=emptySeatNumbers(t.players.map(y=>y.pos!),max)[0];
  const p=t.players.find(x=>x.id===u.id);
+ const vacant=emptySeatNumbers(t.players.map(y=>y.pos!),max);
+ if(b.action==="seat"){
+   check(p&&t.phase==="wait"&&vacant.includes(b.pos));p.pos=b.pos;p.ready=false;return;
+ }
  if(b.action==="join"){
-   if(!p){check(t.phase==="wait"&&t.players.length<limits[t.game]!);t.players.push(seat(u))}
+   if(!p){check(t.phase==="wait"&&t.players.length<limits[t.game]!);const pos=b.pos??vacant[0];check(vacant.includes(pos));t.players.push({...seat(u),pos})}
    return;
  }
  check(p);
@@ -81,11 +90,13 @@ export function update(t:Table,u:User,b:any){
    check(t.players[0]===p&&t.players.length>=2&&t.phase==="wait");
    if(t.players.some((x,i)=>x.away||i>0&&!x.ready))throw Error("NOT_READY");
    t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+60000;
+   if(t.game<=1){t.trialVersion=2;begin(t as any,shuffle());return}
    t.deck=doriShuffle(t.game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK,()=>randomInt(2**32)/2**32);
    for(const x of t.players)x.hand=t.deck.splice(0,t.n);
    t.trialVersion=2;t.phase="play";t.turn=randomUUID();
    return;
  }
+ if(t.s){play(t as any,u.id,b,shuffle);return}
  check(b.action==="pick"&&t.phase==="play"&&p.pick===null);
  const ids=b.pick;
  check(Array.isArray(ids)&&ids.length<=4&&new Set(ids).size===ids.length&&ids.every(id=>p.hand.includes(id)));
@@ -106,16 +117,18 @@ export function update(t:Table,u:User,b:any){
  t.turn=randomUUID();
  if(t.game!==2||t.step===3)finish(t);
 }
+function shuffle(){return doriShuffle(DORI_DECK,()=>randomInt(2**32)/2**32)}
 function reset(t:Table){
+ delete t.s;
  t.turn=randomUUID();delete t.trialVersion;delete t.trial;t.phase="wait";t.step=0;t.deck=[];
- t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait}));
+ t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait,pos:p.pos}));
 }
 export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id);
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:limits[t.game],players:t.players.map(p=>({id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
-    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[]}))};
+ return {grade:t.grade,flow:t.s?info(t as any,u.id):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+   max:limits[t.game],players:t.players.map((p,i)=>({pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
+    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s?visible(t as any,p as any,u.id,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
@@ -166,7 +179,8 @@ export async function arena(u:User,b:any,sql=database()){
    }
    if(b.action==="create"){
      check(typeof b.title==="string"&&b.title.trim().length>0&&b.title.length<=30);
-     const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[seat(u)]};
+     const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[{...seat(u),pos:1}]};
+     if(game===1)t.grade=doriGrade(b.grade)?.id??"beginner";
      t.privateRoom=b.privateRoom===true;
      if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
        const salt=randomBytes(16).toString("hex");t.secret=salt+":"+(await hash(b.password,salt,32) as Buffer).toString("hex");
@@ -187,7 +201,7 @@ export async function arena(u:User,b:any,sql=database()){
      check(!online&&t.players.some(x=>x.id===u.id)&&(t.players[0]?.id===u.id||t.players[0]?.id===b.other));
    }
    const was=t.phase;
-   if(b.action==="tick"){
+   if(b.action==="tick"&&!t.s){
      check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
      const turn=t.turn;
      for(const x of t.players.filter(x=>!x.pick)){
@@ -201,7 +215,7 @@ export async function arena(u:User,b:any,sql=database()){
    }
    if(was==="play"&&t.phase==="end"){
      await split(tx,t);
-     const details={trial:t.trial,log:t.log??[],players:t.players.map(p=>({name:p.name,hand:p.hand,chosen:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     const details={trial:t.trial,log:t.log??[],players:t.players.map(p=>({name:p.name,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of t.players)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }

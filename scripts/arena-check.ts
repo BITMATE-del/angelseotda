@@ -70,7 +70,19 @@ try{
        check((await run(b,"list")).messages.length===0);
      }
      let r=await run(a,"start");
-     for(let j=0;j<(game===2?3:1);j++){
+     if(game<=1){
+       for(let i=0;r.phase==="play"&&i<80;i++){
+         if(r.flow.turnSeat)r=await run(r.flow.turnSeat===1?a:b,"bet",{move:"check"});
+         else{
+           const stage=r.flow.stage;
+           for(const u of [a,b]){
+             const v=(await run(u,"list")).rooms.find(x=>x.id===id);
+             check(!v.players.find(x=>!x.me).hand.length);
+             r=await run(u,"pick",{pick:game===1?doriBestMake(v.players.find(x=>x.me).hand).combo?.selected??[]:v.players.find(x=>x.me).hand.slice(0,stage==="open"?1:2)});
+           }
+         }
+       }
+     }else for(let j=0;j<(game===2?3:1);j++){
        for(const u of [a,b]){
          const current=(await run(u,"list")).rooms.find(x=>x.id===id);
          const mine=current.players.find(x=>x.me).hand;
