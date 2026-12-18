@@ -30,5 +30,14 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
      });
      console.log("ARENA_WS",result);ws.close();
    }
+   const started=Date.now();
+   const lat=[];
+   for(let group=0;group<5;group++)await Promise.all(Array.from({length:10},async()=>{
+     const then=Date.now();
+     const r=await fetch(base+"/api/public/arena",{method:"POST",headers:{origin:"https://"+process.env.RAILWAY_PUBLIC_DOMAIN,"content-type":"application/json"},body:'{"action":"lobby"}'});
+     if(!r.ok||!Array.isArray((await r.json()).counts))throw Error("LOBBY_READ");
+     lat.push(Date.now()-then)
+   }));
+   console.log("ARENA_LOBBY_50",Date.now()-started,"p95ms",lat.sort((a,b)=>a-b)[47]);
  }finally{app.kill()}
 }

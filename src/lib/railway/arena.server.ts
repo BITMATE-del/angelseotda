@@ -1,13 +1,17 @@
+import {lounge} from "./lounge.server";
+import {scrypt as derive,randomBytes} from "node:crypto";
+import {promisify} from "node:util";
+const hash=promisify(derive);
 import postgres from "postgres";
 import { randomInt,randomUUID } from "node:crypto";
 import { low } from "../game/arenaLow";
 import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
-type Player={id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Player={ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
+type Table={secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
-const seat=(u:User):Player=>({id:u.id,name:u.nickname,hand:[],pick:null,label:"",won:false});
+const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 const limits=[6,4,3];
 function check(value:unknown):asserts value{
  if(!value)throw Error("STALE");
@@ -32,7 +36,7 @@ function finish(t:Table){
    winners=ps.flatMap((_,i)=>scores[i]===Math.max(...scores)?[i]:[]);
  }
  ps.forEach((p,i)=>p.won=winners.includes(i));
- t.phase="end";t.deck=[];
+ t.phase="end";t.deck=[];t.deadline=0;
 }
 function update(t:Table,u:User,b:any){
  const p=t.players.find(x=>x.id===u.id);
@@ -46,10 +50,23 @@ function update(t:Table,u:User,b:any){
    if(t.phase!=="wait")reset(t);
    return;
  }
+ if(b.action==="ready"||b.action==="away"){
+   check(t.phase==="wait");
+   if(b.action==="ready"){p.ready=!p.ready;p.away=false}
+   else {p.away=!p.away;p.ready=false}
+   return;
+ }
+ if(b.action==="transfer"){
+   check(t.phase==="wait"&&t.players[0]===p);
+   const next=t.players.find(x=>x.id===b.other);
+   check(next&&next!==p);t.players=[next,...t.players.filter(x=>x!==next)];return;
+ }
  check(b.turn===t.turn);
  if(b.action==="reset"){check(t.players[0]===p&&t.phase==="end");reset(t);return}
  if(b.action==="start"){
    check(t.players[0]===p&&t.players.length>=2&&t.phase==="wait");
+   if(t.players.some((x,i)=>x.away||i>0&&!x.ready))throw Error("NOT_READY");
+   t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+60000;
    t.deck=doriShuffle(t.game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK,()=>randomInt(2**32)/2**32);
    for(const x of t.players)x.hand=t.deck.splice(0,t.n);
    t.phase="play";t.turn=randomUUID();
@@ -64,25 +81,27 @@ function update(t:Table,u:User,b:any){
    check(best.made?ids.length===3&&best.combos.some(c=>c.selected.every(id=>ids.includes(id))):ids.length===0);
  }
  p.pick=ids;
+ (t.log??=[]).push(p.name+(t.game===2?" · "+ids.length+"장 교환":" · 패 확정"));
  if(t.players.some(x=>x.pick===null))return;
  if(t.game===2){
    for(const x of t.players){
-     x.hand=x.hand.map(c=>x.pick!.includes(c)?t.deck.pop()!:c);x.pick=null;
+     (x.draws??=[]).push(x.pick!.length);x.hand=x.hand.map(c=>x.pick!.includes(c)?t.deck.pop()!:c);x.pick=null;
    }
-   t.step++;
+   t.step++;t.deadline=Date.now()+60000;
  }
  t.turn=randomUUID();
  if(t.game!==2||t.step===3)finish(t);
 }
 function reset(t:Table){
  t.turn=randomUUID();t.phase="wait";t.step=0;t.deck=[];
- t.players=t.players.map(p=>seat({id:p.id,nickname:p.name}));
+ t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait}));
 }
 function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id);
- return {id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:limits[t.game],players:t.players.map(p=>({name:p.name,me:p.id===u.id,done:p.pick!==null,
-    label:p.label,won:p.won,hand:mine&&(p.id===u.id||t.phase==="end")?p.hand:[]}))};
+ const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
+ return {locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+   max:limits[t.game],players:t.players.map(p=>({id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
+    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[]}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
@@ -90,20 +109,33 @@ function database(){
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
 export async function arena(u:User,b:any,sql=database()){
+ const extra=await lounge(sql,u,b);
+ if(extra)return extra;
  if(b.action==="overview"){
    const [op]=await sql`select account_id from public.arena_operators where account_id=${u.id}`;
    if(!op)throw Error("FORBIDDEN");
    const [summary]=await sql`select count(*)::int as total,count(web_login)::int as web from public.angel_accounts`;
-   const tables=await sql`select game,state->>'title' as title,state->>'phase' as phase,jsonb_array_length(state->'players') as seats from public.arena_web_tables where touched>now()-interval '2 hours' order by touched desc limit 100`;
-   return {summary,tables};
+   const tables=await sql`select id,game,state->'players' as seated,state->>'title' as title,state->>'phase' as phase,jsonb_array_length(state->'players') as seats from public.arena_web_tables where touched>now()-interval '2 hours' order by touched desc limit 100`;
+   return {summary,tables:tables.map(({seated,...row})=>({...row,names:seated.map((p:Player)=>p.name)}))};
  }
  const game=b.game;
  check([0,1,2].includes(game));
  if(b.action==="list"){
+   const invited=typeof b.invite==="string"&&/^[0-9a-f-]{36}$/.test(b.invite)?b.invite:"";
    const rows=await sql`select id,state from public.arena_web_tables where game=${game} and touched>now()-interval '2 hours'
-     and (state->>'phase'='wait' or state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb)
-     order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,touched desc limit 60`;
-   return {rooms:rows.map(r=>view(r['id'],r['state'],u))};
+     and (coalesce(state->>'privateRoom','false')<>'true' or id::text=${invited} or state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb)
+     order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,(id::text=${invited}) desc,touched desc limit 60`;
+   const rooms=rows.map(r=>view(r['id'],r['state'],u));
+   const mine=rooms.find(r=>r.mine);
+   const messages=mine?(await sql`select m.id,m.body,m.at,coalesce(p.alias,a.nickname) as name,m.actor
+    from arena_messages m join angel_accounts a on a.id=m.actor left join arena_people p on p.id=m.actor
+    where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
+    order by m.id desc limit 40`).reverse():[];
+   return {rooms,messages,now:Date.now()};
+ }
+ if(["start","join","create"].includes(b.action)){
+   const [paused]=await sql`select value from arena_options where key=${"pause"+game}`;
+   if(paused?.['value']==="1")throw Error("MAINTENANCE");
  }
  return sql.begin(async tx=>{
    const [user]=await tx`select id from public.angel_accounts where id=${u.id} and status='ACTIVE' for update`;
@@ -116,6 +148,10 @@ export async function arena(u:User,b:any,sql=database()){
    if(b.action==="create"){
      check(typeof b.title==="string"&&b.title.trim().length>0&&b.title.length<=30);
      const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[seat(u)]};
+     t.privateRoom=b.privateRoom===true;
+     if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
+       const salt=randomBytes(16).toString("hex");t.secret=salt+":"+(await hash(b.password,salt,32) as Buffer).toString("hex");
+     }
      const [r]=await tx`insert into public.arena_web_tables(game,state) values(${game},${JSON.stringify(t)}::text::jsonb) returning id`;
      return view(r!['id'],t,u);
    }
@@ -123,7 +159,29 @@ export async function arena(u:User,b:any,sql=database()){
    const [row]=await tx`select state from public.arena_web_tables where id=${b.id} and game=${game} for update`;
    check(row);
    const t:Table=row['state'];
-   update(t,u,b);
+   if(b.action==="join"&&t.secret&&!t.players.some(p=>p.id===u.id)){
+     const [salt,digest]=t.secret.split(":");
+     if(typeof b.password!=="string"||b.password.length>32||(await hash(b.password,salt!,32) as Buffer).toString("hex")!==digest)throw Error("PASSWORD");
+   }
+   const was=t.phase;
+   if(b.action==="tick"){
+     check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
+     const turn=t.turn;
+     for(const x of t.players.filter(x=>!x.pick)){
+       const pick=t.game===0?x.hand.slice(0,2):t.game===1?doriBestMake(x.hand).combo?.selected??[]:[];
+       update(t,{id:x.id,nickname:x.name},{turn,action:"pick",pick});
+       (t.log??=[]).push(x.name+" · 시간 초과");
+     }
+   }else{
+     if(b.action==="pick"&&t.deadline&&Date.now()>=t.deadline)throw Error("STALE");
+     update(t,u,b);
+   }
+   if(was==="play"&&t.phase==="end"){
+     const details={log:t.log??[],players:t.players.map(p=>({name:p.name,hand:p.hand,chosen:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     for(const x of t.players)await tx`insert into arena_scores(turn,member,game,won,label,details)
+       values(${t.turn},${x.id},${game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
+   }
+   if(b.action==="leave"&&!t.players.length)await tx`delete from arena_messages where room=${b.id}`;
    if(t.players.length)await tx`update public.arena_web_tables set state=${JSON.stringify(t)}::text::jsonb,touched=now() where id=${b.id}`;
    else await tx`delete from public.arena_web_tables where id=${b.id}`;
    return view(b.id,t,u);

@@ -69,11 +69,12 @@ export async function createRailwaySession(initData: string) {
 export async function getRailwaySession(token: string, sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const rows = await sql`
-    select a.id, a.telegram_id, a.nickname, a.status, w.balance
+    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role, p.portrait
     from public.angel_auth_sessions s
     join public.angel_accounts a on a.id=s.account_id
     join public.angel_wallets w on w.account_id=a.id
-    where s.token_sha256=${hashToken(token)}
+    left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
+    where not coalesce(p.restricted,false) and s.token_sha256=${hashToken(token)}
       and s.revoked_at is null
       and s.expires_at > now() and a.status='ACTIVE'
     limit 1
@@ -81,7 +82,7 @@ export async function getRailwaySession(token: string, sql=db()) {
   const a = rows[0];
   if (!a) return null;
   return { id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
-    nickname:String(a['nickname']), status:String(a['status']),
+    role:a['role']??null,login:a['web_login'],portrait:a['portrait']??'♠',nickname:String(a['nickname']), status:String(a['status']),
     balance:String(a['balance']) };
 }
 
@@ -137,8 +138,13 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
           on conflict(web_login) do nothing returning id`;
         if(!created)throw Error("TAKEN");
         id=created.id;
+        await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
       }
+      const [permitted]=await tx`insert into arena_people(id,last_login,seen) values(${id},now(),now())
+        on conflict(id) do update set last_login=now(),seen=now() returning restricted`;
+      if(permitted?.['restricted'])throw Error("DENIED");
+      await tx`insert into arena_events(actor,action,detail) values(${id},'login','웹 로그인')`;
       await tx`insert into public.angel_auth_sessions(account_id,token_sha256,expires_at)
         values(${id},${hashToken(token)},now()+interval '12 hours')`;
     });

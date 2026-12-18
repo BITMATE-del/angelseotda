@@ -8,16 +8,25 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    const token=tokenFromCookie(request.headers.get("cookie"));
    try{
      const u=token?await getRailwaySession(token):null;
-     if(!u)return json({},401);
+
      const body=await request.text();
      if(body.length>2048)return json({},413);
      const {arena}=await import("@/lib/railway/arena.server");
-     return json(await arena(u,JSON.parse(body)));
+     const input=JSON.parse(body);
+     if(!u&&input?.action!=="lobby")return json({},401);
+     const data=await arena(u!,input);
+     if(["create","ready","join","start","pick","leave","say","reset","away","tick","transfer","manage"].includes(input.action)){
+       const peers=(globalThis as any).__arenaPeers;
+       if(peers)for(const [peer,game] of peers)if(game===input.game||input.action==="manage"){
+         try{peer.send("refresh")}catch{peers.delete(peer)}
+       }
+     }
+     return json(data);
    }catch(e){
      const msg=e instanceof Error?e.message:"";
      if(msg==="FORBIDDEN")return json({},403);
-     if(["SEATED","STALE"].includes(msg))return json({error:msg},409);
-     return json({},503);
+     if(["SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
+     console.error("ARENA_REQUEST_FAILED",(e as any)?.code??"UNKNOWN");return json({},503);
    }
  }
 }}});

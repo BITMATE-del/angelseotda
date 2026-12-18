@@ -39,6 +39,18 @@ try{
    await arena(a,{action:"overview"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
    await tx`insert into public.arena_operators(account_id) values(${a.id})`;
    check((await arena(a,{action:"overview"},db)).summary.web>=2);
+   stage="social";
+   await arena(a,{action:"lobby",game:0},db);
+   await arena(a,{action:"profile",alias:a.nickname,portrait:"♥"},db);
+   await arena(a,{action:"link",other:b.id,kind:"friend"},db);
+   check((await arena(b,{action:"people"},db)).rows.some(x=>x.id===a.id));
+   await arena(b,{action:"link",other:a.id,kind:"friend"},db);
+   await arena(a,{action:"ticket",kind:"문의",body:"QA"},db);
+   const staff=await arena(a,{action:"staff"},db);
+   check(staff.members.length&&staff.tickets.length);
+   await arena(a,{action:"manage",key:"reply",other:staff.tickets.find(x=>x.member===a.id).id,value:"QA"},db);
+   await arena(b,{action:"staff"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
+   await tx`delete from arena_options where key in ('pause0','pause1','pause2')`;
    for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
      let id,turn;
      async function run(u,action,extra={}){
@@ -50,6 +62,13 @@ try{
      id=(await run(a,"create")).id;
      check((await run(b,"list")).rooms.some(r=>r.id===id));
      await run(b,"join");
+     await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="NOT_READY"));
+     await run(b,"ready");
+     if(game===0&&n===2){
+       await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
+       await arena(b,{action:"link",other:a.id,kind:"block"},db);
+       check((await run(b,"list")).messages.length===0);
+     }
      let r=await run(a,"start");
      for(let j=0;j<(game===2?3:1);j++){
        for(const u of [a,b]){
@@ -62,11 +81,23 @@ try{
        }
      }
      check(r.phase==="end"&&r.players.some(x=>x.won)&&r.players.every(x=>x.label));
-     await run(a,"reset");
+     await run(a,"reset");await run(b,"ready");
      await run(a,"start");
      check((await run(a,"leave")).players[0].name===b.nickname);
      await run(b,"leave");
    }
+   stage="history";
+   check((await arena(a,{action:"history"},db)).matches.length===4);
+   check((await arena(b,{action:"rank",period:"month",game:-1},db)).rows.length>0);
+   stage="locked";
+   const room=await arena(a,{action:"create",title:"QA",game:0,n:2,privateRoom:true,password:"QA123"},db);
+   check(!(await arena(b,{action:"list",game:0},db)).rooms.some(r=>r.id===room.id));
+   await arena(b,{action:"join",game:0,id:room.id,password:"wrong"},db).then(()=>{throw Error("LOCK")},e=>check(e.message==="PASSWORD"));
+   await arena(b,{action:"join",game:0,id:room.id,password:"QA123"},db);
+   await arena(b,{action:"ready",game:0,id:room.id},db);
+   const started=await arena(a,{action:"start",game:0,id:room.id,turn:room.turn},db);
+   await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;
+   check((await arena(b,{action:"tick",game:0,id:room.id,turn:started.turn},db)).phase==="end");
    for(const u of members)check(Number((await getOwnRailwayWallet(u.id,db)).balance)===0);
    throw done;
  });

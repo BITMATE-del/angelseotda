@@ -27,6 +27,28 @@ try {
    await tx`create index if not exists arena_recent on public.arena_web_tables(game,touched desc)`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
+   await tx`alter table public.arena_operators add column if not exists role text not null default 'owner'`;
+   await tx`create table if not exists arena_people(
+     id uuid primary key references angel_accounts(id), seen timestamptz, game smallint, portrait text default '♠',
+     last_login timestamptz, restricted boolean default false, quiet boolean default false, alias text, title text default '', photo text default '')`;
+   await tx`create unique index if not exists arena_unique_alias on arena_people(lower(alias)) where alias is not null`;
+   await tx`create table if not exists arena_links(a uuid references angel_accounts(id),b uuid references angel_accounts(id),
+     kind text not null, primary key(a,b),check(a<>b))`;
+   await tx`create table if not exists arena_scores(
+     turn uuid,member uuid references angel_accounts(id),game smallint,at timestamptz default now(),
+     won boolean,label text,details jsonb, primary key(turn,member))`;
+   await tx`create index if not exists arena_history on arena_scores(member,at desc)`;
+   await tx`create index if not exists arena_period on arena_scores(at desc)`;
+   await tx`create table if not exists arena_cases(
+     id uuid primary key default gen_random_uuid(),member uuid references angel_accounts(id),kind text,
+     subject uuid,body text,answer text,at timestamptz default now())`;
+   await tx`create table if not exists arena_options(key text primary key,value text not null)`;
+   await tx`create table if not exists arena_events(id bigint generated always as identity primary key,
+     actor uuid,action text,detail text,at timestamptz default now())`;
+   await tx`create index if not exists arena_actor on arena_events(actor,at desc)`;
+   await tx`create table if not exists arena_messages(id bigint generated always as identity primary key,
+     room uuid,actor uuid,body text, at timestamptz default now())`;
+   await tx`create index if not exists arena_chat on arena_messages(room,id desc)`;
    const initial=process.env.ARENA_ADMIN_INITIAL_PASSWORD;
    if(initial){
      const [found]=await tx`select a.id, o.account_id from public.angel_accounts a
