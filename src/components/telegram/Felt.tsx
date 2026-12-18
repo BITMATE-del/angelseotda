@@ -22,11 +22,26 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const pot=f?.pot??r.trial?.pot??r.players.length*1000;
  const feed=r.log?.length?r.log:r.players.filter((x:any)=>x.last).map((x:any)=>(x.me?"나":x.name)+" · "+x.last);
  const winner=r.players.filter((x:any)=>x.won).map((x:any)=>x.me?"나":x.name).join(", ");
- return <div className="felt" data-state={r.phase} data-seats={r.max} data-solo={solo} aria-label="게임 테이블">
+ const winners=r.players.filter((p:any)=>p.won);
+ const result=!end?"":!me?"show":!me.won?"loss":winners.length===1?"win":winners.length===r.players.length?"tie":"shared";
+ const verdict=({show:"결과 공개",win:"승리",loss:"패배",tie:"무승부",shared:"공동 승리"} as Record<string,string>)[result];
+ const spotlight=result==="win"||result==="shared";
+ const cue=wait?"":end?verdict:mine?"내 차례":stage;
+ const urgent=!end&&!wait&&seconds!=null&&seconds<=5&&seconds>0&&me&&!me.folded&&(mine||(!turn&&!me.done));
+ return <div className="felt" data-outcome={result} data-urgent={!!urgent} data-state={r.phase} data-seats={r.max} data-solo={solo} aria-label="게임 테이블">
  <div className="engrave" aria-hidden="true"><i/><i/><i/><i/></div>
- <div className="table-brand">
+ <div className="table-brand" aria-live="polite">
+ {end?<div className="round-seal">
+ {spotlight&&<div className="victory-rays" aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{transform:"rotate("+i*20+"deg)"}}/>)}</div>}
+ <svg viewBox="0 0 180 34" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+ <path d="M3 6l52 5 15 13-23-6m-31-5 24 6 15 9m122-22-52 5-15 13 23-6m31-5-24 6-15 9"/>
+ {spotlight?<path d="M76 26l-5-19 12 9 7-13 7 13 12-9-5 19zM77 31h26" fill="#ffda75"/>:<path d="M90 3l14 14-14 14-14-14zM82 17h16"/>}</svg>
+ <b>{verdict}</b><span>{winners[0]?.label||title}</span>
+ </div>:<>
  <svg viewBox="0 0 220 42" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 18h45l26 9h15M218 18h-45l-26 9h-15M29 25h19l19 7h23M191 25h-19l-19 7h-23M81 8l19 6-3 6-12-5 14 16M139 8l-19 6 3 6 12-5-14 16M98 35l12-32 12 32-12-8z"/><path d="M110 16l-3 7h6z" fill="currentColor"/></svg>
- <b>{title}</b><span>ANGEL ARENA</span></div>
+ <b>{title}</b><span>ANGEL ARENA</span>
+ {cue&&<div aria-hidden="true" className="round-cue" key={[f?.rematch,stage,cue].join("-")}>{cue}</div>}
+ </>}</div>
  {slots.map((slot:number,i:number)=>{
    const pos=((me?.pos??1)-1+i)%r.max+1,p=r.players.find((x:any)=>x.pos===pos);
    const cls="chair chair"+slot;
@@ -41,16 +56,16 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
     {p.credit!=null&&<em>{pts(p.credit)}</em>}
     </div>
     {(!p.me||end||wait)&&<div className="held">
-    {!wait&&<div className="handstrip">{Array.from({length:p.count??r.n},(_,k)=>{
+    {!wait&&<div className="handstrip" key={end?"reveal":"deal"}>{Array.from({length:p.count??r.n},(_,k)=>{
       const card=show?p.hand[k]:k===0?p.open:null;
       return card?<Face id={card} key={k}/>:<i key={k}/>;
     })}</div>}
-    <small>{status}</small></div>}
+    <small key={status} className="seat-action">{status}</small></div>}
    </div>
  })}
  <div className="bank">
- <div className="stage"><i/>{f?.rematch?"재경기 "+f.rematch+" · ":""}{stage}{!wait&&!end&&seconds!=null&&<time>{seconds}초</time>}</div>
- <div className="pot"><span>{wait?"착석":solo&&game===2?"교환":"총 팟"}</span><strong>{wait?r.players.length+" / "+r.max:solo&&game===2?Math.min(3,r.step+1)+" / 3":pts(pot)}</strong></div>
+ <div className="stage"><i/>{f?.rematch?"재경기 "+f.rematch+" · ":""}{stage}{!wait&&!end&&seconds!=null&&<time key={seconds}>{seconds}초</time>}</div>
+ <div className="pot"><span>{wait?"착석":solo&&game===2?"교환":"총 팟"}</span><strong key={pot} className="pot-amount">{wait?r.players.length+" / "+r.max:solo&&game===2?Math.min(3,r.step+1)+" / 3":pts(pot)}</strong></div>
  <div className="owe"><span>{wait?"방식":end?"승자":mine?"콜 비용":f?.turnSeat?"현재 베팅":"진행"}</span><b>{wait?(solo?"혼자 연습":"함께하기"):end?winner:mine?pts(call?.cost??0):f?.turnSeat?pts(f.bet):stage}</b></div>
  </div>
  {solo&&<aside className="shoe" aria-label="카드 더미"><i/><i/><i/><span>DECK</span></aside>}
@@ -131,7 +146,7 @@ export function PracticeSeotda({guest,dealer,game}:{guest:boolean;dealer?:string
  <div className="aa-tabs">{game?DORI_GRADES.map(g=><button key={g.id} disabled={r.phase==="play"} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {pts(g.ante)}</button>):[2,3].map(x=><button key={x} disabled={r.phase==="play"} aria-pressed={x===n} onClick={()=>size(x)}>{x}장 섯다</button>)}</div>
  <Felt room={r} game={game} dealer={dealer} seconds={time} solo/>
  {r.phase==="play"?<Decision key={round.turn} room={r} send={act}/>:<>
- {r.phase==="end"&&<h3>{r.players[0].won?"승리":"패배"} · {r.players[0].label}</h3>}
+ {r.phase==="end"&&<h3>{r.players.every((x:any)=>x.won)?"무승부":r.players[0].won?"승리":"패배"} · {r.players[0].label}</h3>}
  <button className="aa-go" onClick={()=>start(n)}>{round?"다음 판":"연습 시작"}</button></>}
  <p>모의 포인트 · 잔액 변동 없음</p>
  {previous.current&&<details><summary>직전 판 다시보기</summary><Replay players={previous.current.players.map((p:any)=>({...p,...visible(previous.current,p,"0",true)}))} log={previous.current.log}/></details>}

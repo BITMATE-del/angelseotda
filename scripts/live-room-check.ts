@@ -63,6 +63,14 @@ async function run(g,n,max){
  await notify(()=>Promise.all(tail.map(u=>api(u,'ready'))));
  const start=(await read()).first;
  phase='start';await notify(()=>api(a,'start',{turn:start.turn}));
+ phase='chat';
+ const body='좋은 한 판 👏 '+n;
+ await notify(()=>api(group[n-2],'say',{body}));
+ const reports=await Promise.all([...group,users[max]].map(u=>api(u,'list')));
+ ensure(reports.slice(0,max).every(r=>r.messages.some(m=>m.body===body)),'message not delivered');
+ ensure(!reports[max].messages.some(m=>m.body===body),'message leaked');
+ await api(users[max],'say',{body:'비참가자'},true);
+ console.log('ROOM_CHAT PASS',g,n,max,'private and live');
  for(let i=0;i<100;i++){
   const {first:t,me}=await read(),turn=t.turn;
   if(t.phase==='end'){

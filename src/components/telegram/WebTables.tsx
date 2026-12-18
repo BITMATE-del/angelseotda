@@ -1,4 +1,5 @@
 import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
+import {TableChat,type TableMessage} from "./TableChat";
 import {Felt,Decision} from "./Felt";
 
 import {request} from "./requests";
@@ -32,7 +33,7 @@ export function WebAdmin(){
 
 export function WebTables({game,dealer}:{game:number;dealer?:string}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
- const [chat,write]=useState(""),[messages,receive]=useState<any[]>([]),[muted,mute]=useState(false);
+ const [messages,receive]=useState<TableMessage[]>([]),[muted,mute]=useState(false);
  const invite=typeof window==="undefined"?"":location.hash.split("/")[2]??"";
  const [auto,autoSet]=useState(()=>localStorage.getItem("arenaAutoReady")==="1");
  const [watch,observe]=useState(""),[note,info]=useState("");
@@ -70,7 +71,11 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    document.addEventListener("visibilitychange",wake);
    return ()=>{clearInterval(timer);serial.current++;document.removeEventListener("visibilitychange",wake)}
  },[live]);
- useEffect(()=>{pick([]);if(room?.phase==="play")sound("deal");if(room?.phase==="end"&&me?.won)sound("win")},[room?.turn]);
+ useEffect(()=>{pick([]);},[room?.turn]);
+ useEffect(()=>{
+   if(room?.phase==="play"&&cards.length)sound("deal");
+   if(room?.phase==="end"&&me?.won&&!room.players.every(p=>p.won))sound("win");
+ },[room?.phase,cards.length,room?.step]);
  useEffect(()=>{
    if(room?.phase!=="play"||!room.deadline)return;
    const update=()=>{
@@ -80,9 +85,9 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    update();const timer=setInterval(update,1000);return()=>clearInterval(timer)
  },[room?.turn,room?.deadline]);
  async function aux(body:object){
-   try{await request(body);info("처리됐어요.");write("");void refresh()}catch(e){fail((e as Error).message)}
+   try{await request(body);info("처리됐어요.");void refresh()}catch(e){fail((e as Error).message)}
  }
- async function say(body:string){if(body.trim()&&room)await aux({action:"say",id:room.id,game,body})}
+
  function join(t:Table,pos?:number){
    const code=t.locked?prompt("방 비밀번호"):"";
    if(code!==null)void act("join",t.id,{password:code,pos})
@@ -127,12 +132,16 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
     {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {game===1?doriGrade(t.grade)?.name:t.n+"장"} · {t.players.length}/{t.max}명</p></div>
       {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>observe(watch===t.id?"":t.id)}>{t.players.length>=t.max?"만석":"자리 선택"}</button>}</div>)}</>:
     <div className="aa-box at-table seat-table">
-      <div className="at-tools"><b>{room.title} · {room.n}장</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
+      <div className="at-tools"><button className="chat-jump" aria-label="테이블 채팅으로 이동" onClick={e=>{
+        const panel=e.currentTarget.closest(".seat-table")?.querySelector(".table-chat");
+        panel?.scrollIntoView({block:"nearest"});(panel?.querySelector("input")??panel?.querySelector("button"))?.focus({preventScroll:true});
+      }}>채팅</button>
+      <b className="room-caption">{!muted&&messages.length?<span key={messages[messages.length-1]!.id}>{messages[messages.length-1]!.name} · {messages[messages.length-1]!.body}</span>:room.title+" · "+room.n+"장"}</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
       <Felt room={room} game={game} seconds={seconds} dealer={dealer} busy={busy} move={(pos:number)=>act("seat",room.id,{pos})}/>
       {waiting&&<p>모의 계산 · 1인 {game===1?(doriGrade(room.grade)?.ante??1000).toLocaleString():"1,000"}P 시작, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
       {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length>5||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length>5?"5명 이하부터 시작 가능":room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
-      over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
+      over?<><h3 className="at-result">{!me?.won?"패배":room.players.every(p=>p.won)?"무승부":room.players.filter(p=>p.won).length>1?"공동 승리":"승리"}</h3>
       {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
       <details><summary>판 기록 보기</summary><Replay players={room.players} log={room.log}/></details>
       {owner?<button disabled={busy} className="aa-go" onClick={()=>act("reset")}>다음 판 준비</button>:<p>방장이 다음 판을 준비할 수 있어요.</p>}</>:
@@ -140,6 +149,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
       <div className="mycards">{ordered(cards,sorted&&draw).map(id=><button key={id} aria-pressed={picked.includes(id)} disabled={busy||me?.done||!!(dori&&!dori.made)} onClick={()=>pick(picked.includes(id)?picked.filter(x=>x!==id):[...picked.slice(1-limit),id])}><Face id={id}/>{!draw&&<small>{doriMonthOf(id)}월</small>}</button>)}</div>
       {!me?.done&&<Hint game={game} cards={cards} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>} 
       <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지") :"승부 확인"}</button></div>}
+      <TableChat key={room.id} roomId={room.id} game={game} messages={messages} refresh={refresh} muted={muted} toggle={()=>mute(!muted)}/>
       {!waiting&&<details className="mobile-history">
         <summary>{over?"결과 요약":"진행 기록"}</summary>
         {over&&<p>{room.players.filter(p=>p.won).map(p=>p.me?"나":p.name).join(", ")} 승리</p>}
@@ -156,11 +166,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
         <button onClick={()=>{const body=prompt("신고 사유");if(body)void aux({action:"ticket",kind:"신고",other:p.id,body:room.title+" · "+p.name+" · "+body})}}>신고</button>
        </details>}</div>)}</details> 
       {owner&&<label><input style={{display:"inline",width:"auto",marginRight:8}} type="checkbox" checked={auto} onChange={e=>{autoSet(e.target.checked);localStorage.setItem("arenaAutoReady",e.target.checked?"1":"0")}}/>판 종료 12초 후 다음 판 준비</label>}
-      <details className="at-chat"><summary>테이블 채팅 · {messages.length}</summary>
-      <button onClick={()=>mute(!muted)}>{muted?"채팅 표시":"채팅 숨기기"}</button>
-      {!muted&&<><div className="at-feed">{messages.slice(-15).reverse().map(m=><p key={m.id}><b>{m.name}</b>　{m.body}</p>)}</div>
-      <div className="at-combos">{["안녕하세요","나이스","한 판 더","👏","😊","수고하셨습니다"].map(x=><button key={x} onClick={()=>void say(x)}>{x}</button>)}</div>
-      <form onSubmit={e=>{e.preventDefault();void say(chat)}}><input aria-label="채팅" maxLength={100} value={chat} placeholder="메시지" onChange={e=>write(e.target.value)}/><button>보내기</button></form></>}</details>
+
       <div className="at-tools"><button onClick={()=>aux({action:"ticket",kind:"호출",body:room.title+" · "+room.id})}>관리자 호출</button>
       <button className="aa-leave" disabled={busy} onClick={()=>{if(room.phase!=="play"||confirm("나가면 진행 중인 판이 모든 참가자에게 종료됩니다. 나갈까요?"))void act("leave")}}>방 나가기</button></div>
     </div>}
