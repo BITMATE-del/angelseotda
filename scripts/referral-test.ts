@@ -1,3 +1,4 @@
+import {webLogin} from "../src/lib/railway/session.server";
 import {migrateReferrals,attach,split,referrals} from "../src/lib/railway/referrals.server";
 import postgres from "postgres";
 import {randomUUID} from "node:crypto";
@@ -10,19 +11,19 @@ export async function verifyPartners(){
   const rollback=new Error("test completed");
   try{await db.begin(async(t:any)=>{
    const sql=Object.assign((...args:any[])=>t(...args),{begin:(fn:any)=>fn(t)});
-   async function account(){
+   async function account(referral?:string){
     const login="qa"+randomUUID().slice(0,8);
-    const [row]=await t`insert into angel_accounts(nickname,web_login) values(${login},${login}) returning id,web_login`;
-    return row;
+    const result=await webLogin(new Request("https://example.invalid"),{action:"signup",login,password:randomUUID(),referral},sql as any);
+    return {id:result.account.id,web_login:login};
    }
    const [owner]=await t`select account_id as id from arena_operators where role='owner' limit 1`;
    assert(owner);
-   const p=await account(),m=await account(),other=await account();
+   const p=await account(),other=await account();
    const edit={action:"partners",edit:true,login:p.web_login,code:p.web_login,rate:25,enabled:true,revision:0};
-   await assert.rejects(referrals(sql,m.id,edit),/FORBIDDEN/);
+   await assert.rejects(referrals(sql,other.id,edit),/FORBIDDEN/);
    await referrals(sql,owner.id,edit);
    await assert.rejects(attach(t,p.id,p.web_login),/REFERRAL/);
-   await attach(t,m.id,p.web_login.toUpperCase());
+   const m=await account(p.web_login);
    const hand={phase:"end",turn:randomUUID(),game:2,players:[{id:m.id,won:true},{id:other.id,won:false}],trial:{version:2,fee:99}};
    await split(t,hand);await split(t,hand);
    const mine=(id:string)=>referrals(sql,id,{action:"myPartner"});
