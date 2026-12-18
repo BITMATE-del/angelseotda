@@ -5,7 +5,7 @@ execFileSync("bun",["scripts/arena-check.ts"],{stdio:"inherit"});
 import {spawn} from "node:child_process";
 import {existsSync} from "node:fs";
 if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
- const app=spawn(process.execPath,[".output/server/index.mjs"],{env:{...process.env,HOST:"127.0.0.1",PORT:"39467",NITRO_PORT:"39467",NITRO_HOST:"127.0.0.1"},stdio:"ignore"});
+ const app=spawn(process.execPath,[".output/server/index.mjs"],{env:{...process.env,ARENA_SELFTEST:"1",HOST:"127.0.0.1",PORT:"39467",NITRO_PORT:"39467",NITRO_HOST:"127.0.0.1"},stdio:"ignore"});
  const base="http://127.0.0.1:39467";
  try{
    for(let i=0;i<40;i++){
@@ -20,5 +20,15 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
    const wrong=await fetch(base+"/api/public/arena",{method:"POST",headers:{origin:"https://invalid.example","content-type":"application/json"},body:"{}"});
    if(wrong.status!==403)throw Error("ORIGIN_GUARD");
    console.log("ARENA_ORIGIN_CHECK_OK");
+   if(typeof WebSocket==="function"){
+     const ws=new WebSocket("ws://127.0.0.1:39467/arena-live");
+     const result=await new Promise(resolve=>{
+       const timeout=setTimeout(()=>resolve("timeout"),4000);
+       ws.onmessage=e=>{clearTimeout(timeout);resolve(String(e.data).slice(0,30))};
+       ws.onerror=()=>resolve("error");
+       ws.onclose=()=>resolve("closed")
+     });
+     console.log("ARENA_WS",result);ws.close();
+   }
  }finally{app.kill()}
 }

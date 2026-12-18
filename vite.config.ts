@@ -8,7 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   // Railway runs a Node.js HTTP server; the Lovable default Cloudflare worker has no TCP listener.
-  nitro: { preset: "node-server" },
+  nitro: { preset: "node-server", features:{ websocket:true }, handlers:[{route:"/arena-live",handler:"./server/arena-live.ts"}] },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
