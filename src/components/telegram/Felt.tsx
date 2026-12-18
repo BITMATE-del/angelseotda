@@ -13,31 +13,53 @@ import "./felt.css";
 const pts=(x:number)=>x.toLocaleString("ko-KR",{maximumFractionDigits:3})+"P";
 export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const me=r.players.find((p:any)=>p.me),f=r.flow,wait=r.phase==="wait",end=r.phase==="end";
- const slots=({6:[0,1,2,3,4,5],4:[0,1,3,5],3:[0,2,4],2:[0,3]} as any)[r.max];
+ const slots=({6:[0,1,2,3,4,5],4:[0,2,3,4],3:[0,3,4],2:[0,3]} as any)[r.max];
  const turn=r.players.find((p:any)=>p.pos===f?.turnSeat);
- return <div className="felt" data-playing={!!(f&&!end)} aria-label="게임 테이블">
+ const call=f?.actions?.find((x:any)=>x.move==="call");
+ const mine=me&&turn===me;
+ const title=game===0?r.n+"장 섯다":game===1?"도리짓고땡":"바둑이";
+ const stage=wait?"대기 중":end?"게임 결과":f?stages[f.stage as keyof typeof stages]:game===2?["아침","점심","저녁"][r.step]:"패 선택";
+ const pot=f?.pot??r.trial?.pot??r.players.length*1000;
+ const feed=r.log?.length?r.log:r.players.filter((x:any)=>x.last).map((x:any)=>(x.me?"나":x.name)+" · "+x.last);
+ const winner=r.players.filter((x:any)=>x.won).map((x:any)=>x.me?"나":x.name).join(", ");
+ return <div className="felt" data-state={r.phase} data-seats={r.max} data-solo={solo} aria-label="게임 테이블">
+ <div className="engrave" aria-hidden="true"><i/><i/><i/><i/></div>
+ <div className="table-brand">
+ <svg viewBox="0 0 220 42" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 18h45l26 9h15M218 18h-45l-26 9h-15M29 25h19l19 7h23M191 25h-19l-19 7h-23M81 8l19 6-3 6-12-5 14 16M139 8l-19 6 3 6 12-5-14 16M98 35l12-32 12 32-12-8z"/><path d="M110 16l-3 7h6z" fill="currentColor"/></svg>
+ <b>{title}</b><span>ANGEL ARENA</span></div>
  {slots.map((slot:number,i:number)=>{
    const pos=((me?.pos??1)-1+i)%r.max+1,p=r.players.find((x:any)=>x.pos===pos);
    const cls="chair chair"+slot;
-   if(!p)return wait?<button key={pos} className={cls+" vacant"} disabled={busy} onClick={()=>move(pos)}><b>＋</b>{pos}번 착석</button>:<div key={pos} className={cls+" empty"}>{pos}번</div>;
+   if(!p)return wait?<button key={pos} className={cls+" vacant"} disabled={busy} onClick={()=>move(pos)}><b>＋</b>{pos}번 착석</button>:<div key={pos} className={cls+" empty"}>{pos}번 · 빈자리</div>;
    const show=end&&p.hand.length&&!p.folded;
+   const status=end?(p.won?"승리 · ":"")+p.label:wait?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||r.players[0]===p?"준비 완료":"대기 중":p.folded?"다이":turn===p?(p.me?"내 차례":"행동 중"):f?.turnSeat?p.last||"대기":p.done?"완료":"선택 중";
    return <div key={pos} className={cls+(p.me?" mine":"")+(turn===p||p.won?" lit":"")+(p.folded?" out":"")}>
-    <strong>{p.pos} · {p.me?"나":p.name}{p.pos===f?.dealer?" 先":!solo&&r.players[0]===p?" ♛":""}</strong>
+    <div className="identity">
+    <div className="bust">{p.me||solo?<DealerPortrait game={p.me?game:(game+1)%3} custom={p.me?dealer:undefined}/>:<span>{p.portrait||p.name.slice(0,1)}</span>}
+    <b>{p.pos===f?.dealer?"선":!solo&&r.players[0]===p?"방장":p.pos+"번"}</b></div>
+    <strong>{p.me?"나":p.name}</strong>
+    {p.credit!=null&&<em>{pts(p.credit)}</em>}
+    </div>
+    {(!p.me||end||wait)&&<div className="held">
     {!wait&&<div className="handstrip">{Array.from({length:p.count??r.n},(_,k)=>{
       const card=show?p.hand[k]:k===0?p.open:null;
       return card?<Face id={card} key={k}/>:<i key={k}/>;
     })}</div>}
-    <small>{end?(p.won?"승리 · ":"")+p.label:wait?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||r.players[0]===p?"준비 완료":"대기 중":p.folded?"다이":turn===p?(p.me?"내 차례":"행동 중"):f?.turnSeat?p.last||"대기":p.done?"완료":"선택 중"}</small>
-    {p.credit!=null&&!end&&<em>{pts(p.credit)}</em>}
+    <small>{status}</small></div>}
    </div>
  })}
- <div className="felt-center">
-  <div className="aa-dealer"><DealerPortrait game={game} custom={dealer}/></div>
-  <b>{wait?"착석 "+r.players.length+" / "+r.max:end?"최종 팟":f?stages[f.stage as keyof typeof stages]:game===2?["아침","점심","저녁"][r.step]:"도리짓고땡"}</b>
-  <strong>{wait?"ANGEL ARENA":pts(f?.pot??r.trial?.pot??r.players.length*1000)}</strong>
-  {!wait&&!end&&<span>{f?.rematch?"재경기 "+f.rematch+" · ":""}{seconds}초</span>}
-  {f?.turnSeat&&<span>현재 {pts(f.bet)}</span>}
+ <div className="bank">
+ <div className="stage"><i/>{f?.rematch?"재경기 "+f.rematch+" · ":""}{stage}{!wait&&!end&&seconds!=null&&<time>{seconds}초</time>}</div>
+ <div className="pot"><span>{wait?"착석":solo&&game===2?"교환":"총 팟"}</span><strong>{wait?r.players.length+" / "+r.max:solo&&game===2?Math.min(3,r.step+1)+" / 3":pts(pot)}</strong></div>
+ <div className="owe"><span>{wait?"방식":end?"승자":mine?"콜 비용":f?.turnSeat?"현재 베팅":"진행"}</span><b>{wait?(solo?"혼자 연습":"함께하기"):end?winner:mine?pts(call?.cost??0):f?.turnSeat?pts(f.bet):stage}</b></div>
  </div>
+ {solo&&<aside className="shoe" aria-label="카드 더미"><i/><i/><i/><span>DECK</span></aside>}
+ <aside className="ticker"><strong>{end?"게임 결과":wait?"테이블 안내":"진행 기록"}</strong>
+ {wait?<span>{solo?"연습 상대와 1:1":"빈 좌석을 선택하세요"}</span>:end?<><span>{winner} 승리</span>{r.trial&&<span>승자 몫 {pts(r.trial.net)}</span>}</>:<>
+ {feed.slice(-3).map((v:string,i:number)=><span key={i}>{v}</span>)}
+ {!feed.length&&<span>{stage}</span>}</>}
+ </aside>
+ <details className="pocket"><summary>기록</summary><div>{feed.length?feed.slice(-5).map((x:string,i:number)=><p key={i}>{x}</p>):stage}</div></details>
  </div>
 }
 export function Decision({room:r,send,busy}:any){
@@ -50,7 +72,7 @@ export function Decision({room:r,send,busy}:any){
  const match=dori&&me.hand.length===5?validateDoriMake(me.hand,me.selected??picked):null;
  const pairCards=pair?picked:me.hand;
  return <div className="decision">
- <div className="decision-title"><span>{me.pos}번 · 나 {pts(me.credit)}</span>　{title} {match?.ok&&<b>{match.hand?.label} · {match.makeTotal}짓기</b>} {pairCards.length===2&&!me.folded&&(!squeeze||me.done)&&<b>{evaluateSutda2(pairCards).name}</b>}</div>
+ <div className="decision-title">{title} {match?.ok&&<b>{match.hand?.label} · {match.makeTotal}짓기</b>} {pairCards.length===2&&!me.folded&&(!squeeze||me.done)&&<b>{evaluateSutda2(pairCards).name}</b>}</div>
  <div className="mycards" aria-label="내 자리의 패">{me.hand.map((id:string,i:number)=>{
    const back=squeeze&&!me.done&&i===1;
    return <button key={id} disabled={!!(make&&!combos?.made)||!enabled&&!(back&&!busy&&!me.folded)} aria-pressed={(me.selected??picked).includes(id)} aria-label={back?"두 번째 패 쪼기":undefined}
@@ -63,7 +85,7 @@ export function Decision({room:r,send,busy}:any){
  <button className="aa-go" disabled={busy||(make?!!combos?.made&&!match?.ok:picked.length!==limit)} onClick={()=>send("pick",{pick:picked})}>{open?"공개패 확정":make?combos?.made?"짓기 확정":"황 확인":"승부패 확정"}</button></div>}
  {bet&&<div className="movebar">{Object.entries(names).map(([move,label])=>{
    const option=f.actions.find((x:any)=>x.move===move);
-   return <button key={move} disabled={busy||!option} onClick={()=>{if(move!=="all_in"||confirm(pts(option.cost)+" 모의 올인을 할까요?"))send("bet",{move})}}>{label}<small>{option?.cost?pts(option.cost):" "}</small></button>
+   return <button key={move} data-action={move} disabled={busy||!option} onClick={()=>{if(move!=="all_in"||confirm(pts(option.cost)+" 모의 올인을 할까요?"))send("bet",{move})}}>{label}<small>{option?.cost?pts(option.cost):" "}</small></button>
  })}</div>}
  </div>
 }
@@ -103,9 +125,9 @@ export function PracticeSeotda({guest,dealer,game}:{guest:boolean;dealer?:string
   },850);
   return()=>{clearInterval(timer);clearTimeout(ai)};
  },[round]);
- const r=round?{phase:round.phase,n:round.n,max:2,flow:info(round,"0"),players:round.players.map((p:any)=>({pos:p.pos,name:p.name,me:p.pos===1,label:p.label,won:p.won,...visible(round,p,"0",round.phase==="end")}))}:
- {max:2,phase:"wait",players:[{name:"나",me:true,pos:1,ready:true},{name:"연습 상대",pos:2,ready:true}]};
- return <div className="aa-box at-table seat-table">
+ const r=round?{phase:round.phase,log:round.log,trial:round.trial,n:round.n,max:2,flow:info(round,"0"),players:round.players.map((p:any)=>({pos:p.pos,name:p.name,me:p.pos===1,label:p.label,won:p.won,...visible(round,p,"0",round.phase==="end")}))}:
+ {max:2,phase:"wait",n,players:[{name:"나",me:true,pos:1,ready:true},{name:"연습 상대",pos:2,ready:true}]};
+ return <div className="aa-box at-table seat-table solo-table">
  <div className="aa-tabs">{game?DORI_GRADES.map(g=><button key={g.id} disabled={r.phase==="play"} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {pts(g.ante)}</button>):[2,3].map(x=><button key={x} disabled={r.phase==="play"} aria-pressed={x===n} onClick={()=>size(x)}>{x}장 섯다</button>)}</div>
  <Felt room={r} game={game} dealer={dealer} seconds={time} solo/>
  {r.phase==="play"?<Decision key={round.turn} room={r} send={act}/>:<>

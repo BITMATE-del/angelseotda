@@ -1,6 +1,6 @@
-import {PracticeSeotda} from "./Felt";
+import {Felt,PracticeSeotda} from "./Felt";
 import {Community} from "./Community";
-import {DealerPortrait} from "./DealerPortrait";
+
 import {ArenaArt,Sections} from "./ArenaArt";
 import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound} from "lucide-react";
 import {Hint,ordered,sound,Tools,Replay} from "./PlayTools";
@@ -76,13 +76,16 @@ function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}
     sound("deal");mode(size);setRound(deal(game,size));pick([]);drawLog([]);
   }
   return <>{game===0&&<div className="aa-tabs">{[2,3].map(n=><button key={n} aria-pressed={n===count} onClick={()=>{if(count!==n)again(n)}}>{n}장 섯다</button>)}</div>}
-  <article className="aa-practice at-table">
-    <div className="aa-dealer"><DealerPortrait game={game} custom={dealer}/><small>컴퓨터{draw&&exchanges.length?" · "+exchanges.join("/")+"장 교환":""}</small></div>
-    <div className="aa-hand">{cpu.map(id=>over?<Face key={id} id={id}/>:<i key={id} className="aa-face"/>)}</div>
+  <article className="aa-practice at-table seat-table solo-table badugi-table">
+    <Felt room={{n:4,max:2,phase:over?"end":"play",step,log:exchanges.map((n,i)=>["아침","점심","저녁"][i]+" · 상대 "+n+"장 교환"),players:[
+     {pos:1,me:true,name:"나",hand:mine,won:over&&verdict!.diff>=0,label:verdict?.me},
+     {pos:2,name:"연습 상대",hand:over?cpu:[],won:over&&verdict!.diff<=0,label:verdict?.other}
+    ]}} game={game} dealer={dealer} solo/>
+    <div className="decision">
     <div aria-live="polite">{verdict?<><p>{verdict.other}</p><h2 className="at-result">{verdict.diff===0?"무승부":verdict.diff>0?"승리":"패배"}</h2><p>내 패 · {verdict.me}</p><small>{draw?"유효한 카드 수가 같으면 높은 숫자부터 비교합니다.":game===1?"같은 족보는 짓기 합을 비교합니다.":"특수패 상성을 반영한 결과입니다."}</small></>:
       <><h2>{draw?["아침","점심","저녁"][step]:games[game]!.name}</h2>
       <p>{draw?"교환할 패를 고르세요":options&&!options.made?"짓기가 불가능해 황입니다":count===2?"두 장을 선택해 승부를 확인하세요":games[game]!.hint}</p></>}</div>
-    <div className="aa-hand">{ordered(mine,draw&&sorted).map(id=><button key={id} disabled={over} aria-pressed={picked.includes(id)} onClick={()=>pick(picked.includes(id)?picked.filter(c=>c!==id):[...picked.slice(1-limit),id])}>
+    <div className="mycards">{ordered(mine,draw&&sorted).map(id=><button key={id} disabled={over} aria-pressed={picked.includes(id)} onClick={()=>pick(picked.includes(id)?picked.filter(c=>c!==id):[...picked.slice(1-limit),id])}>
       <Face id={id}/>{!draw&&<small>{SUTDA_CARDS.find(c=>c.id===id)?.month}월</small>}
     </button>)}</div>
     {!over&&<Hint game={game} cards={mine} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>}
@@ -90,7 +93,7 @@ function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}
     {!over&&options?.made&&picked.length===3&&!combo&&<p>세 장의 합을 다시 확인하세요</p>}
     {over?<button className="aa-go" onClick={()=>again()}>한 판 더</button>:
       <button className="aa-go" disabled={!valid} onClick={advance}>{draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button>}
-  </article>{last&&<details className="aa-box"><summary>이전 연습 다시 보기</summary><Replay players={last}/></details>}</>
+  </div></article>{last&&<details className="aa-box"><summary>이전 연습 다시 보기</summary><Replay players={last}/></details>}</>
 }
 
 export function Arena({user,children,choose,identity,busy,accountPanel,toggleAccount,signup,signedIn}:{user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;signup:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
