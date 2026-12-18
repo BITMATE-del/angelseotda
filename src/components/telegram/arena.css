@@ -489,7 +489,7 @@
 .aa.ar .ar-hero small{color:#007864;letter-spacing:.16em}.aa.ar .ar-card small{color:var(--t);letter-spacing:.13em}.ar .ar-hero,.ar .aa-grid{width:100%}.ar[data-game=home] .at-panel a.text-gold{color:#007860}.ar header .ar-nav{z-index:1}
 /* Lounge-only triptych. Account avatars and uploaded dealer overrides are independent. */
 .aa.ar .ar-card .aa-tile span.aa-photo{
- background-image:url('/brand/lounge-summer.webp');
+ background-image:url('/brand/lounge-summer.webp?v=2');
  background-size:300% auto;background-position-y:0;
  mask-image:linear-gradient(90deg,transparent,#000 31%);
 }
