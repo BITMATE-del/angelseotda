@@ -19,7 +19,7 @@ export async function lounge(sql:any,u:any,b:any){
  if(action==="history"){
    const [matches,stats,sessions,issues,active,results]=await Promise.all([
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
-    sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins from arena_scores where member=${id} group by game`,
+    sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins, coalesce(sum((details->'trial'->>'fee')::int) filter(where won),0)::int as burden from arena_scores where member=${id} group by game`,
     sql`select at from arena_events where actor=${id} and action='login' order by at desc limit 10`,
     sql`select at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
     sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`,
@@ -108,7 +108,7 @@ export async function lounge(sql:any,u:any,b:any){
    requireOk(op,"FORBIDDEN");
    if(action==="staff"){
      const search=text(b.query,40);
-     const [members,tickets,logs,options,history,counts]=await Promise.all([
+     const [members,tickets,logs,options,history,trials,counts]=await Promise.all([
       sql`select a.id,a.nickname,a.web_login,p.alias,p.last_login,p.quiet,p.restricted,o.role,p.seen>now()-interval '55 seconds' as online from angel_accounts a
        left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
        where concat_ws(' ',a.web_login,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
@@ -116,8 +116,15 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' order by e.id desc limit 60`,
       sql`select key,value from arena_options`,
       sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`,
+      op.role==="owner"?sql`with rounds as (
+       select distinct on(turn) turn,game,at,(details->'trial'->>'pot')::int pot,(details->'trial'->>'fee')::int fee
+       from arena_scores where details->'trial'->>'version'='1' order by turn,at)
+       select game,count(*)::int as n,count(*) filter(where fee=0)::int as free,
+       sum(pot)::text as pot,sum(fee)::text as fee,
+       coalesce(sum(fee) filter(where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),0)::text as today
+       from rounds group by game`:[],
       sql`select (select count(*) from arena_people where seen>now()-interval '55 seconds') as online,(select count(*) from arena_web_tables where state->>'phase'='play' and touched>now()-interval '2 hours') as active,(select count(*) from arena_events where action='signup' and at>now()-interval '24 hours') as joined`]);
-     return {errors:(globalThis as any).__arenaErrors??0,members,tickets,logs,history,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
+     return {errors:(globalThis as any).__arenaErrors??0,members,tickets,logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }
    const key=b.key,value=text(b.value,500),other=b.other;
    if(!["reply","quiet","close"].includes(key))requireOk(op.role==="owner","FORBIDDEN");

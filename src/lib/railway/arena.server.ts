@@ -9,12 +9,18 @@ import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
 type Player={ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Table={trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 const limits=[6,4,3];
 function check(value:unknown):asserts value{
  if(!value)throw Error("STALE");
+}
+// Isolated staging model. Never reads or writes a wallet.
+export function trialFee(seats:number,winners:number){
+ const pot=seats*1000;
+ const fee=winners===1&&seats>=2?Math.min(60,Math.floor(pot/100),pot-1000):0;
+ return {version:1,pot,fee,net:pot-fee};
 }
 function finish(t:Table){
  const ps=t.players;
@@ -36,6 +42,7 @@ function finish(t:Table){
    winners=ps.flatMap((_,i)=>scores[i]===Math.max(...scores)?[i]:[]);
  }
  ps.forEach((p,i)=>p.won=winners.includes(i));
+ t.trial=trialFee(ps.length,ps.filter(p=>p.won).length);
  t.phase="end";t.deck=[];t.deadline=0;
 }
 export function update(t:Table,u:User,b:any){
@@ -99,13 +106,13 @@ export function update(t:Table,u:User,b:any){
  if(t.game!==2||t.step===3)finish(t);
 }
 function reset(t:Table){
- t.turn=randomUUID();t.phase="wait";t.step=0;t.deck=[];
+ t.turn=randomUUID();delete t.trial;t.phase="wait";t.step=0;t.deck=[];
  t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait}));
 }
 export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id);
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+ return {trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
    max:limits[t.game],players:t.players.map(p=>({id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[]}))};
 }
@@ -192,7 +199,7 @@ export async function arena(u:User,b:any,sql=database()){
      update(t,u,b);
    }
    if(was==="play"&&t.phase==="end"){
-     const details={log:t.log??[],players:t.players.map(p=>({name:p.name,hand:p.hand,chosen:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     const details={trial:t.trial,log:t.log??[],players:t.players.map(p=>({name:p.name,hand:p.hand,chosen:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of t.players)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }

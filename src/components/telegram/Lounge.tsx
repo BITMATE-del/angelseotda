@@ -53,7 +53,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {message&&<p role="status">{message}</p>}
  {data&&<>
  <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>서버 오류 {data.errors}건</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
- <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
@@ -66,7 +66,8 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button onClick={()=>save("close","",t.id)}>종료</button></div>)}
  {!overview.tables.length&&<p>열린 방이 없습니다.</p>}</>}
  {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname}<p>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
- {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary><Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
+ {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee}P · 실제 차감 없음</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="디자인·공지"&&<>
  {field("notice","공지 내용")}{field("starts","공지 시작 시각 (기기 현지 시간)","datetime-local")}
@@ -145,8 +146,9 @@ export function Member({page,user}:{page:string,user:any}){
  <label>닉네임</label><input maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
  <div className="at-combos">{["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].map(x=><button key={x} aria-pressed={portrait===x} onClick={()=>avatar(x)}>{x}</button>)}</div>
  <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait,photo})}>프로필 저장</button></details>
+ <p>누적 모의 수수료 {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
  <details><summary>최근 대전 다시 보기 · 최대 30판</summary>
- {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary><Replay {...x.details}/></details>)}
+ {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee}P · 실제 차감 없음</p>}<Replay {...x.details}/></details>)}
  {!matches.length&&<p>함께하기에서 한 판을 완료하면 기록이 남아요.</p>}</details>
  <details><summary>로그인 기록 · 한국 시간</summary><p>활성 로그인 {data?.active??0}개</p>
  <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
@@ -156,5 +158,31 @@ export function Member({page,user}:{page:string,user:any}){
  {data?.issues.map((t:any,i:number)=><p key={i}>{date(t.at)} · {t.kind} · {t.body}<br/>{t.answer||"답변 대기"}</p>)}</details>
  {user.role&&<a className="aa-go block text-center" href="/admin">운영 화면</a>}
  </>}
+ </section>
+}
+
+function Economics({rows}:{rows:any[]}){
+ const [input,set]=useState(["3000000","9900","10","100","25","500"]);
+ const [fixed,price,cost,share,rate,count]=input.map(Number) as [number,number,number,number,number,number];
+ const valid=input.every((x,i)=>x.trim()!==""&&Number.isFinite(+x)&&+x>=0&&+x<=([1e11,1e7,100,100,100,1e7][i]!)&&(i>=2&&i<=4||Number.isInteger(+x)));
+ const unit=price*(1-cost/100),partner=unit*share/100*rate/100,margin=unit-partner;
+ const fmt=(x:number)=>Math.round(x).toLocaleString("ko-KR");
+ const sum=(k:string)=>fmt(rows.reduce((a,r)=>a+Number(r[k]),0));
+ return <section style={{textAlign:"left",lineHeight:1.65,padding:"12px 0"}}>
+ <h3>대전 모의 수수료 · 1%</h3>
+ <p>오늘 {sum("today")}P (한국 시간) · 누적 {sum("fee")}P / {sum("n")}판</p>
+ <p>적용 이후 종료한 대전만 집계합니다. 1인 1,000P 가정, 판당 최대 60P. 공동 승리 및 승자 없음은 면제합니다. 잔액과 매출에 반영되지 않습니다.</p>
+ {games.map((name,i)=>{const r=rows.find(x=>Number(x.game)===i);return <div className="aa-row" key={name}><div><b>{name} · {fmt(+r?.n||0)}판</b><p>면제 {r?.free??0}판 · 모의 팟 {fmt(+r?.pot||0)}P · 오늘 {fmt(+r?.today||0)}P</p></div><strong>{fmt(+r?.fee||0)}P</strong></div>})}
+ <hr style={{margin:"20px 0",opacity:.3}}/>
+ <h3>월 손익 계산기 · 선택형 상품</h3>
+ <p>가정값이며 입력값은 저장되지 않습니다. 추천 매출에서 변동비를 뺀 뒤 총판 몫을 계산합니다. 포인트는 제외합니다.</p>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,190px),1fr))",gap:12,margin:"14px 0"}}>
+ {["월 고정비 (원)","결제자당 월매출 (원)","환불·결제 등 변동비율 (%)","추천코드 매출 비중 (%)","총판 배분율 (%)","월 결제자 수 (명)"].map((label,i)=><label key={label}>{label}<input style={{display:"block",width:"100%",padding:10,background:"#101923",color:"#fff",border:"1px solid #64717a",borderRadius:8}} type="number" min="0" step={i>=2&&i<=4?"any":"1"} value={input[i]} onChange={e=>set(input.map((x,j)=>i===j?e.target.value:x))}/></label>)}
+ </div>
+ {!valid?<p>금액과 인원은 0 이상의 정수, 비율은 0~100으로 입력하세요.</p>:<div style={{padding:16,borderRadius:12,background:"#113e39",color:"white"}}>
+ <strong>손익분기점 {margin>0?fmt(Math.ceil(fixed/margin))+"명":fixed?"도달 불가":"0명"} · 월 예상 손익 {fmt(margin*count-fixed)}원</strong>
+ <div>상품 매출 {fmt(count*price)}원 · 변동비 {fmt((price-unit)*count)}원</div>
+ <div>총판 몫 {fmt(partner*count)}원 · 본사 고정비 차감 전 {fmt(margin*count)}원</div>
+ </div>}
  </section>
 }
