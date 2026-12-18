@@ -47,10 +47,10 @@
 @media(max-width:729px){
 .gh .gh-hero{padding:21px 18px 16px;min-height:0;border-radius:20px}
 .gh-hero>div{width:100%}
-.gh .gh-hero>svg{right:-5%;top:3px;height:118px;width:48%}
+.gh .gh-hero>svg{right:-1%;top:3px;height:112px;width:45%}
 .gh .gh-hero h1{font-size:clamp(20px,5.6vw,29px);margin:5px 0 7px}
 .gh-hero>div>span{font-size:10px}
-.gh .gh-hero p{max-width:60%;font-size:13px;line-height:1.45}
+.gh .gh-hero p{max-width:56%;font-size:13px;line-height:1.45}
 .gh .gh-layout{margin:14px 0;gap:14px}
 .gh-layout>section{padding:18px 15px;border-radius:19px}
 .gh .gh-layout h2{font-size:19px;margin-bottom:15px}

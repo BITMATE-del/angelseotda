@@ -69,7 +69,7 @@ export function GuestHub({page,login,signup,last,options,signed=false}:{page:str
  {friends&&<><div className="gh-copy"><button onClick={()=>invite(false)}>{state==="copied"?<Check/>:<Link2/>}{state==="copied"?"대기방 링크 복사 완료":name+" 대기방 링크 복사"}</button>
  {typeof navigator.share==="function"&&<button onClick={()=>invite(true)}><Send/>공유</button>}</div>
  <div role="status">{state==="manual"&&<input aria-label="복사할 링크" readOnly value={url} onFocus={e=>e.target.select()}/>}</div>
- <p>로그인 후 입장하는 게임 대기방 목록을 공유해요. 같은 방으로 바로 초대하려면 방 안에서 전용 링크를 보내세요.</p></>}
+ <p>이 링크는 대기방 목록으로 연결돼요. 특정 방으로 초대하려면 방 안에서 링크를 복사하세요.</p></>}
  <a className="gh-practice" href={"#"+slugs[pick]}><Gamepad2 size={19}/>{name} 혼자 연습하기 <ArrowUpRight size={16}/></a></>}
  </section><section><h2>{friends?"친구와 플레이하는 방법":rank?"랭킹과 등급 안내":"회원 전용 기능"}</h2>
  {guide.map(([Icon,title,body]:any)=><div className="gh-step" key={title}><i><Icon size={21}/></i><div><b>{title}</b><p>{body}</p></div></div>)}
