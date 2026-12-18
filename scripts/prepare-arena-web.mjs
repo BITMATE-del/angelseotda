@@ -1,4 +1,5 @@
 // Staging-only migration. Keep existing Telegram identities and sessions intact.
+import {randomBytes,scryptSync} from "node:crypto";
 import postgres from "postgres";
 if (process.env.RAILWAY_ENVIRONMENT_NAME !== "staging" ||
     process.env.BACKEND_MODE !== "railway_postgres_staging" || !process.env.DATABASE_URL)
@@ -26,6 +27,22 @@ try {
    await tx`create index if not exists arena_recent on public.arena_web_tables(game,touched desc)`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
+   const initial=process.env.ARENA_ADMIN_INITIAL_PASSWORD;
+   if(initial){
+     const [found]=await tx`select a.id, o.account_id from public.angel_accounts a
+      left join public.arena_operators o on o.account_id=a.id where a.web_login='admin'`;
+     if(!found){
+       if(initial.length<20)throw Error("INVALID_SEED");
+       const salt=randomBytes(16).toString("hex");
+       const digest=salt+":"+scryptSync(initial,salt,64,{N:32768,r:8,p:3,maxmem:67108864}).toString("hex");
+       const [a]=await tx`insert into public.angel_accounts(nickname,web_login,web_digest)
+         values('admin','admin',${digest}) returning id`;
+       await tx`insert into public.angel_wallets(account_id,balance) values(${a.id},0)`;
+       await tx`insert into public.arena_operators(account_id) values(${a.id})`;
+       console.log("ARENA_OPERATOR_CREATED");
+     }else if(!found.account_id)throw Error("ADMIN_ALREADY_IN_USE");
+     else console.log("ARENA_OPERATOR_CONFIRMED");
+   }
  });
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}

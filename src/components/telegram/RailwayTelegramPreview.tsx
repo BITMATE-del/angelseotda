@@ -300,6 +300,7 @@ export function RailwayTelegramPreview() {
   const visibleRooms = rooms.filter(r=>roomMode==="DORI"?r.mode==="DORI":r.mode==="SUTDA2"||r.mode==="SUTDA3");
   const access=<div className="aa-access">
     {screen==="checking"?<p>로그인 확인 중…</p>:account?<><h2>{account.nickname}님</h2><p>보유 포인트 {account.balance} P</p>
+      {account.nickname==="admin"&&<p><a className="text-gold underline" href="/admin">운영 화면</a></p>}
       <button type="button" onClick={()=>void refreshOwnWallet()}>포인트 내역 보기</button>
       {walletError&&<p role="alert">{walletError}</p>}
       {walletView&&<div style={{maxHeight:220,overflowY:"auto"}}><p>사용 가능 {walletView.available} P · 잠금 {walletView.locked} P</p>

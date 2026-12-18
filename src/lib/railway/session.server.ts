@@ -39,11 +39,17 @@ export function tokenFromCookie(header: string | null): string | null {
   return null;
 }
 
+export function webOrigin(request: Request) {
+ const origin=request.headers.get("origin");
+ const host=process.env['RAILWAY_PUBLIC_DOMAIN'];
+ if(process.env['RAILWAY_ENVIRONMENT_NAME']==="staging"&&host)return origin==="https://"+host;
+ return origin===new URL(request.url).origin;
+}
 export function isSameOriginPost(request: Request) {
   const origin = request.headers.get("origin");
   const contentType = request.headers.get("content-type") ?? "";
   if (!origin || !contentType.toLowerCase().startsWith("application/json")) return false;
-  try { return new URL(origin).origin === new URL(request.url).origin; }
+  try { return webOrigin(request); }
   catch { return false; }
 }
 
@@ -111,6 +117,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
   const signup=data.action==="signup";
   if(!/^[a-z0-9_]{4,20}$/.test(login)||typeof password!=="string"||
     password.length<8||password.length>128||(!signup&&data.action!=="login"))throw Error("INPUT");
+  if(signup&&login==="admin")throw Error("TAKEN");
   const peer=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
   if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
   pending++;
@@ -139,4 +146,22 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
     if(!account)throw Error("DENIED");
     return {account,token};
   }finally{pending--}
+}
+
+export async function changePassword(token:string,current:unknown,next:unknown){
+ if(typeof current!=="string"||typeof next!=="string"||next===current||next.length<10||next.length>128||current.length>128)throw Error("INPUT");
+ const sql=db();
+ const a=await getRailwaySession(token);
+ if(!a||!allow("change:"+a.id,6)||!allow("total",180))throw Error("DENIED");
+ const [r]=await sql`select web_digest from public.angel_accounts where id=${a.id}`;
+ const [salt,key]=String(r?.['web_digest']).split(":");
+ if(!salt||!key||!timingSafeEqual(await digest(current,salt),Buffer.from(key,"hex")))throw Error("DENIED");
+ const fresh=randomBytes(16).toString("hex");
+ const updated=fresh+":"+(await digest(next,fresh)).toString("hex");
+ await sql.begin(async tx=>{
+    const result=await tx`update public.angel_accounts set web_digest=${updated}
+      where id=${a.id} and web_digest=${r!['web_digest']} and status='ACTIVE' returning id`;
+    if(!result.length)throw Error("DENIED");
+    await tx`update public.angel_auth_sessions set revoked_at=now() where account_id=${a.id} and revoked_at is null`;
+ });
 }

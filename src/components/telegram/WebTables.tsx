@@ -17,6 +17,17 @@ const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과"
 export function WebAdmin(){
  const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
+ const [notice,show]=useState("");
+ async function change(e:React.FormEvent<HTMLFormElement>){
+   e.preventDefault();
+   const form=new FormData(e.currentTarget);
+   if(form.get("next")!==form.get("repeat")){show("새 비밀번호가 일치하지 않아요.");return}
+   try{
+     const res=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"password",current:form.get("current"),next:form.get("next")})});
+     if(!res.ok){show("현재 비밀번호와 새 비밀번호를 확인하세요.");return}
+     location.replace("/");
+   }catch{show("연결에 실패했어요. 다시 시도하세요.")}
+ }
  async function refresh(){
    try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
  }
@@ -28,6 +39,11 @@ export function WebAdmin(){
   <p>최근 2시간 내 활동한 웹 연습방 · 최대 100개</p>
   {data.tables.map((t,i)=><div className="aa-row" key={i}><b>{["섯다","도리짓고땡","바둑이"][t.game]} · {t.title}</b><span>{phase(t.phase)} · {t.seats}명</span></div>)}
   {!data.tables.length&&<p>활동 중인 방이 없습니다.</p>}
+  <details className="aa-box"><summary>관리자 비밀번호 변경</summary>
+  <form onSubmit={change}><label>현재 비밀번호<input required type="password" autoComplete="current-password" name="current"/></label>
+  <label>새 비밀번호 (10자 이상)<input required minLength={10} maxLength={128} type="password" autoComplete="new-password" name="next"/></label>
+  <label>새 비밀번호 확인<input required type="password" autoComplete="new-password" name="repeat"/></label>
+  <p role="status">{notice}</p><button className="aa-go">변경 후 모든 기기에서 로그아웃</button></form></details>
   </>}
  </div></main>
 }

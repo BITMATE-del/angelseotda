@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/railway-auth")({
     handlers: {
       POST: async ({ request }) => {
         if (!previewEnabled()) return hidden();
-        const { isSameOriginPost, webLogin, cookieHeader } =
+        const { isSameOriginPost, webLogin, cookieHeader, tokenFromCookie, changePassword, clearCookieHeader } =
           await import("@/lib/railway/session.server");
         if (!isSameOriginPost(request)) return json({ error: "INVALID_ORIGIN" }, 403);
         if (Number(request.headers.get("content-length") ?? "0") > 6000)
@@ -32,6 +32,12 @@ export const Route = createFileRoute("/api/public/railway-auth")({
         const body=await request.json().catch(()=>null);
         if(!body||typeof body!=="object")return json({error:"INPUT"},400);
         try{
+          if(body.action==="password"){
+            const existing=tokenFromCookie(request.headers.get("cookie"));
+            if(!existing)return json({},401);
+            await changePassword(existing,body.current,body.next);
+            return json({ok:true},200,{"Set-Cookie":clearCookieHeader()});
+          }
           const {account,token}=await webLogin(request,body);
           return json({ok:true,account},200,{"Set-Cookie":cookieHeader(token)});
         }catch(error){
@@ -57,11 +63,11 @@ export const Route = createFileRoute("/api/public/railway-auth")({
       },
       DELETE: async ({ request }) => {
         if (!previewEnabled()) return hidden();
-        const { tokenFromCookie, revokeRailwaySession, clearCookieHeader, isSameOriginPost } =
+        const { tokenFromCookie, revokeRailwaySession, clearCookieHeader, webOrigin } =
           await import("@/lib/railway/session.server");
         // Revoke is state-changing; origin required, no JSON body needed.
         const origin = request.headers.get("origin");
-        if (!origin || origin !== new URL(request.url).origin) return json({ error: "INVALID_ORIGIN" }, 403);
+        if (!origin || !webOrigin(request)) return json({ error: "INVALID_ORIGIN" }, 403);
         const token = tokenFromCookie(request.headers.get("cookie"));
         if (token) await revokeRailwaySession(token);
         return json({ ok: true }, 200, { "Set-Cookie": clearCookieHeader() });

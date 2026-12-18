@@ -2,12 +2,20 @@ import "./prepare-arena-web.mjs";
 import { execFileSync } from "node:child_process";
 execFileSync("bun",["scripts/arena-check.ts"],{stdio:"inherit"});
 
-if(process.env.RAILWAY_PUBLIC_DOMAIN==="angelseotda-preview-staging.up.railway.app"){
- const origin="https://"+process.env.RAILWAY_PUBLIC_DOMAIN;
- for(const [path,body] of [["arena",{action:"list",game:0}],["railway-auth",{}]]){
-  try{
-    const res=await fetch(origin+"/api/public/"+path,{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(5000),redirect:"error"});
-    console.log("ARENA_GATE_CHECK",path,res.status);
-  }catch{console.log("ARENA_GATE_CHECK_UNAVAILABLE")}
- }
+import {spawn} from "node:child_process";
+import {existsSync} from "node:fs";
+if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
+ const app=spawn(process.execPath,[".output/server/index.mjs"],{env:{...process.env,HOST:"127.0.0.1",PORT:"39467",NITRO_PORT:"39467",NITRO_HOST:"127.0.0.1"},stdio:"ignore"});
+ const base="http://127.0.0.1:39467";
+ try{
+   for(let i=0;i<40;i++){
+     if(await fetch(base+"/healthz").then(r=>r.ok).catch(()=>false))break;
+     await new Promise(r=>setTimeout(r,250));
+   }
+   for(const [path,status,body] of [["/",200],["/admin",200],["/telegram",307],["/api/public/arena",401,{action:"list",game:0}],["/api/public/railway-auth",400,{}]]){
+     const r=await fetch(base+path,{redirect:"manual",method:body?"POST":"GET",headers:{origin:"https://"+process.env.RAILWAY_PUBLIC_DOMAIN,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+     console.log("ARENA_HTTP",path,r.status);
+     if(r.status!==status)throw Error("HTTP_CHECK_FAILED");
+   }
+ }finally{app.kill()}
 }
