@@ -36,7 +36,7 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  <svg viewBox="0 0 180 34" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
  <path d="M3 6l52 5 15 13-23-6m-31-5 24 6 15 9m122-22-52 5-15 13 23-6m31-5-24 6-15 9"/>
  {spotlight?<path d="M76 26l-5-19 12 9 7-13 7 13 12-9-5 19zM77 31h26" fill="#ffda75"/>:<path d="M90 3l14 14-14 14-14-14zM82 17h16"/>}</svg>
- <b>{verdict}</b><span>{winners[0]?.label||title}</span>
+ <b>{verdict}</b><span>{result==="loss"?"승자 · ":""}{winners[0]?.label||title}</span>
  </div>:<>
  <svg viewBox="0 0 220 42" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 18h45l26 9h15M218 18h-45l-26 9h-15M29 25h19l19 7h23M191 25h-19l-19 7h-23M81 8l19 6-3 6-12-5 14 16M139 8l-19 6 3 6 12-5-14 16M98 35l12-32 12 32-12-8z"/><path d="M110 16l-3 7h6z" fill="currentColor"/></svg>
  <b>{title}</b><span>ANGEL ARENA</span>

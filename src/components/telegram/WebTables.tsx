@@ -48,6 +48,14 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  const [connection,warn]=useState("");
  const serial=useRef(0),active=useRef(false),sending=useRef(false);
  const room=rooms?.find(x=>x.mine);
+ const latest=messages[messages.length-1];
+ const [preview,showPreview]=useState(false);
+ useEffect(()=>{
+   if(!latest||muted){showPreview(false);return}
+   showPreview(true);
+   const timer=setTimeout(()=>showPreview(false),6500);
+   return ()=>clearTimeout(timer);
+ },[room?.id,latest?.id,muted]);
  const me=room?.players.find(x=>x.me);
  const owner=room?.players[0]?.me;
  const cards=me?.hand??[];
@@ -136,7 +144,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
         const panel=e.currentTarget.closest(".seat-table")?.querySelector(".table-chat");
         panel?.scrollIntoView({block:"nearest"});(panel?.querySelector("input")??panel?.querySelector("button"))?.focus({preventScroll:true});
       }}>채팅</button>
-      <b className="room-caption">{!muted&&messages.length?<span key={messages[messages.length-1]!.id}>{messages[messages.length-1]!.name} · {messages[messages.length-1]!.body}</span>:room.title+" · "+room.n+"장"}</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
+      <b className="room-caption">{!muted&&preview&&latest?<span key={latest.id}>{latest.name} · {latest.body}</span>:room.title+" · "+room.n+"장"}</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
       <Felt room={room} game={game} seconds={seconds} dealer={dealer} busy={busy} move={(pos:number)=>act("seat",room.id,{pos})}/>
       {waiting&&<p>모의 계산 · 1인 {game===1?(doriGrade(room.grade)?.ante??1000).toLocaleString():"1,000"}P 시작, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
