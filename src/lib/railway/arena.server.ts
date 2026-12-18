@@ -93,8 +93,8 @@ export function update(t:Table,u:User,b:any,automatic=false){
  const all=t.players;
  const activeOnly=was==="play"||b.action==="start";
  if(activeOnly){
-   t.players=all.filter(p=>!p.watching);
    if(!automatic&&b.action!=="start")check(all.some(x=>x.id===u.id&&!x.left&&!x.watching));
+   t.players=all.filter(p=>!p.watching);
  }
  try{step(t,u,b)}finally{if(activeOnly)t.players=all}
  if(t.phase==="end"&&was!=="end"){

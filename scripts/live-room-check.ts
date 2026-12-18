@@ -106,6 +106,39 @@ try{
  ensure(new Set(users.map(u=>u.id)).size===6,'sessions');
  console.log('ROOM_QA sessions',users.length);
  for(const [g,n,m] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])await run(g,n,m);
+ phase='unattended';game=0;id=undefined;
+ const [host,b,c]=users;
+ const password=randomBytes(10).toString('hex');
+ id=(await api(host,'create',{privateRoom:true,title:tag,password,n:2})).id;
+ await api(b,'join',{password,pos:2});await api(c,'join',{password,pos:3});
+ const read=async u=>(await api(u,'list')).rooms.find(x=>x.id===id);
+ await api(b,'ready');ensure(!(await read(b)).deadline,'single ready');
+ await api(c,'ready');await api(c,'ready');
+ ensure(!(await read(b)).deadline,'cancel countdown');
+ await api(c,'ready');
+ await Bun.sleep(5900);
+ const room=await read(host);
+ ensure(room.phase==='play'&&room.flow.turnSeat===2&&room.players[0].watching&&room.players.every(p=>!p.hand.length)&&room.flow.pot===2000,'spectator');
+ await api(host,'bet',{turn:room.turn,move:'check'},true);
+ await api(host,'leave');
+ // No subscription, polling, or client timeout messages until the first turn expires.
+ await Bun.sleep(Math.max(0,room.deadline-Date.now())+2500);
+ const advanced=await read(c);
+ ensure(advanced.phase==='play'&&advanced.flow.turnSeat===3&&advanced.players[0].last==='체크','timeout check');
+ const raised=await api(c,'bet',{turn:advanced.turn,move:'ping'});
+ await api(b,'leave');
+ ensure((await read(c)).phase==='play','leave cancelled hand');
+ await Bun.sleep(Math.max(0,raised.deadline-Date.now())+2500);
+ const end=await read(c);
+ ensure(end.phase==='end'&&end.players[1].won&&end.trial.pot===3000,'timeout fold');
+ await api(c,'ready',{turn:end.turn});
+ await Bun.sleep(11800);
+ const again=await read(c);
+ ensure(again.phase==='wait'&&again.players.length===1&&again.players[0].ready&&!again.deadline,'auto reset');
+ const [score]=await db`select count(*)::int as n from arena_scores where turn=${end.turn} and member<>${host.id}`;
+ ensure(score.n===2,'score count');
+ await api(c,'leave');
+ console.log('ROOM_QA AFK PASS countdown cancel, creator spectates, server check/fold, leave, reset');
  console.log('ROOM_QA COMPLETE',calls);
 }catch(e){console.log('ROOM_QA FAIL',phase,String(e.message).slice(0,100));throw Error('ROOM_QA_FAILED')}
 finally{

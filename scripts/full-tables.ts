@@ -103,5 +103,31 @@ for(const [game,n,max] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])for(let round=0;roun
 }
 console.log("ARENA_FEE_MODEL",JSON.stringify({sums,free}));
 console.log("ARENA_FULL_1000_OK");
+for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
+ const t:any={game,n,title:"mix",turn:"a",phase:"wait",players:[],deck:[],step:0};
+ const [a,b,c,d]=["a","b","c","d"].map(id=>({id,nickname:id}));
+ const act=(u,action,extra={})=>update(t,u,{action,turn:t.turn,...extra});
+ for(const u of [a,b,c,d])act(u,"join");
+ act(b,"ready");assert(!t.deadline);
+ act(d,"ready");assert(t.deadline>Date.now());
+ act(d,"ready");assert(!t.deadline);
+ act(d,"ready");act(a,"start");
+ assert.equal(t.players[0].hand.length,0);
+ assert.equal(t.players[2].hand.length,0);
+ assert.equal(view("t",t,a).players.every(x=>!x.hand.length),true);
+ assert.throws(()=>act(a,"pick",{pick:[]}));
+ act(b,"leave");assert.equal(t.phase,"play");
+ let count=0;
+ while(t.phase==="play"&&count++<100){
+  t.deadline=1;
+  if(game!==2)act(d,"tick");
+  else for(const u of [b,d])update(t,u,{action:"pick",turn:t.turn,pick:[]},true);
+ }
+ assert.equal(t.phase,"end");assert.equal(t.trial.pot,2000);
+ act(a,"ready");act(c,"ready");act(a,"reset");
+ assert.equal(t.players.length,3);assert(t.deadline>Date.now());
+ assert(t.players.every(x=>x.hand.length===0));
+}
+console.log("AUTO_MIXED_PASS");
 import {verifyPartners} from "./referral-test";
 verifyPartners().catch(e=>{console.error("ARENA_PARTNER_FAILED",e.code??e.name,e.constraint_name??"",e.column_name??"",String(e.message).slice(0,100));process.exitCode=1});
