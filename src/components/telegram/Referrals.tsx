@@ -21,14 +21,14 @@ export function Referrals({admin=false}:{admin?:boolean}){
  return <section className="aa-box" style={{textAlign:"left",lineHeight:1.6}}>
  <div className="at-tools"><b>{admin?"총판 · 추천코드":"내 추천 정보"}</b><button disabled={busy} onClick={()=>load()}>새로고침</button></div>
  {msg&&<p role="status">{msg}</p>}
- {!admin&&data&&<p>가입 코드 · {data.links[0]?.code??"본사 직속"}</p>}
+ {!admin&&data&&<p>고정 소속 코드 · {data.links[0]?.code??"본사 직속"}</p>}
  {admin&&<><p>가입한 웹 회원을 총판으로 지정하세요. 계정당 코드 1개, 발급 후 코드 고정.</p>
  <form onSubmit={e=>save(e)}>
  <label>총판 아이디<input name="login" required maxLength={20} placeholder="가입된 웹 아이디"/></label>
  <label>추천코드<input name="code" required pattern="[A-Za-z0-9_]{4,20}" placeholder="영문·숫자·밑줄 4~20자"/></label>
  <label>수수료 중 총판 비율 (%)<input type="number" name="rate" min={0} max={100} required defaultValue="25"/></label>
  <button disabled={busy} className="aa-go">총판 등록 및 코드 발급</button></form>
- <p>중지하면 신규 가입 코드 사용과 이후 배분이 멈춥니다. 기존 소속과 기록은 유지됩니다.</p></>}
+ <p>중지하면 신규 가입 코드 사용과 이후 배분이 멈춥니다. 기존 소속과 기록은 유지되며 다른 총판으로 이관되지 않습니다.</p></>}
  {data&&(admin||data.partners.length>0)&&<>
  <p>단독 승자의 추천코드 기준 · 최종 팟 3.3% 안에서 한 번만 배분 · 추가 차감 및 환전 없음</p>
  <div style={{background:"#103931",borderRadius:12,padding:14,color:"white",margin:"14px 0"}}>
@@ -48,7 +48,7 @@ export function Referrals({admin=false}:{admin?:boolean}){
     <button disabled={busy}>변경 저장</button></form>}
   </details>
  })}
- {admin&&<details><summary>최근 추천 가입 · 최대 50명</summary>{data.links.map((r:any)=><p key={r.login}>{time(r.joined)} · {r.login} · {r.code}</p>)}</details>}
+ {admin&&<details><summary>최근 추천 가입 · 최대 50명</summary>{data.links.map((r:any)=><p key={r.login}>{time(r.joined)} · {r.login} → {r.code} · {r.enabled?"현재 "+r.current_rate+"%":"중지"}</p>)}</details>}
  <details><summary>최근 배분 기록 · 최대 50판</summary>
  {data.entries.map((r:any)=><div className="aa-row" key={r.turn}><div>{time(r.at)} · {["섯다","도리짓고땡","바둑이"][r.game]} · {r.code??"본사 귀속"}<p>수수료 {points(r.fee)} × {r.rate}% · 총판 {points(r.cut/100)}{admin?" · 본사 "+points((r.fee*100-r.cut)/100):""}</p></div></div>)}
  {!data.entries.length&&<p>아직 배분 기록이 없습니다.</p>}</details>
