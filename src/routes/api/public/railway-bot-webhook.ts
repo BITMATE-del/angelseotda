@@ -37,9 +37,9 @@ export const Route = createFileRoute("/api/public/railway-bot-webhook")({
         if (!msg.chat || msg.chat.type !== "private" || !Number.isSafeInteger(msg.chat.id)) return response();
         const answer = {
           chat_id: msg.chat.id,
-          text: "엔젤섯다에 오신 것을 환영합니다. 아래 버튼을 눌러 입장해 주세요.",
+          text: "엔젤아레나에 오신 것을 환영합니다. 아래 버튼을 눌러 입장해 주세요.",
           reply_markup: {
-            inline_keyboard: [[{ text: "엔젤섯다 입장하기", web_app: { url: WEBAPP_URL } }]],
+            inline_keyboard: [[{ text: "엔젤아레나 입장하기", web_app: { url: WEBAPP_URL } }]],
           },
         };
         try {

@@ -2,6 +2,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  Navigate,
   Link,
   useLocation,
   createRootRouteWithContext,
@@ -136,15 +137,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {showPreviewGate ? (
+      {showPreviewGate && pathname === "/" ? <Navigate to="/telegram" replace /> : showPreviewGate ? (
         <main className="flex min-h-screen items-center justify-center bg-background px-5">
           <div className="panel-surface gold-frame w-full max-w-md space-y-4 rounded-2xl p-6 text-center">
-            <h1 className="text-xl font-bold text-gold">엔젤섯다 테스트 준비 중</h1>
+            <h1 className="text-xl font-bold text-gold">엔젤아레나</h1>
             <p className="text-sm text-muted-foreground">
-              현재는 텔레그램 로그인만 검증 중입니다.
-              게임·충전·출금·정산 기능은 안전 점검 후 공개됩니다.
+              섯다 · 도리짓고땡 · 바둑이
             </p>
-            <Link to="/telegram" className="text-gold underline">텔레그램 로그인 화면</Link>
+            <Link to="/telegram" className="text-gold underline">로비로 이동</Link>
           </div>
         </main>
       ) : (

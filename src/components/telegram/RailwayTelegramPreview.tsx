@@ -1,3 +1,4 @@
+import { Arena } from "./Arena";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { loadTelegramSdk } from "@/lib/telegram/miniApp";
@@ -150,7 +151,7 @@ export function RailwayTelegramPreview() {
   async function refreshOwnWallet() {
     try {
       const res=await fetch("/api/public/railway-wallet",{credentials:"same-origin",cache:"no-store"});
-      if(!res.ok) throw new Error("Railway 지갑 정보를 가져오지 못했습니다.");
+      if(!res.ok) throw new Error("내 포인트 정보를 가져오지 못했습니다.");
       const payload=await res.json() as {wallet:RailwayWalletView};
       setWalletView(payload.wallet);
       setWalletError("");
@@ -323,15 +324,15 @@ export function RailwayTelegramPreview() {
     }
   }
 
+  const visibleRooms = rooms.filter(r=>roomMode==="DORI"?r.mode==="DORI":r.mode==="SUTDA2"||r.mode==="SUTDA3");
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-8">
+    <Arena identity={account?.nickname ?? "GUEST"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}>
       <section className="panel-surface gold-frame w-full max-w-sm space-y-5 rounded-2xl p-6 text-center">
-        <img src="/brand/angel-sutda-logo.png" alt="엔젤섯다" className="mx-auto h-16 w-auto" />
-        <h1 className="font-display text-xl text-gold">엔젤섯다</h1>
+
         {screen === "checking" && <p role="status" className="text-sm">텔레그램 인증 확인 중…</p>}
         {screen === "outside" && (
           <>
-            <p className="text-sm">텔레그램 앱에서 엔젤섯다 미니앱으로 접속해 주세요.</p>
+            <p className="text-sm">텔레그램 앱에서 엔젤아레나 미니앱으로 접속해 주세요.</p>
             <a className="text-sm text-gold underline" href="https://t.me/angelseotda_bot" rel="noopener noreferrer">
               텔레그램 봇 열기
             </a>
@@ -375,9 +376,9 @@ export function RailwayTelegramPreview() {
               <label className="block text-xs">게임 종류
                 <select value={roomMode} onChange={(e) => setRoomMode(e.target.value as typeof roomMode)}
                   className="mt-1 w-full rounded-md border border-white/20 bg-background p-2">
+                  {roomMode==="DORI"?<option value="DORI">도리짓고땡</option>:<>
                   <option value="SUTDA2">2장 섯다</option>
-                  <option value="SUTDA3">3장 섯다</option>
-                  <option value="DORI">도리짓고땡</option>
+                  <option value="SUTDA3">3장 섯다</option></>}
                 </select>
               </label>
               <label className="block text-xs">방 이름
@@ -396,12 +397,12 @@ export function RailwayTelegramPreview() {
               <Button className="w-full" variant="table" disabled={busy}
                 onClick={() => void refreshRooms()}>목록 새로고침</Button>
               {lobbyMessage && <p role="status" className="text-xs">{lobbyMessage}</p>}
-              {rooms.length === 0 && <p className="text-center text-xs text-muted-foreground">현재 열린 테스트 대기방이 없습니다.</p>}
-              {rooms.map((room) => <div key={room.id}
+              {visibleRooms.length === 0 && <p className="text-center text-xs text-muted-foreground">현재 열린 테스트 대기방이 없습니다.</p>}
+              {visibleRooms.map((room) => <div key={room.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-white/10 p-2">
                 <div className="min-w-0 text-xs">
                   <p className="truncate font-semibold">{room.title}</p>
-                  <p>{room.mode} · {room.seats}명 · 기본 {room.baseBet}P</p>
+                  <p>{room.mode==="DORI"?"도리짓고땡":room.mode==="SUTDA2"?"2장 섯다":"3장 섯다"} · {room.seats}명 · 기본 {room.baseBet}P</p>
                 </div>
                 <Button variant="table" disabled={busy || room.joined}
                   onClick={() => void roomAction({ action: "join", roomId: room.id })}>
@@ -412,7 +413,7 @@ export function RailwayTelegramPreview() {
                     onClick={() => void refreshRoomDetail(room.id)}>좌석 보기</Button>
                 )}
               </div>)}
-              {selectedRoomId && roomDetail && (
+              {selectedRoomId && roomDetail && (roomDetail.mode==='DORI')===(roomMode==='DORI') && (
                 <div className="space-y-2 rounded-xl border border-white/20 p-3">
                   <h3 className="text-sm font-semibold">{roomDetail.title} · 대기실</h3>
                   <p className="text-xs text-muted-foreground">
@@ -632,6 +633,6 @@ export function RailwayTelegramPreview() {
           </>
         )}
       </section>
-    </main>
+    </Arena>
   );
 }

@@ -11,7 +11,13 @@ const LegacyTelegramEntry=lazy(()=>import("@/components/telegram/LegacyTelegramE
 export const Route = createFileRoute("/telegram")({
   ssr: false,
   head: () => ({
-    meta: [
+    meta: import.meta.env['VITE_RAILWAY_TELEGRAM_PREVIEW'] === "true" ? [
+      { name:"robots", content:"noindex, nofollow" },
+      { title:"엔젤아레나 · ANGEL ARENA" },
+      { name:"description", content:"섯다 · 도리짓고땡 · 바둑이" },
+      { property:"og:title", content:"ANGEL ARENA" },
+      { property:"og:description", content:"섯다 · 도리짓고땡 · 바둑이" }
+    ] : [
       { name: "robots", content: "noindex, nofollow" },
       { title: "텔레그램 입장 · 엔젤섯다 ANGEL SUTDA" },
       { name: "description", content: "텔레그램에서 바로 엔젤섯다에 입장하세요." },
