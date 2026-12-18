@@ -20,6 +20,12 @@ try {
          or (telegram_id is null and web_login is not null and web_digest is not null)
        )`;
    } else if(state.n!==2) throw Error('INCOMPLETE_WEB_SCHEMA');
+   await tx`create table if not exists public.arena_web_tables(
+     id uuid primary key default gen_random_uuid(), game int not null check(game between 0 and 2),
+     state jsonb not null, touched timestamptz not null default now())`;
+   await tx`create index if not exists arena_recent on public.arena_web_tables(game,touched desc)`;
+   await tx`create table if not exists public.arena_operators(
+     account_id uuid primary key references public.angel_accounts(id))`;
  });
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}

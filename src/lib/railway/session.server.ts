@@ -60,9 +60,8 @@ export async function createRailwaySession(initData: string) {
 }
 
 /** DB check on each session-dependent request; cookies alone do not grant rights. */
-export async function getRailwaySession(token: string) {
+export async function getRailwaySession(token: string, sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
-  const sql = db();
   const rows = await sql`
     select a.id, a.telegram_id, a.nickname, a.status, w.balance
     from public.angel_auth_sessions s
@@ -80,9 +79,8 @@ export async function getRailwaySession(token: string) {
     balance:String(a['balance']) };
 }
 
-export async function revokeRailwaySession(token: string) {
+export async function revokeRailwaySession(token: string,sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return;
-  const sql = db();
   await sql`
     update public.angel_auth_sessions set revoked_at=now()
     where token_sha256=${hashToken(token)} and revoked_at is null
@@ -107,7 +105,7 @@ function allow(key:string,max:number){
   return ++a.count<=max;
 }
 
-export async function webLogin(request:Request, data:Record<string,unknown>){
+export async function webLogin(request:Request, data:Record<string,unknown>,sql=db()){
   const login=typeof data.login==="string"?data.login.trim().toLowerCase():"";
   const password=data.password;
   const signup=data.action==="signup";
@@ -117,7 +115,6 @@ export async function webLogin(request:Request, data:Record<string,unknown>){
   if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
   pending++;
   try{
-    const sql=db();
     const random=randomBytes(16).toString("hex");
     const [row]=signup?[]:await sql`select id,web_digest from public.angel_accounts
       where web_login=${login} and telegram_id is null and status='ACTIVE'`;
@@ -138,7 +135,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>){
       await tx`insert into public.angel_auth_sessions(account_id,token_sha256,expires_at)
         values(${id},${hashToken(token)},now()+interval '12 hours')`;
     });
-    const account=await getRailwaySession(token);
+    const account=await getRailwaySession(token,sql);
     if(!account)throw Error("DENIED");
     return {account,token};
   }finally{pending--}

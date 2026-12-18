@@ -14,8 +14,8 @@ function db(){
   pool??=postgres(process.env['DATABASE_URL'],{max:4,prepare:false,connect_timeout:10});
   return pool;
 }
-export async function getOwnRailwayWallet(accountId:string){
-  const rows=await db()`
+export async function getOwnRailwayWallet(accountId:string,sql=db()){
+  const rows=await sql`
     select w.balance,w.locked_balance,(w.balance-w.locked_balance) as available
     from public.angel_wallets w
     join public.angel_accounts a on a.id=w.account_id and a.status='ACTIVE'
@@ -24,7 +24,7 @@ export async function getOwnRailwayWallet(accountId:string){
   `;
   const wallet=rows[0];
   if(!wallet)throw new Error("WALLET_NOT_FOUND");
-  const recent=await db()`
+  const recent=await sql`
     select e.id,e.amount,e.created_at,v.event_type
     from public.angel_ledger_entries e
     join public.angel_ledger_events v on v.id=e.event_id
