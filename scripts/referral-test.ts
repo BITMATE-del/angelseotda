@@ -20,7 +20,7 @@ export async function verifyPartners(){
    const [owner]=await t`select account_id as id from arena_operators where role='owner' limit 1`;
    assert(owner);
    const p=await account(),other=await account();
-   const edit={action:"partners",edit:true,login:p.web_login,code:p.web_login,rate:25,enabled:true,revision:0};
+   const edit={action:"partners",edit:true,login:p.web_login,code:p.web_login,potMilli:825,enabled:true,revision:0};
    await assert.rejects(referrals(sql,other.id,edit),/FORBIDDEN/);
    await referrals(sql,owner.id,edit);
    await assert.rejects(attach(t,p.id,p.web_login),/REFERRAL/);
@@ -31,7 +31,7 @@ export async function verifyPartners(){
    assert.equal((await mine(p.id)).summary.cuts,"2475");
    assert.equal((await mine(m.id)).links[0].code,p.web_login.toUpperCase());
    assert.equal((await mine(other.id)).entries.length,0);
-   await referrals(sql,owner.id,{...edit,rate:30,revision:1});
+   await referrals(sql,owner.id,{...edit,potMilli:990,revision:1});
    await split(t,{...hand,game:0,turn:randomUUID(),trial:{version:2,fee:66}});
    await split(t,{...hand,turn:randomUUID(),trial:{version:2,fee:0}});
    await referrals(sql,owner.id,{...edit,enabled:false,revision:2});
@@ -41,12 +41,12 @@ export async function verifyPartners(){
    assert.equal(result.summary.cuts,"4455");assert.equal(result.summary.n,2);
    assert.equal(result.partners[0].members,1);
    const q=await account();
-   const second={...edit,code:q.web_login,login:q.web_login,rate:17};
+   const second={...edit,code:q.web_login,login:q.web_login,potMilli:561};
    await referrals(sql,owner.id,second);
    const n=await account(q.web_login);
    await assert.rejects(attach(t,m.id,q.web_login),/REFERRAL/);
    await assert.rejects(referrals(sql,q.id,{...edit,revision:3}),/FORBIDDEN/);
-   await referrals(sql,owner.id,{...edit,revision:3,enabled:true,rate:25});
+   await referrals(sql,owner.id,{...edit,revision:3,enabled:true,potMilli:825});
    const cross=(game:number,a:boolean)=>({...hand,turn:randomUUID(),game,trial:{version:2,fee:66},players:[{id:m.id,won:a},{id:n.id,won:!a}]});
    for(const game of [0,1,2]){
     const h=cross(game,true);
@@ -63,7 +63,7 @@ export async function verifyPartners(){
    };
    await check(p.id,p.web_login,"9405",5);
    await check(q.id,q.web_login,"3366",3);
-   await referrals(sql,owner.id,{...second,revision:1,rate:40});
+   await referrals(sql,owner.id,{...second,revision:1,potMilli:1320});
    await split(t,cross(2,true));await split(t,cross(2,false));
    await check(p.id,p.web_login,"11055",6);
    await check(q.id,q.web_login,"6006",4);
@@ -78,6 +78,22 @@ export async function verifyPartners(){
    await assert.rejects(t.savepoint(async(s:any)=>{
     await s`insert into arena_trial_splits(turn,game,partner,fee,rate,winner_id) values(${randomUUID()},0,${p.id},66,17,${m.id})`;
    }),/REFERRAL_MISMATCH/);
+   for(const potMilli of [-1,3301,1.5,null,"1000"]){
+     await assert.rejects(referrals(sql,owner.id,{...edit,revision:4,potMilli}),/STALE/);
+   }
+   // Simulate an existing 25% fee share and confirm its historical allocation.
+   await t`update arena_partners set pot_milli=null,rate=25 where partner=${p.id}`;
+   assert.equal((await mine(p.id)).partners[0].milli,825);
+   await split(t,cross(0,true));
+   await check(p.id,p.web_login,"12705",7);
+   let revision=4;
+   for(const [potMilli,total] of [[1000,"14705"],[3300,"21305"],[0,"21305"],[1234,"23773"]] as const){
+     await referrals(sql,owner.id,{...edit,revision:revision++,potMilli});
+     await split(t,cross(1,true));
+     await check(p.id,p.web_login,total,revision+3);
+     await check(q.id,q.web_login,"6006",4);
+   }
+   console.log("ARENA_POT_RATE_OK");
    console.log("ARENA_CROSS_PARTNER_ISOLATION_OK");
    const write=(who:any,op:string,args:any={})=>community(sql,who,{kind:"board",action:"communityWrite",op,...args});
    const read=(args:any={})=>community(sql,null,{kind:"board",action:"communityRead",...args});
