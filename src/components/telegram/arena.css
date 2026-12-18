@@ -308,7 +308,7 @@
 .ar .ar-hero{display:flex;position:relative;isolation:isolate;align-items:center;overflow:hidden;border-radius:26px;background:radial-gradient(ellipse at 88% 95%,#8ce3cf,transparent 51%),linear-gradient(113deg,#e1f7f4 10%,#cbf4ea 63%,#aff2dc);padding:36px 5%;min-height:268px}
 .ar .ar-hero:before,.ar .ar-hero:after{content:"";position:absolute;width:52%;aspect-ratio:1;border-radius:50%;right:0;top:8%;border:1px solid #fff7;z-index:-2;transform:scaleY(.6) rotate(22deg)}
 .ar .ar-hero:after{right:4%;width:45%;top:23%;background:#ffffff28}
-.ar .ar-art{position:absolute;right:3%;width:48%;height:100%;top:0;z-index:-1}
+.ar .ar-art{position:absolute;right:3%;width:48%;height:91%;top:4.5%;z-index:-1}
 .ar .ar-hero small{font-size:12px;letter-spacing:.18em;font-weight:800;color:#007762}
 .ar .ar-hero h1{margin:8px 0 23px;color:#10283b;font-weight:800;line-height:1.19;font-size:clamp(34px,3.4vw,46px);letter-spacing:-.065em}
 .ar .ar-hero a{display:inline-flex;align-items:center;gap:14px;background:#0e3140;color:#fff;font-weight:700;font-size:15px;padding:12px 19px;border-radius:14px}
@@ -386,7 +386,20 @@
 .ar[data-game=home] .aa-go:hover,.ar .aa-access .aa-go:hover{background:#006e5b}
 .ar[data-game=home] .at-panel>nav{margin:10px 0 22px}
 .ar[data-game=home] .at-panel>nav b{font-size:21px}
-.ar[data-game=home] .at-panel .aa-box{border-color:#e1e9ee!important}
+.ar[data-game=home] .at-panel .aa-box:not([style]){border-color:#e1e9ee}
+.ar[data-game=home] .at-panel .at-combos button[style*="border-color"]{border-width:2px;border-style:solid}
+.ar[data-game=home] .at-panel>form{flex-wrap:wrap}
+.ar[data-game=home] .at-panel>form>input{flex:1}
+.ar .aa-access label{font-weight:600}
+.ar .aa-dialog .aa-access small{display:block;margin-top:6px}
+.ar .aa-dialog .aa-access input{color-scheme:light}
+.ar .ar-actions a{white-space:nowrap}
+.ar .ar-actions a:focus-visible,.ar .aa-tile:focus-visible{outline-offset:-3px}
+.ar .ar-card:focus-within{box-shadow:0 0 0 3px #0bb28c55}
+@media(min-width:730px) and (max-width:899px){.aa.ar .aa-tile{aspect-ratio:1.55}.aa.ar .ar-actions a{font-size:12px}}
+@media(min-width:900px) and (max-width:1080px){.ar[data-game=home] .ar-nav{gap:20px}}
+@media(max-width:370px){.ar .ar-actions a+a svg{display:none}.ar .ar-actions a+a{padding-right:10px!important}}
+
 .ar[data-game=home] .ar-support .ar-question,.ar[data-game=home] .ar-support .ar-answer{max-width:85%;width:fit-content;padding:11px 16px;border-radius:16px;background:#f0f4f8;color:#253850;white-space:pre-wrap}
 .ar[data-game=home] .ar-support .ar-question{margin-left:auto;background:#dcf6ef;color:#005d50}
 .ar-support time{display:block;text-align:right;color:#6b7990;font-size:12px}
@@ -436,7 +449,7 @@
 .aa.ar header strong svg{width:29px}
 .aa.ar .at-user .aa-login,.ar-admin header button,.ar-admin header>a{font-size:13px;padding:8px 11px}
 .ar .ar-hero{min-height:176px;border-radius:20px;padding:20px 6%}
-.ar .ar-art{width:66%;right:-9%;top:5%}
+.ar .ar-art{width:60%;right:-3%;top:4%}
 .ar .ar-hero h1{font-size:clamp(23px,6vw,32px);margin:4px 0 14px}
 .ar .ar-hero small{font-size:10px}
 .ar .ar-hero a{font-size:13px;padding:9px 12px;gap:5px;border-radius:10px}
@@ -444,13 +457,13 @@
 .ar .ar-heading span{font-size:12px}
 .aa.ar .aa-grid{grid-template-columns:1fr;gap:12px}
 .aa.ar .ar-card{position:relative;border-radius:18px;isolation:isolate}
-.aa.ar .aa-tile{aspect-ratio:auto;height:clamp(142px,38vw,172px);padding:18px 6% 60px}
+.aa.ar .aa-tile{aspect-ratio:auto;height:clamp(144px,38vw,172px);padding:12px 6% 60px}
 .aa.ar .aa-tile .aa-photo{inset:0 0 0 47%;width:53%;background-position-y:28%}
 .aa.ar .aa-tile h2{font-size:23px;margin:0}
-.ar .ar-status{position:absolute;right:12px;top:12px;background:#0c172ab5;border-radius:20px;font-size:11px;padding:3px 8px;gap:4px}
+.ar .ar-status{position:static;color:#f3f6ff;font-size:11px;gap:4px;margin-top:4px}
 .ar .ar-status svg{width:12px}
-.ar .ar-actions{position:absolute;left:6%;bottom:14px;gap:6px;padding:0}
-.ar .ar-actions a{background:#ffffff21;color:#fff;padding:0 13px;min-height:38px;font-size:13px;gap:1px}
+.ar .ar-actions{position:absolute;left:6%;bottom:13px;gap:6px;padding:0}
+.ar .ar-actions a{flex:0 0 auto;white-space:nowrap;background:#ffffff21;color:#fff;padding:0 13px;min-height:38px;font-size:13px;gap:1px}
 .ar .ar-actions a+a{background:#fff;color:#152438;padding-right:7px}
 .ar .ar-news{margin-top:14px}
 .ar .ar-news>*{font-size:13px;padding:14px}
