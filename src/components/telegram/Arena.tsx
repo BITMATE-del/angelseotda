@@ -1,4 +1,4 @@
-import {Community,Doors} from "./Community";
+import {Community} from "./Community";
 import {DealerPortrait} from "./DealerPortrait";
 import {ArenaArt,Sections} from "./ArenaArt";
 import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound} from "lucide-react";
@@ -176,7 +176,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       </a>
       <div className="ar-actions"><a href={"#"+g.en.toLowerCase()}>혼자 연습</a><a href={"#"+g.en.toLowerCase()+"/rooms"}>함께하기 <ChevronRight size={16}/></a></div>
       </article>)}</div>
-      <Doors/><div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
+      <div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
       {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}

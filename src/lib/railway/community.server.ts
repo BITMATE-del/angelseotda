@@ -10,7 +10,7 @@ export async function migrateCommunity(db:any){
    author uuid not null references angel_accounts(id),body text not null,created timestamptz not null default now(),deleted boolean not null default false)`;
   await t`create index if not exists arena_reply_list on arena_replies(topic,created) where not deleted`;
   await t`create table if not exists arena_votes(topic uuid references arena_topics(id),member uuid references angel_accounts(id),choice int not null check(choice between 0 and 2),primary key(topic,member))`;
-  await t`alter table arena_topics add column if not exists goal int not null default 0, add column if not exists seq int not null default 100`;
+  await t`alter table arena_topics add column if not exists cancelled_at timestamptz, add column if not exists goal int not null default 0, add column if not exists seq int not null default 100`;
   await t`create index if not exists arena_scores_progress on arena_scores(member,at)`;
   await t`insert into arena_topics(id,kind,title,body,category,goal,seq,starts) select ('ba042d43-ea29-4081-a010-02d15085de'||n)::uuid,'events',title,body,category,goal,seq,date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
   from (values
@@ -41,21 +41,22 @@ export async function community(sql:any,u:any,b:any){
   const offset=Number.isSafeInteger(b.offset)&&b.offset>=0&&b.offset<=100000?b.offset:0;
   const query=typeof b.query==="string"?b.query.trim().slice(0,60):"";
   const cat=typeof b.filter==="string"?b.filter.slice(0,10):"";
+  const manage=staff&&b.admin===true&&kind==="events";
   const rows=await sql`select t.id,t.category,t.title,t.created,t.starts,t.ends,t.revision,t.seq,t.goal,
    case when t.goal>0 and t.starts<=now() then (select count(distinct s.turn)::int from arena_scores s where s.member=${uid}
      and s.at>=t.starts and s.at<=now() and (t.ends is null or s.at<t.ends)
      and (t.category<>'일일 달성' or s.at>=date_trunc('day',least(now(),coalesce(t.ends-interval '1 microsecond',now())) at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'))
    else 0 end as completed,
-   case when t.starts>now() then '예정' when t.ends<=now() then '종료' else '진행 중' end as status,
+   case when t.cancelled_at is not null then '취소' when t.starts>now() then '예정' when t.ends<=now() then '종료' else '진행 중' end as status,
    case when t.author is null or t.category='공지' or t.kind='events' then '엔젤아레나' else coalesce(nullif(p.alias,a.web_login),'회원 '||left(md5(t.author::text),6)) end as name,
-   coalesce(t.author=${uid},false) as mine,case when ${!!b.id} then t.body else left(t.body,100) end as body,
+   coalesce(t.author=${uid},false) as mine,case when ${!!b.id||manage} then t.body else left(t.body,100) end as body,
    (select count(*)::int from arena_replies where topic=t.id and not deleted) as replies,
    (select count(*)::int from arena_votes where topic=t.id) as votes
    from arena_topics t left join arena_people p on p.id=t.author left join angel_accounts a on a.id=t.author
-   where not t.deleted and t.kind=${kind} and (${b.id||null}::uuid is null or t.id=${b.id||null})
-   and (${!!b.id} or ((${cat}='' or (case when t.kind='board' then t.category when t.starts>now() then '예정' when t.ends<=now() then '종료' else '진행 중' end)=${cat})
+   where not t.deleted and (t.cancelled_at is null or ${manage}) and t.kind=${kind} and (${b.id||null}::uuid is null or t.id=${b.id||null})
+   and (${!!b.id} or ((${cat}='' or (case when t.kind='board' then t.category when t.cancelled_at is not null then '취소' when t.starts>now() then '예정' when t.ends<=now() then '종료' else '진행 중' end)=${cat})
    and position(lower(${query}) in lower(t.title||' '||t.body))>0))
-   order by (t.category='공지') desc,case when t.kind='events' and t.ends<=now() then 2 when t.starts>now() then 1 else 0 end,t.seq,t.created desc,t.id limit 11 offset ${b.id?0:offset}`;
+   order by (t.category='공지') desc,case when t.cancelled_at is not null then 3 when t.kind='events' and t.ends<=now() then 2 when t.starts>now() then 1 else 0 end,t.seq,t.created desc,t.id limit 11 offset ${b.id?0:offset}`;
   const response:any={rows:rows.slice(0,10),more:rows.length>10,staff};
   if(b.id&&rows.length){
    const comments=await sql`select r.id,r.body,r.created,r.author=${uid} as mine,coalesce(nullif(p.alias,a.web_login),'회원 '||left(md5(r.author::text),6)) as name from arena_replies r left join arena_people p on p.id=r.author join angel_accounts a on a.id=r.author where r.topic=${b.id} and not r.deleted order by r.created desc,r.id limit 31 offset ${offset}`;
@@ -76,7 +77,12 @@ export async function community(sql:any,u:any,b:any){
   const [row]=create?[]:await t`select *,starts<=now() and (ends is null or ends>now()) as live from arena_topics where id=${id} and kind=${kind} and not deleted for update`;
   check(create||row);
   const official=kind==="events"||row?.category==="공지";
-  if(op==="remove"||op==="edit"||create){
+  if(op==="cancel"||op==="restore"){
+   check(kind==="events"&&staff,"FORBIDDEN");
+   check(row.revision===b.revision&&Boolean(row.cancelled_at)===(op==="restore"));
+   await t`update arena_topics set cancelled_at=case when ${op==="cancel"} then now() else null end,revision=revision+1 where id=${id}`;
+  }else if(op==="remove"||op==="edit"||create){
+   check(op!=="remove"||kind==="board");
    check(official||b.category==="공지"?staff:create||row.author===uid||op==="remove"&&staff,"FORBIDDEN");
    if(op==="remove")await t`update arena_topics set deleted=true where id=${id}`;
    else{
@@ -96,7 +102,7 @@ export async function community(sql:any,u:any,b:any){
     }else await t`update arena_topics set goal=${goal},seq=${seq},title=${title},body=${body},category=${category},starts=${start},ends=${end},revision=revision+1 where id=${id}`;
    }
   }else if(op==="reply"||op==="vote"){
-   check(!actor.quiet,"FORBIDDEN");check(kind==="board"||row.live);
+   check(!actor.quiet,"FORBIDDEN");check(kind==="board"||row.live&&!row.cancelled_at);
    if(op==="reply"){
     const [recent]=await t`select id from arena_replies where author=${uid} and created>now()-interval '3 seconds'`;check(!recent,"RATE");
     await t`insert into arena_replies(id,topic,author,body) values(${randomUUID()},${id},${uid},${clean(b.body,500)})`;
