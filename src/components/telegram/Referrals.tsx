@@ -18,7 +18,7 @@ export function Referrals({admin=false}:{admin?:boolean}){
   if(await load({edit:true,login:p?.login??f.get("login"),code:p?.code??f.get("code"),rate:Number(f.get("rate")),enabled:!p||f.has("enabled"),revision:p?.revision??0})&&!p)form.reset();
  }
  const s=data?.summary;
- return <section className="aa-box" style={{textAlign:"left",lineHeight:1.6}}>
+ return <section className="aa-box ar-partner" style={{textAlign:"left",lineHeight:1.6}}>
  <div className="at-tools"><b>{admin?"총판 · 추천코드":"내 추천 정보"}</b><button disabled={busy} onClick={()=>load()}>새로고침</button></div>
  {msg&&<p role="status">{msg}</p>}
  {!admin&&data&&<p>고정 소속 코드 · {data.links[0]?.code??"본사 직속"}</p>}
@@ -31,7 +31,7 @@ export function Referrals({admin=false}:{admin?:boolean}){
  <p>중지하면 신규 가입 코드 사용과 이후 배분이 멈춥니다. 기존 소속과 기록은 유지되며 다른 총판으로 이관되지 않습니다.</p></>}
  {data&&(admin||data.partners.length>0)&&<>
  <p>단독 승자의 추천코드 기준 · 최종 팟 3.3% 안에서 한 번만 배분 · 추가 차감 및 환전 없음</p>
- <div style={{background:"#103931",borderRadius:12,padding:14,color:"white",margin:"14px 0"}}>
+ <div style={{background:"#0a625b",borderRadius:12,padding:14,color:"white",margin:"14px 0"}}>
  <strong>{admin?"전체 총판":"내 총판"} 누적 {points(+s.cuts/100)} · 오늘 {points(+s.today/100)}</strong>
  <div>배분 기능 도입 후 {s.n}판 · 모의 수수료 {points(+s.fees)}</div>
  {admin&&<div>본사 몫 {points((s.fees*100-s.cuts)/100)}</div>}

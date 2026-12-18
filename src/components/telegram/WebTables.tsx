@@ -16,8 +16,8 @@ export function WebAdmin(){
    try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
  }
  useEffect(()=>{void refresh()},[]);
- return <main className="aa"><div className="aa-inner aa-lobby">
-  <header><a href="/">← 로비</a><strong>운영 현황</strong><button onClick={refresh}>새로고침</button></header>
+ return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
+  <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>새로고침</button></header>
   {error?<div className="aa-box"><h2>관리자 로그인이 필요합니다</h2>
    <p role="alert">{error.startsWith("로그인")?"운영 계정으로 로그인하면 회원 수와 방 현황을 확인할 수 있어요.":error}</p>
    <a className="aa-go block text-center mt-4" href="/?login=admin">로비에서 로그인</a></div>:!data?<p>조회 중…</p>:<>
@@ -116,9 +116,9 @@ export function WebTables({game}:{game:number}){
     <label><input style={{width:18,display:"inline",marginRight:10}} type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/>초대 링크로만 표시</label>
     <button className="aa-go" disabled={busy||!title.trim()||!!password&&password.length<4} onClick={()=>act("create")}>연습방 만들기</button>
     </details>
-    <h3>연습방 목록</h3>
+    <h3 className="ar-roomtitle">대기방 <span>{rooms.length}</span></h3>
     {!rooms.length&&<p>열린 방이 없어요. 첫 방을 만들어 보세요.</p>}
-    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" 🔒":""}</b><p>{phase(t.phase)} · {t.n}장 · {t.players.length}/{t.max}명</p></div>
+    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {t.n}장 · {t.players.length}/{t.max}명</p></div>
       {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>join(t)}>{t.players.length>=t.max?"만석":"입장"}</button>}</div>)}</>:
     <div className="aa-box at-table">
       <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/>

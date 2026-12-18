@@ -310,12 +310,13 @@ export function RailwayTelegramPreview() {
       {!walletView.transactions.length&&<p>거래 내역이 없습니다.</p>}
       {walletView.transactions.map(tx=><p key={tx.id}>{new Date(tx.createdAt).toLocaleDateString("ko-KR")} · {tx.type} · {tx.amount} P</p>)}</div>}
       <button className="aa-go" disabled={busy} onClick={()=>void signOut()}>로그아웃</button></>:
-    <form onSubmit={submit} key={String(signup)}>
+    <form onSubmit={submit} key={String(signup)} onInput={e=>{const f=e.currentTarget;const confirm=f.elements.namedItem("confirm") as HTMLInputElement|null;if(confirm)confirm.setCustomValidity(confirm.value&&confirm.value!==(f.elements.namedItem("password") as HTMLInputElement).value?"비밀번호가 일치하지 않습니다.":"")}}>
       <h2>{signup?"회원가입":"로그인"}</h2>
       <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>
       <label>비밀번호<input type="password" name="password" required minLength={8} maxLength={128} placeholder="8자 이상" autoComplete={signup?"new-password":"current-password"}/></label>
-      {signup&&<label>비밀번호 확인<input type="password" name="confirm" required autoComplete="new-password"/></label>}
+      {signup&&<label>비밀번호 확인<input type="password" name="confirm" placeholder="한 번 더 입력해 주세요" required autoComplete="new-password"/></label>}
       {signup&&<label>추천코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="없으면 본사 직속" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후 변경 불가 · 모의 수수료 배분용, 추가 부담 없음</small></label>}
+      {signup&&<p className="ar-match" aria-live="polite">비밀번호가 일치하지 않습니다.</p>}
       <button disabled={busy} className="aa-go">{busy?"처리 중…":signup?"가입하고 시작하기":"로그인"}</button>
       <button type="button" disabled={busy} onClick={()=>{setSignup(!signup);setMessage("")}}>{signup?"기존 계정으로 로그인":"회원가입"}</button>
     </form>}

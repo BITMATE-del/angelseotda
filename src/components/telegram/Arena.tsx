@@ -1,3 +1,5 @@
+import {ArenaArt,Sections} from "./ArenaArt";
+import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound,LockKeyhole} from "lucide-react";
 import {Hint,ordered,sound,Tools,Replay} from "./PlayTools";
 import {Member} from "./Lounge";
 import {request} from "./requests";
@@ -90,6 +92,7 @@ function Practice({game}:{game:number}){
 export function Arena({user,children,choose,identity,busy,accountPanel,toggleAccount,signedIn}:{user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
+  const [hashGames,setGames]=useState(false);
   const [page,setPage]=useState("");
   const [last,recent]=useState("");
   const [lobby,load]=useState<any>({options:{},counts:[],pending:true});
@@ -130,7 +133,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
     function sync(){
       const [slug,tab]=location.hash.slice(1).split("/");
       const i=games.findIndex(g=>g.en.toLowerCase()===slug);
-      setPage(["friends","rank","me"].includes(slug!)?slug!:"");
+      setGames(slug==="games");setPage(["friends","rank","me"].includes(slug!)?slug!:"");
       if(i>=0)localStorage.setItem("aaLast",slug+(tab==="rooms"?"/rooms":""));
       recent(localStorage.getItem("aaLast")||"");
       select(i<0?null:i);
@@ -147,28 +150,36 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
     if(dlg&&!dlg.open)dlg.showModal();
     return ()=>dlg?.close();
   },[Boolean(accountPanel)]);
+  const active=page||(game!==null||hashGames?"games":"");
   const current=game===null?null:games[game];
-  return <main className="aa" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&!page?"aa-inner aa-lobby":"aa-inner"}>
-    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?.portrait}<span>{identity}</span></button></div></header>
+  return <main className="aa ar" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&!page?"aa-inner aa-lobby":"aa-inner"}>
+    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {page?(user?<Member page={page} user={user} key={page}/>:<div className="aa-box"><p>로그인 후 이용할 수 있어요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>):game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div>
+    {page?(user?<Member page={page} user={user} key={page}/>:<div className="aa-box ar-locked"><LockKeyhole size={28}/><h2>{page==="me"?"마이페이지":page==="rank"?"랭킹":"친구"}</h2><p>로그인 후 이용할 수 있어요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>):game===null?<><section className="ar-hero">
+       <ArenaArt/>
+       <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
+       <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>
+      </section>
       {opt.notice&&<div className="at-notice"><b>공지</b> {opt.notice}</div>}
-      <div className="at-strip"><button onClick={()=>rotate(index+1)}>{banners[index%banners.length]}</button><span>{lobby.pending?"접속 집계 중":"접속 회원 "+online+"명"}</span></div>
-      <div className="aa-grid" id="games">
-      {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{location.hash=g.en.toLowerCase()}}>
+      <div className="ar-heading" id="games"><h2>게임 라운지</h2><span><i/>{lobby.pending?"집계 중":"현재 "+online+"명 접속"}</span></div>
+      <div className="aa-grid">
+      {games.map((g,i)=><article key={g.en} className="ar-card">
+      <a className="aa-tile" href={"#"+g.en.toLowerCase()} aria-label={g.name+" 연습하기"}>
         {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>}
-        <span className="at-online">{opt["pause"+i]==="1"?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
         <small>{g.en}</small><h2>{g.name}</h2>
-        <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
-      </button>)}</div>
-      {resume?<a className="at-resume" href={"#"+last}>최근 플레이　{resume.name} · {last.includes("/")?"함께하기":"혼자 연습"}　→</a>:<p>로그인 없이 연습하거나 로그인 후 함께 플레이하세요.</p>}</>:
+        <span className="ar-status"><UsersRound size={14}/>{opt["pause"+i]==="1"?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
+      </a>
+      <div className="ar-actions"><a href={"#"+g.en.toLowerCase()}>혼자 연습</a><a href={"#"+g.en.toLowerCase()+"/rooms"}>함께하기 <ChevronRight size={16}/></a></div>
+      </article>)}</div>
+      <div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
+      {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       <Tools game={game}/>
       {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
-      {rooms?signedIn?<><WebTables key={game} game={game}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:children:<Practice key={game} game={game}/>}</>}
-    <footer><a aria-current={!page&&game===null?"page":undefined} href="#">홈</a><a href="#games">게임</a>
-    {[["friends","친구"],["rank","랭킹"],["me","마이"]].map(([id,label])=><a key={id} aria-current={page===id?"page":undefined} href={"#"+id}>{label}</a>)}</footer>
+      {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>함께하기</h2><p>로그인하고 대기방에 입장하세요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
+      {rooms?signedIn?<><WebTables key={game} game={game}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:<Practice key={game} game={game}/>}</>}
+    <footer><Sections active={active}/></footer>
     </div></main>
 }

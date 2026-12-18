@@ -53,7 +53,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  return <section className="at-panel">
  {message&&<p role="status">{message}</p>}
  {data&&<>
- <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>서버 오류 {data.errors}건</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
+ <div className="ar-metrics">{[["현재 접속",data.counts.online],["진행 중인 방",data.counts.active],["24시간 가입",data.counts.joined],["서버 오류",data.errors],["미답변 문의",data.tickets.filter((x:any)=>!x.answer).length]].map(([label,num])=><div key={label}>{label}<b>{num}</b></div>)}</div>
  <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
@@ -157,8 +157,8 @@ export function Member({page,user}:{page:string,user:any}){
  <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
  <Password/>
  <details><summary>휴식 알림</summary><div className="at-combos">{[0,30,60,90].map(x=><button key={x} aria-pressed={rest===x} onClick={()=>{localStorage.setItem("arenaRest",String(x));restSet(x);window.dispatchEvent(new Event("arena-rest"))}}>{x?x+"분":"끔"}</button>)}</div></details>
- <details><summary>고객센터 · 문의 및 답변</summary><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void send({action:"ticket",kind:"문의",body:new FormData(form).get("body")});form.reset()}}><input name="body" placeholder="문의 내용을 적어 주세요" maxLength={500} required/><button>접수</button></form>
- {data?.issues.map((t:any,i:number)=><p key={i}>{date(t.at)} · {t.kind} · {t.body}<br/>{t.answer||"답변 대기"}</p>)}</details>
+ <details className="ar-support"><summary>고객센터 · 문의 및 답변</summary><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void send({action:"ticket",kind:"문의",body:new FormData(form).get("body")});form.reset()}}><input name="body" placeholder="문의 내용을 적어 주세요" maxLength={500} required/><button>접수</button></form>
+ {data?.issues.map((t:any,i:number)=><div key={i}><p className="ar-question">{t.body}</p><time>{date(t.at)} · {t.kind}</time><p className="ar-answer">{t.answer||"답변 대기 중"}</p></div>)}</details>
  {user.role&&<a className="aa-go block text-center" href="/admin">운영 화면</a>}
  </>}
  </section>
