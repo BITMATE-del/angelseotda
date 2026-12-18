@@ -117,12 +117,12 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select key,value from arena_options`,
       sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`,
       op.role==="owner"?sql`with rounds as (
-       select distinct on(turn) turn,game,at,(details->'trial'->>'pot')::int pot,(details->'trial'->>'fee')::int fee
-       from arena_scores where details->'trial'->>'version'='1' order by turn,at)
-       select game,count(*)::int as n,count(*) filter(where fee=0)::int as free,
+       select distinct on(turn) turn,game,at,details->'trial'->>'version' as model,(details->'trial'->>'pot')::int pot,(details->'trial'->>'fee')::int fee
+       from arena_scores where details->'trial'->>'version' in ('1','2') order by turn,at)
+       select game,model,count(*)::int as n,count(*) filter(where fee=0)::int as free,
        sum(pot)::text as pot,sum(fee)::text as fee,
        coalesce(sum(fee) filter(where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),0)::text as today
-       from rounds group by game`:[],
+       from rounds group by game,model`:[],
       sql`select (select count(*) from arena_people where seen>now()-interval '55 seconds') as online,(select count(*) from arena_web_tables where state->>'phase'='play' and touched>now()-interval '2 hours') as active,(select count(*) from arena_events where action='signup' and at>now()-interval '24 hours') as joined`]);
      return {errors:(globalThis as any).__arenaErrors??0,members,tickets,logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }

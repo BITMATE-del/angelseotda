@@ -3,8 +3,10 @@ import {doriBestMake} from "../src/lib/game/dori/doriRules";
 import assert from "node:assert/strict";
 assert.equal(trialFee(2,2).fee,0);
 assert.equal(trialFee(4,0).fee,0);
-assert.equal(trialFee(2,1).net,1980);
-assert.equal(trialFee(7,1).fee,60);
+assert.equal(trialFee(2,1).net,1934);
+assert.deepEqual(trialFee(5,1,2,20000),{version:2,pot:100000,fee:3300,net:96700});
+assert.equal(trialFee(6,1,1).fee,60);
+assert.equal(trialFee(6,1).fee,198);
 const sums=[0,0,0],free=[0,0,0];
 for(const [game,n,max] of [[0,2,6],[0,3,6],[1,5,4],[2,4,3]])for(let round=0;round<250;round++){
  const users=Array.from({length:max},(_,i)=>({id:String(i),nickname:"user"+i}));
@@ -28,8 +30,9 @@ for(const [game,n,max] of [[0,2,6],[0,3,6],[1,5,4],[2,4,3]])for(let round=0;roun
   }
  }
  const result=view("test",state,host).trial!;
+ assert.equal(result.version,2);
  assert.equal(result.pot,max*1000);
- assert.equal(result.fee,state.players.filter(x=>x.won).length===1?max*10:0);
+ assert.equal(result.fee,state.players.filter(x=>x.won).length===1?max*33:0);
  assert.equal(result.fee+result.net,result.pot);
  sums[game]+=result.fee;if(!result.fee)free[game]++;
  assert(state.players.some(x=>x.won));

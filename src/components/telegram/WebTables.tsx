@@ -7,7 +7,7 @@ import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low} from "@/lib/game/arenaLow";
 
 type Player={idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
-type Table={trial?:{fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
+type Table={trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 export function WebAdmin(){
  const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
@@ -125,7 +125,7 @@ export function WebTables({game}:{game:number}){
       {room.phase==="play"&&<b className="at-clock" style={{background:"conic-gradient(#e7c184 "+seconds*6+"deg,#ffffff15 0)"}}><span>{seconds}</span></b>}</div>
       <h3>{room.title} · {phase(room.phase)}</h3>
       <p>{room.n}장 · {room.players.length}/{room.max}명</p>
-      {waiting&&<p>모의 계산 · 1인 1,000P 기준, 팟 1% (최대 60P) · 공동 승리 면제 · 실제 차감 없음</p>}
+      {waiting&&<p>모의 계산 · 1인 1,000P 기준, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
       {room.players.map((p,i)=><div className="aa-row" key={i}><b className={!p.done&&!waiting&&!over?"at-active":""}>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
        <span>{over?(p.won?"승리 · ":"")+p.label:waiting?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||i===0?"준비 완료":"대기":p.done?"선택 완료":"선택 중"}{draw&&p.draws?.length?" · "+p.draws.join("/")+"장":""}</span>
@@ -138,7 +138,7 @@ export function WebTables({game}:{game:number}){
        </details>}</div>)} 
       {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
       over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
-      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
+      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
       <Replay players={room.players} log={room.log}/>
       {owner?<button disabled={busy} className="aa-go" onClick={()=>act("reset")}>다음 판 준비</button>:<p>방장이 다음 판을 준비할 수 있어요.</p>}</>:
       <><h3>{draw?["아침","점심","저녁"][room.step]+" · 교환할 패 선택":game===0?"승부패 두 장을 선택하세요":dori?.made?"세 장의 합을 10, 20, 30으로 맞추세요":"짓기 불가 · 황"}</h3>

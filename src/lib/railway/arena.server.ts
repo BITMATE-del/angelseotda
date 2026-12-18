@@ -9,7 +9,7 @@ import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
 type Player={ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Table={trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 const limits=[6,4,3];
@@ -17,10 +17,10 @@ function check(value:unknown):asserts value{
  if(!value)throw Error("STALE");
 }
 // Isolated staging model. Never reads or writes a wallet.
-export function trialFee(seats:number,winners:number){
- const pot=seats*1000;
- const fee=winners===1&&seats>=2?Math.min(60,Math.floor(pot/100),pot-1000):0;
- return {version:1,pot,fee,net:pot-fee};
+export function trialFee(seats:number,winners:number,version:1|2=2,stake=1000){
+ const pot=seats*stake;
+ const fee=winners===1&&seats>=2?(version===1?Math.min(60,Math.floor(pot/100)):Math.floor(pot*33/1000)):0;
+ return {version,pot,fee,net:pot-fee};
 }
 function finish(t:Table){
  const ps=t.players;
@@ -42,7 +42,7 @@ function finish(t:Table){
    winners=ps.flatMap((_,i)=>scores[i]===Math.max(...scores)?[i]:[]);
  }
  ps.forEach((p,i)=>p.won=winners.includes(i));
- t.trial=trialFee(ps.length,ps.filter(p=>p.won).length);
+ t.trial=trialFee(ps.length,ps.filter(p=>p.won).length,t.trialVersion??1);
  t.phase="end";t.deck=[];t.deadline=0;
 }
 export function update(t:Table,u:User,b:any){
@@ -82,7 +82,7 @@ export function update(t:Table,u:User,b:any){
    t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+60000;
    t.deck=doriShuffle(t.game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK,()=>randomInt(2**32)/2**32);
    for(const x of t.players)x.hand=t.deck.splice(0,t.n);
-   t.phase="play";t.turn=randomUUID();
+   t.trialVersion=2;t.phase="play";t.turn=randomUUID();
    return;
  }
  check(b.action==="pick"&&t.phase==="play"&&p.pick===null);
@@ -106,7 +106,7 @@ export function update(t:Table,u:User,b:any){
  if(t.game!==2||t.step===3)finish(t);
 }
 function reset(t:Table){
- t.turn=randomUUID();delete t.trial;t.phase="wait";t.step=0;t.deck=[];
+ t.turn=randomUUID();delete t.trialVersion;delete t.trial;t.phase="wait";t.step=0;t.deck=[];
  t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait}));
 }
 export function view(id:string,t:Table,u:User){
