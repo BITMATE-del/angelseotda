@@ -12,7 +12,7 @@ import { low } from "../game/arenaLow";
 import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
-type Player={pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
+type Player={watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
 type Table={grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
@@ -58,10 +58,55 @@ function finish(t:Table){
  t.trial=trialFee(ps.length,ps.filter(p=>p.won).length,t.trialVersion??1);
  t.phase="end";t.deck=[];t.deadline=0;
 }
-export function update(t:Table,u:User,b:any){
+const readySeats=(t:Table)=>t.players.filter(p=>p.ready&&!p.away&&!p.left);
+function schedule(t:Table){
+ if(t.phase!=="wait")return;
+ if(readySeats(t).length<2||t.players.length>limits[t.game]!)t.deadline=0;
+ else if(!t.deadline)t.deadline=Date.now()+4000;
+}
+export function update(t:Table,u:User,b:any,automatic=false){
+ const was=t.phase;
+ if(b.action==="ready"&&t.phase==="end"){
+   const p=t.players.find(x=>x.id===u.id&&!x.left);
+   check(p&&(!b.turn||b.turn===t.turn));p.ready=!p.ready;p.away=false;return;
+ }
+ if(b.action==="leave"&&t.phase!=="wait"){
+   const p=t.players.find(x=>x.id===u.id&&!x.left);check(p);
+   if(p.watching)t.players=t.players.filter(x=>x!==p);
+   else {p.left=true;p.ready=false}
+   if(t.phase==="end"&&t.players.every(x=>x.left))t.players=[];
+   else if(t.phase==="end"&&!t.deadline)t.deadline=Date.now()+10000;
+   return;
+ }
+ if(b.action==="start"){
+   check(t.phase==="wait"&&t.players.length<=limits[t.game]!);
+   if(readySeats(t).length<2)throw Error("NOT_READY");
+   for(const x of t.players){x.watching=!x.ready||!!x.away;x.ready=false}
+ }
+ if(b.action==="reset"){
+   check(t.phase==="end"&&b.turn===t.turn);
+   const keep=t.players.filter(x=>!x.left);
+   t.players=keep;reset(t);
+   t.players.forEach((p,i)=>{p.ready=!!keep[i]?.ready;p.away=keep[i]?.away});
+   schedule(t);return;
+ }
+ const all=t.players;
+ const activeOnly=was==="play"||b.action==="start";
+ if(activeOnly){
+   t.players=all.filter(p=>!p.watching);
+   if(!automatic&&b.action!=="start")check(all.some(x=>x.id===u.id&&!x.left&&!x.watching));
+ }
+ try{step(t,u,b)}finally{if(activeOnly)t.players=all}
+ if(t.phase==="end"&&was!=="end"){
+   t.deadline=Date.now()+10000;
+   for(const p of t.players)p.ready=false;
+ }
+ schedule(t);
+}
+function step(t:Table,u:User,b:any){
  const max=capacity(t);
  for(const x of t.players) x.pos??=emptySeatNumbers(t.players.map(y=>y.pos!),max)[0];
- const p=t.players.find(x=>x.id===u.id);
+ const p=t.players.find(x=>x.id===u.id)??(b.action==="start"?t.players[0]:undefined);
  const vacant=emptySeatNumbers(t.players.map(y=>y.pos!),max);
  if(b.action==="seat"){
    check(p&&t.phase==="wait"&&vacant.includes(b.pos));p.pos=b.pos;p.ready=false;return;
@@ -79,26 +124,19 @@ export function update(t:Table,u:User,b:any){
  }
  if(b.action==="leave"){
    t.players=t.players.filter(x=>x!==p);
-   if(t.phase!=="wait")reset(t);
+
    return;
  }
  if(b.action==="ready"||b.action==="away"){
-   check(t.phase==="wait");
+   check(t.phase==="wait"&&(!b.turn||b.turn===t.turn));
    if(b.action==="ready"){p.ready=!p.ready;p.away=false}
    else {p.away=!p.away;p.ready=false}
    return;
  }
- if(b.action==="transfer"){
-   check(t.phase==="wait"&&t.players[0]===p);
-   const next=t.players.find(x=>x.id===b.other);
-   check(next&&next!==p);t.players=[next,...t.players.filter(x=>x!==next)];return;
- }
  check(b.turn===t.turn);
- if(b.action==="reset"){check(t.players[0]===p&&t.phase==="end");reset(t);return}
  if(b.action==="start"){
-   check(t.players[0]===p&&t.players.length>=2&&t.players.length<=limits[t.game]!&&t.phase==="wait");
-   if(t.players.some((x,i)=>x.away||i>0&&!x.ready))throw Error("NOT_READY");
-   t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+60000;
+   check(t.players.length>=2&&t.phase==="wait");
+   t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+20000;
    if(t.game<=1){t.trialVersion=2;begin(t as any,shuffle());return}
    t.deck=doriShuffle(t.game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK,()=>randomInt(2**32)/2**32);
    for(const x of t.players)x.hand=t.deck.splice(0,t.n);
@@ -129,7 +167,7 @@ export function update(t:Table,u:User,b:any){
    for(const x of t.players){
      (x.draws??=[]).push(x.pick!.length);x.hand=x.hand.map(c=>x.pick!.includes(c)?t.deck.pop()!:c);x.pick=null;
    }
-   t.step++;t.deadline=Date.now()+60000;
+   t.step++;t.deadline=Date.now()+20000;
  }
  t.turn=randomUUID();
  if(t.game!==2||t.step===3)finish(t);
@@ -141,11 +179,11 @@ function reset(t:Table){
  t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait,pos:p.pos}));
 }
 export function view(id:string,t:Table,u:User){
- const mine=t.players.some(x=>x.id===u.id);
+ const mine=t.players.some(x=>x.id===u.id&&!x.left);
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
  return {grade:t.grade,flow:t.s?info(t as any,u.id):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:capacity(t),players:t.players.map((p,i)=>({pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
-    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s?visible(t as any,p as any,u.id,reveal):{})}))};
+   max:capacity(t),players:t.players.map((p,i)=>({watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
+    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,u.id,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
@@ -153,6 +191,7 @@ function database(){
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
 export async function arena(u:User,b:any,sql=database()){
+ if(sql===pool)startRoomClock();
  const extra=await lounge(sql,u,b);
  if(extra)return extra;
  if(b.action==="overview"){
@@ -182,7 +221,7 @@ export async function arena(u:User,b:any,sql=database()){
     order by m.id desc limit 40`).reverse():[];
    return {rooms,messages,now:Date.now()};
  }
- if(["start","join","create"].includes(b.action)){
+ if(["ready","join","create"].includes(b.action)){
    const [paused]=await sql`select value from arena_options where key=${"pause"+game}`;
    if(paused?.['value']==="1")throw Error("MAINTENANCE");
  }
@@ -209,21 +248,30 @@ export async function arena(u:User,b:any,sql=database()){
    const [row]=await tx`select state from public.arena_web_tables where id=${b.id} and game=${game} for update`;
    check(row);
    const t:Table=row['state'];
+   check(!["start","reset","transfer"].includes(b.action));
+   if(b.action!=="tick")check(!t.players.some(x=>x.id===u.id&&x.left));
    if(b.action==="join"&&t.secret&&!t.players.some(p=>p.id===u.id)){
      const [salt,digest]=t.secret.split(":");
      if(typeof b.password!=="string"||b.password.length>32||(await hash(b.password,salt!,32) as Buffer).toString("hex")!==digest)throw Error("PASSWORD");
    }
    if(b.action==="idle"){
      const [online]=await tx`select id from arena_people where id=${b.other} and seen>now()-interval '120 seconds'`;
-     check(!online&&t.players.some(x=>x.id===u.id)&&(t.players[0]?.id===u.id||t.players[0]?.id===b.other));
+     check(!online&&t.players.some(x=>x.id===u.id));
    }
+   if(b.action==="tick")check(t.phase==="play"&&t.players.some(p=>p.id===u.id&&!p.left&&!p.watching));
+   await applyChange(tx,t,u,b);
+   return view(b.id,t,u);
+ });
+}
+
+async function applyChange(tx:any,t:Table,u:User,b:any){
    const was=t.phase;
    if(b.action==="tick"&&!t.s){
      check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
      const turn=t.turn;
-     for(const x of t.players.filter(x=>!x.pick)){
+     for(const x of t.players.filter(x=>!x.watching&&!x.pick)){
        const pick=t.game===0?x.hand.slice(0,2):t.game===1?doriBestMake(x.hand).combo?.selected??[]:[];
-       update(t,{id:x.id,nickname:x.name},{turn,action:"pick",pick});
+       update(t,{id:x.id,nickname:x.name},{turn,action:"pick",pick},true);
        (t.log??=[]).push(x.name+" · 시간 초과");
      }
    }else{
@@ -231,14 +279,61 @@ export async function arena(u:User,b:any,sql=database()){
      update(t,u,b);
    }
    if(was==="play"&&t.phase==="end"){
-     await split(tx,t);
-     const details={trial:t.trial,log:t.log??[],players:t.players.map(p=>({name:p.name,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
-     for(const x of t.players)await tx`insert into arena_scores(turn,member,game,won,label,details)
+     const playing=t.players.filter(p=>!p.watching);
+     await split(tx,{...t,players:playing});
+     const details={trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     for(const x of playing)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }
-   if(b.action==="leave"&&!t.players.length)await tx`delete from arena_messages where room=${b.id}`;
+   if(!t.players.length)await tx`delete from arena_messages where room=${b.id}`;
    if(t.players.length)await tx`update public.arena_web_tables set state=${JSON.stringify(t)}::text::jsonb,touched=now() where id=${b.id}`;
    else await tx`delete from public.arena_web_tables where id=${b.id}`;
-   return view(b.id,t,u);
- });
+}
+export async function advanceRoom(tx:any,id:string){
+ const [row]=await tx`select state from arena_web_tables where id=${id} for update skip locked`;
+ if(!row)return;
+ const t:Table=row.state;
+ if(t.phase==="end"&&!t.deadline)t.deadline=1;
+ if(!t.deadline||t.deadline>Date.now())return;
+ if(t.phase==="wait"){
+   const [paused]=await tx`select value from arena_options where key=${"pause"+t.game}`;
+   if(paused?.value==="1"||readySeats(t).length<2){
+     t.deadline=0;for(const p of t.players)p.ready=false;
+     await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;
+     return t.game;
+   }
+ }
+ const actor=t.players.find(x=>!x.watching)??t.players[0]!;
+ const action=t.phase==="wait"?"start":t.phase==="end"?"reset":"tick";
+ await applyChange(tx,t,{id:actor.id,nickname:actor.name},{id,action,turn:t.turn});
+ return t.game;
+}
+export function startRoomClock(){
+ const state=globalThis as any;
+ if(state.__arenaClock||process.env['ARENA_SELFTEST']==="1"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="staging"||process.env['BACKEND_MODE']!=="railway_postgres_staging"||!process.env['DATABASE_URL'])return;
+ let running=false;
+ async function sweep(){
+   if(running)return;
+   running=true;
+   try{
+     const sql=database();
+     const due=await sql`select id from arena_web_tables where touched>now()-interval '2 hours'
+       and (case when state->>'phase'='end' then greatest(1,coalesce((state->>'deadline')::bigint,0))
+          else (state->>'deadline')::bigint end) between 1 and ${Date.now()} order by touched limit 60`;
+     const games=new Set<number>();
+     await Promise.all(due.map(async row=>{
+       try{
+         const game=await sql.begin(tx=>advanceRoom(tx,row['id'] as string));
+         if(typeof game==="number")games.add(game);
+       }catch{console.error("ROOM_STEP_FAILED")}
+     }));
+     const peers=state.__arenaPeers;
+     if(peers&&games.size)for(const [peer,game] of peers)if(games.has(game)){
+       try{peer.send("refresh")}catch{peers.delete(peer)}
+     }
+   }catch{console.error("ROOM_CLOCK_FAILED")}
+   finally{running=false}
+ }
+ state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
+ void sweep();
 }

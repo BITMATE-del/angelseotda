@@ -1,3 +1,4 @@
+import {useTableMotion} from "./useTableMotion";
 import {useState,useEffect,useRef} from "react";
 import {names,stages,begin,play,info,visible} from "@/lib/game/arenaSeotda";
 import {bestCombo} from "@/lib/game/sutda3Rules";
@@ -19,16 +20,19 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const mine=me&&turn===me;
  const title=game===0?r.n+"장 섯다":game===1?"도리짓고땡":"바둑이";
  const stage=wait?"대기 중":end?"게임 결과":f?stages[f.stage as keyof typeof stages]:game===2?["아침","점심","저녁"][r.step]:"패 선택";
- const pot=f?.pot??r.trial?.pot??r.players.length*1000;
+ const pot=f?.pot??r.trial?.pot??r.players.filter((x:any)=>!x.watching).length*1000;
  const feed=r.log?.length?r.log:r.players.filter((x:any)=>x.last).map((x:any)=>(x.me?"나":x.name)+" · "+x.last);
  const winner=r.players.filter((x:any)=>x.won).map((x:any)=>x.me?"나":x.name).join(", ");
  const winners=r.players.filter((p:any)=>p.won);
- const result=!end?"":!me?"show":!me.won?"loss":winners.length===1?"win":winners.length===r.players.length?"tie":"shared";
+ const result=!end?"":!me||me.watching?"show":!me.won?"loss":winners.length===1?"win":winners.length===r.players.filter((p:any)=>!p.watching).length?"tie":"shared";
  const verdict=({show:"결과 공개",win:"승리",loss:"패배",tie:"무승부",shared:"공동 승리"} as Record<string,string>)[result];
  const spotlight=result==="win"||result==="shared";
- const cue=wait?"":end?verdict:mine?"내 차례":stage;
- const urgent=!end&&!wait&&seconds!=null&&seconds<=5&&seconds>0&&me&&!me.folded&&(mine||(!turn&&!me.done));
- return <div className="felt" data-outcome={result} data-urgent={!!urgent} data-state={r.phase} data-seats={r.max} data-solo={solo} aria-label="게임 테이블">
+ const cue=wait?(r.deadline?"잠시 후 시작":""):end?verdict:mine?"내 차례":stage;
+ const urgent=!end&&!wait&&seconds!=null&&seconds<=5&&seconds>0&&me&&!me.watching&&!me.folded&&(mine||(!turn&&!me.done));
+ const tableRef=useTableMotion(r,pot);
+ const ready=r.players.filter((p:any)=>p.ready&&!p.away).length;
+ return <div ref={tableRef} className="felt" data-outcome={result} data-urgent={!!urgent} data-state={r.phase} data-seats={r.max} data-solo={solo} aria-label="게임 테이블">
+ <div className="table-particles" aria-hidden="true"/>
  <div className="engrave" aria-hidden="true"><i/><i/><i/><i/></div>
  <div className="table-brand" aria-live="polite">
  {end?<div className="round-seal">
@@ -47,16 +51,16 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
    const cls="chair chair"+slot;
    if(!p)return wait?<button key={pos} className={cls+" vacant"} disabled={busy} onClick={()=>move(pos)}><b>＋</b>{pos}번 착석</button>:<div key={pos} className={cls+" empty"}>{pos}번 · 빈자리</div>;
    const show=end&&p.hand.length&&!p.folded;
-   const status=end?(p.won?"승리 · ":"")+p.label:wait?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||r.players[0]===p?"준비 완료":"대기 중":p.folded?"다이":turn===p?(p.me?"내 차례":"행동 중"):f?.turnSeat?p.last||"대기":p.done?"완료":"선택 중";
-   return <div key={pos} className={cls+(p.me?" mine":"")+(turn===p||p.won?" lit":"")+(p.folded?" out":"")}>
+   const status=p.left?"퇴장":p.watching?"관전 중":end?(p.won?"승리 · ":"")+p.label:wait?p.idle?"접속 끊김":p.away?"자리 비움":p.ready?"준비 완료":"대기 중":p.folded?"다이":turn===p?(p.me?"내 차례":"행동 중"):f?.turnSeat?p.last||"대기":p.done?"완료":"선택 중";
+   return <div key={pos} data-pos={pos} data-ready={!!(wait&&p.ready)} className={cls+(p.me?" mine":"")+(turn===p||p.won?" lit":"")+(p.folded?" out":"")}>
     <div className="identity">
     <div className="bust">{p.me||solo?<DealerPortrait game={p.me?game:(game+1)%3} custom={p.me?dealer:undefined}/>:<span>{p.portrait||p.name.slice(0,1)}</span>}
-    <b>{p.pos===f?.dealer?"선":!solo&&r.players[0]===p?"방장":p.pos+"번"}</b></div>
+    <b>{p.pos===f?.dealer?"선":p.pos+"번"}</b></div>
     <strong>{p.me?"나":p.name}</strong>
     {p.credit!=null&&<em>{pts(p.credit)}</em>}
     </div>
-    {(!p.me||end||wait)&&<div className="held">
-    {!wait&&<div className="handstrip" key={end?"reveal":"deal"}>{Array.from({length:p.count??r.n},(_,k)=>{
+    {(!p.me||end||wait||p.watching)&&<div className="held">
+    {!wait&&!p.watching&&<div className="handstrip" key={end?"reveal":"deal"}>{Array.from({length:p.count??r.n},(_,k)=>{
       const card=show?p.hand[k]:k===0?p.open:null;
       return card?<Face id={card} key={k}/>:<i key={k}/>;
     })}</div>}
@@ -64,13 +68,13 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
    </div>
  })}
  <div className="bank">
- <div className="stage"><i/>{f?.rematch?"재경기 "+f.rematch+" · ":""}{stage}{!wait&&!end&&seconds!=null&&<time key={seconds}>{seconds}초</time>}</div>
+ <div className="stage"><i/>{f?.rematch?"재경기 "+f.rematch+" · ":""}{wait&&r.deadline?"시작까지":stage}{(!wait&&!end||!!(wait&&r.deadline))&&seconds!=null&&<time key={seconds}>{seconds}초</time>}</div>
  <div className="pot"><span>{wait?"착석":solo&&game===2?"교환":"총 팟"}</span><strong key={pot} className="pot-amount">{wait?r.players.length+" / "+r.max:solo&&game===2?Math.min(3,r.step+1)+" / 3":pts(pot)}</strong></div>
- <div className="owe"><span>{wait?"방식":end?"승자":mine?"콜 비용":f?.turnSeat?"현재 베팅":"진행"}</span><b>{wait?(solo?"혼자 연습":"함께하기"):end?winner:mine?pts(call?.cost??0):f?.turnSeat?pts(f.bet):stage}</b></div>
+ <div className="owe"><span>{wait&&!solo?"준비":wait?"방식":end?"승자":mine?"콜 비용":f?.turnSeat?"현재 베팅":"진행"}</span><b>{wait?(solo?"혼자 연습":ready+"명"):end?winner:mine?pts(call?.cost??0):f?.turnSeat?pts(f.bet):stage}</b></div>
  </div>
  {solo&&<aside className="shoe" aria-label="카드 더미"><i/><i/><i/><span>DECK</span></aside>}
  <aside className="ticker"><strong>{end?"게임 결과":wait?"테이블 안내":"진행 기록"}</strong>
- {wait?<span>{solo?"연습 상대와 1:1":"빈 좌석을 선택하세요"}</span>:end?<><span>{winner} 승리</span>{r.trial&&<span>승자 몫 {pts(r.trial.net)}</span>}</>:<>
+ {wait?<span>{solo?"연습 상대와 1:1":ready>=2?"곧 시작합니다":"2명 준비 시 자동 시작"}</span>:end?<><span>{winner} 승리</span>{r.trial&&<span>승자 몫 {pts(r.trial.net)}</span>}</>:<>
  {feed.slice(-3).map((v:string,i:number)=><span key={i}>{v}</span>)}
  {!feed.length&&<span>{stage}</span>}</>}
  </aside>

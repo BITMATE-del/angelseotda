@@ -2,7 +2,7 @@ import postgres from 'postgres';
 import {randomBytes} from "node:crypto";
 import {webLogin,getRailwaySession,revokeRailwaySession} from "../src/lib/railway/session.server";
 import {getOwnRailwayWallet} from "../src/lib/railway/wallet.server";
-import {arena} from "../src/lib/railway/arena.server";
+import {arena,advanceRoom} from "../src/lib/railway/arena.server";
 import {doriBestMake} from "../src/lib/game/dori/doriRules";
 if(process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||process.env.BACKEND_MODE!=="railway_postgres_staging"||!process.env.DATABASE_URL||process.env.ANGEL_AUTH_PREVIEW_ENABLED!=="true")throw Error("DISABLED");
 const sql=postgres(process.env.DATABASE_URL,{max:1,prepare:false,connect_timeout:10});
@@ -13,6 +13,10 @@ try{
  await sql.begin(async tx=>{
    const db=new Proxy(tx,{get(o,k){return k==="begin"?fn=>fn(tx):o[k]}});
    const request=new Request("https://localhost/");
+   async function due(id){
+     await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${id}`;
+     await advanceRoom(tx,id);
+   }
    const members=[];
    for(let i=0;i<2;i++){
      const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");
@@ -62,14 +66,17 @@ try{
      id=(await run(a,"create")).id;
      check((await run(b,"list")).rooms.some(r=>r.id===id));
      await run(b,"join");
-     await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="NOT_READY"));
+     await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="STALE"));
      await run(b,"ready");
      if(game===0&&n===2){
        await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
        await arena(b,{action:"link",other:a.id,kind:"block"},db);
        check((await run(b,"list")).messages.length===0);
      }
-     let r=await run(a,"start");
+     check((await run(a,"ready")).deadline>Date.now());
+     await due(id);
+     let r=(await run(a,"list")).rooms.find(x=>x.id===id);turn=r.turn;
+     check(r.phase==="play");
      if(game<=1){
        for(let i=0;r.phase==="play"&&i<80;i++){
          if(r.flow.turnSeat)r=await run(r.flow.turnSeat===1?a:b,"bet",{move:"check"});
@@ -93,8 +100,8 @@ try{
        }
      }
      check(r.phase==="end"&&r.players.some(x=>x.won)&&r.players.every(x=>x.label));
-     await run(a,"reset");await run(b,"ready");
-     await run(a,"start");
+     await due(id);
+     check((await run(a,"list")).rooms.find(x=>x.id===id).phase==="wait");
      check((await run(a,"leave")).players[0].name===b.nickname);
      await run(b,"leave");
    }
@@ -107,7 +114,7 @@ try{
    const temp=await arena(a,{action:"create",title:"idle",game:1},db);
    await arena(b,{action:"join",game:1,id:temp.id},db);
    await arena(b,{action:"away",game:1,id:temp.id},db);
-   await arena(a,{action:"transfer",game:1,id:temp.id,other:b.id},db);
+
    await tx`update arena_people set seen=now()-interval '3 minutes' where id=${b.id}`;
    check((await arena(a,{action:"idle",game:1,id:temp.id,other:b.id},db)).players.length===1);
    await arena(a,{action:"leave",game:1,id:temp.id},db);
@@ -117,9 +124,12 @@ try{
    await arena(b,{action:"join",game:0,id:room.id,password:"wrong"},db).then(()=>{throw Error("LOCK")},e=>check(e.message==="PASSWORD"));
    await arena(b,{action:"join",game:0,id:room.id,password:"QA123"},db);
    await arena(b,{action:"ready",game:0,id:room.id},db);
-   const started=await arena(a,{action:"start",game:0,id:room.id,turn:room.turn},db);
+   await arena(a,{action:"ready",game:0,id:room.id,turn:room.turn},db);
+   await due(room.id);
+   const started=(await arena(a,{action:"list",game:0},db)).rooms.find(x=>x.id===room.id);
    await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;
-   const checked=await arena(b,{action:"tick",game:0,id:room.id,turn:started.turn},db);
+   await advanceRoom(tx,room.id);
+   const checked=(await arena(b,{action:"list",game:0},db)).rooms.find(x=>x.id===room.id);
    check(checked.phase==="play"&&checked.flow.turnSeat===2&&checked.players[0].last==="체크");
    const raised=await arena(b,{action:"bet",game:0,id:room.id,turn:checked.turn,move:"ping"},db);
    await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;

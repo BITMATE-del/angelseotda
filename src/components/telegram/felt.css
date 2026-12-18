@@ -337,3 +337,28 @@
  .aa.ar .felt .handstrip>:nth-child(4){animation-delay:135ms}
  .aa.ar .felt .handstrip>:nth-child(5){animation-delay:180ms}
 }
+
+.aa.ar .table-particles{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.table-particles i{position:absolute;top:0;left:0;pointer-events:none;will-change:transform,opacity}
+.table-particles .flight-card{width:clamp(15px,3.2cqw,40px);aspect-ratio:.63;border-radius:3px;background:repeating-linear-gradient(45deg,#a21610 0 2px,#c4291a 2px 4px);border:1px solid #4d0904;box-shadow:inset 0 0 0 2px #e96648,0 4px 7px #12070099}
+.table-particles .flight-chip{width:clamp(12px,1.9cqw,24px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffe49b 18%,#af5515 24% 38%,#ffe27e 40% 53%,transparent 55%),repeating-conic-gradient(#ab4816 0 20deg,#ffdf8d 20deg 40deg);border:1px solid #ffeda5;box-shadow:0 2px #804215,0 4px 7px #34180377}
+.aa.ar .seat-table .ready-strip{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px auto;width:min(96%,580px);color:#ffe293;font-size:14px}
+.aa.ar .seat-table .ready-strip .aa-go{width:auto;min-width:126px;min-height:46px;margin:0;padding:8px 18px}
+.aa.ar .felt .chair[data-ready=true] .bust{border-color:#86f4bf;box-shadow:0 0 14px #4fefaf88}
+.aa.ar .felt .chair[data-ready=true] .seat-action{color:#9cfdce}
+.aa.ar .felt[data-state=wait] time{font-size:1.15em;color:#fcdf70}
+@keyframes arenaSweep{0%{background-position:170% 0}100%{background-position:-70% 0}}
+@keyframes arenaPulseIn{0%{scale:.82;opacity:.3}50%{scale:1.045;opacity:1}100%{scale:1}}
+@keyframes arenaFlash{0%,100%{opacity:0}28%{opacity:.78}}
+@keyframes arenaFold{from{translate:0 0;opacity:1}to{translate:0 6px;opacity:.36}}
+@media(prefers-reduced-motion:no-preference){
+ .aa.ar .felt[data-state=wait] time,.aa.ar .felt .chair[data-ready=true] .bust{animation:arenaPulseIn .35s ease-out}
+ .aa.ar .felt[data-state=play] .out .handstrip{animation:arenaFold .36s ease-out both}
+ .aa.ar .felt[data-state=end] .lit .handstrip{animation:arenaPulseIn .5s .38s both}
+ .aa.ar .felt:is([data-outcome=win],[data-outcome=shared]) .round-seal b{
+   background-image:linear-gradient(113deg,#f8bb4d 30%,#fffac6 44%,white 50%,#fdd77a 58%,#eaaa40 70%);background-size:240% 100%;animation:arenaSweep 1.6s .2s 2}
+ .aa.ar .felt:is([data-outcome=win],[data-outcome=shared]) .engrave:after{
+   background:radial-gradient(ellipse at 50% 20%,#ffce5599,transparent 77%);animation:arenaFlash 1.35s ease both}
+ .aa.ar .felt[data-outcome=loss] .engrave:after{background:radial-gradient(ellipse,transparent 36%,#14233499);animation:arenaDrift .68s ease-out}
+ .aa.ar .felt[data-state=play] .lit .bust:after{content:"";position:absolute;inset:-5px;border-radius:8px;border:2px solid #ffdc80;animation:arenaPulseIn .45s ease-out}
+}

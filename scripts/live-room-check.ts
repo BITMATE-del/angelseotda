@@ -60,9 +60,18 @@ async function run(g,n,max){
   ensure(ok(),'refresh '+group.map((u,i)=>u.count-before[i]).join());notifications++;
  }
  phase='ready';await read();
- await notify(()=>Promise.all(tail.map(u=>api(u,'ready'))));
+ await notify(()=>Promise.all(group.map(u=>api(u,'ready'))));
  const start=(await read()).first;
- phase='start';await notify(()=>api(a,'start',{turn:start.turn}));
+ phase='start';ensure(start.deadline,'no countdown');
+ await notify(async()=>{
+  for(let i=0;i<16;i++){
+    await Bun.sleep(450);
+    const t=(await api(a,'list')).rooms.find(x=>x.id===id);
+    if(t?.phase==='play')return;
+  }
+  throw Error('no automatic start')
+ });
+ console.log('AUTO_START PASS',g,n,max);
  phase='chat';
  const body='좋은 한 판 👏 '+n;
  await notify(()=>api(group[n-2],'say',{body}));

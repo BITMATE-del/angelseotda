@@ -75,12 +75,12 @@ for(const [game,n,max] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])for(let round=0;roun
  const a={id:"a",nickname:"A"},b={id:"b",nickname:"B"};
  const t:any={title:"QA",game:0,n:2,phase:"wait",players:[],turn:"1",step:0,deck:[]};
  const go=(u:any,action:string,extra={})=>update(t,u,{action,turn:t.turn,...extra});
- go(a,"join");go(b,"join",{pos:5});go(a,"seat",{pos:3});go(b,"ready");go(a,"start");
+ go(a,"join");go(b,"join",{pos:5});go(a,"seat",{pos:3});go(b,"ready");go(a,"ready");go(a,"start");
  assert.equal(t.s.sim.turnSeat,3);assert.equal(t.players[0].hand.length,1);
  go(a,"bet",{move:"ping"});t.deadline=1;go(b,"tick");
  assert.equal(t.phase,"end");assert.equal(t.trial.pot,3000);
  assert.equal(view("qa",t,b).players[0].hand.length,0);
- go(a,"reset");go(b,"ready");go(a,"start");assert.equal(t.s.sim.turnSeat,5);
+ go(a,"reset");go(b,"ready");go(a,"ready");go(a,"start");assert.equal(t.s.sim.turnSeat,5);
  console.log("SEOTDA_SEATS_TURNS_OK");
 }
 {
