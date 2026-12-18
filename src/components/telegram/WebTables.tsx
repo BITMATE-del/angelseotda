@@ -57,7 +57,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    return ()=>clearTimeout(timer);
  },[room?.id,latest?.id,muted]);
  const me=room?.players.find(x=>x.me);
- const timerReady=useRef("");
+ const timerReady=useRef(""),acted=useRef(false);
  const cards=me?.hand??[];
  const draw=game===2;
  const dori=game===1&&cards.length===5?doriBestMake(cards):null;
@@ -105,6 +105,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    sending.current=true;serial.current++;lock(true);fail("");
    try{
      const r:Table=await request({action,game,id,title,n,grade,password:action==="create"?password:undefined,privateRoom:hidden,turn:room?.turn,pick:dori&&!dori.made?[]:picked,...extra});
+     if(action==="pick"||action==="bet")acted.current=true;
      set(old=>[...(r.mine?[r]:[]),...(old??[]).filter(x=>x.id!==r.id)]);
      observe("");if(action==="create")pw("");if(action==="leave")receive([]);if(!["ready","away","transfer"].includes(action))pick([]);
    }catch(e){fail((e as Error).message)}
@@ -112,7 +113,8 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  }
  const over=room?.phase==="end";
  useEffect(()=>{
-   if(!auto||!room||!over||me?.watching||me?.ready||me?.away||timerReady.current===room.turn)return;
+   if(room?.phase==="wait")acted.current=false;
+   if(!acted.current||!auto||!room||!over||me?.watching||me?.ready||me?.away||timerReady.current===room.turn)return;
    const timer=setTimeout(()=>{
      if(!document.hidden&&!sending.current){
        timerReady.current=room.turn;void act("ready");
@@ -180,7 +182,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
         <button onClick={()=>aux({action:"link",other:p.id,kind:"block"})}>차단</button>
         <button onClick={()=>{const body=prompt("신고 사유");if(body)void aux({action:"ticket",kind:"신고",other:p.id,body:room.title+" · "+p.name+" · "+body})}}>신고</button>
        </details>}</div>)}</details> 
-      {<label><input style={{display:"inline",width:"auto",marginRight:8}} type="checkbox" checked={auto} onChange={e=>{autoSet(e.target.checked);localStorage.setItem("arenaPersonalReady",e.target.checked?"1":"0")}}/>참여한 판 종료 후 자동 준비</label>}
+      {<label><input style={{display:"inline",width:"auto",marginRight:8}} type="checkbox" checked={auto} onChange={e=>{autoSet(e.target.checked);localStorage.setItem("arenaPersonalReady",e.target.checked?"1":"0")}}/>직접 행동한 판 종료 후 자동 준비</label>}
 
       <div className="at-tools"><button onClick={()=>aux({action:"ticket",kind:"호출",body:room.title+" · "+room.id})}>관리자 호출</button>
       <button className="aa-leave" disabled={busy} onClick={()=>{if(room.phase!=="play"||confirm("현재 판은 자동 진행되고 종료 후 좌석이 비워져요. 나갈까요?"))void act("leave")}}>방 나가기</button></div>

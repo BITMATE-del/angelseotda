@@ -140,6 +140,6 @@ try{
    throw done;
  });
 }catch(e){
- if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name);process.exitCode=1}
+ if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e instanceof ReferenceError?e.message:"");process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
