@@ -1,5 +1,6 @@
 import "./prepare-arena-web.mjs";
 import { execFileSync } from "node:child_process";
+execFileSync("bun",["scripts/full-tables.ts"],{stdio:"inherit"});
 execFileSync("bun",["scripts/arena-check.ts"],{stdio:"inherit"});
 
 import {spawn} from "node:child_process";

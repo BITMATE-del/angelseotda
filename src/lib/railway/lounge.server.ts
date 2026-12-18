@@ -13,17 +13,18 @@ export async function lounge(sql:any,u:any,b:any){
    ]);
    const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
-   return {options,counts};
+   return {options,counts,authenticated:!!id};
  }
  requireOk(id,"FORBIDDEN");
  if(action==="history"){
-   const [matches,stats,sessions,issues,active]=await Promise.all([
+   const [matches,stats,sessions,issues,active,results]=await Promise.all([
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
     sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins from arena_scores where member=${id} group by game`,
     sql`select at from arena_events where actor=${id} and action='login' order by at desc limit 10`,
     sql`select at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
-    sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`]);
-   return {matches,stats,sessions,issues,active:active[0].n};
+    sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`,
+    sql`select game,label,count(*)::int as n from arena_scores where member=${id} group by game,label order by game,n desc`]);
+   return {matches,stats,sessions,issues,results,active:active[0].n};
  }
  if(action==="rank"){
    const period=["week","month","quarter"].includes(b.period)?b.period:"month";

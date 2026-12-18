@@ -269,3 +269,15 @@
  .aa-practice p{font-size:12px}
  .aa-practice .aa-hand{margin:7px auto}
 }
+
+@media(max-width:759px){
+ .aa .at-online{right:auto;left:30%;bottom:13%;background:#0d0c0c80;border-color:#ffffff26}
+ .aa .aa-tile h2{margin-bottom:12px}
+ .aa .aa-enter{gap:6px}
+ .aa .at-online{font-size:10px;padding:2px 6px}
+}
+@media(max-width:359px){.aa .at-online{left:35%;bottom:12%}.aa .aa-tile h2{margin-bottom:7px}}
+.aa .at-profile{vertical-align:middle}
+.aa .aa-inner{overflow-wrap:anywhere}
+.aa input,.aa button{touch-action:manipulation}
+.aa footer{padding-bottom:env(safe-area-inset-bottom,0px)}

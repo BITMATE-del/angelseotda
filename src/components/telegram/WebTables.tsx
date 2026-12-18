@@ -30,7 +30,7 @@ export function WebAdmin(){
 export function WebTables({game}:{game:number}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
  const [chat,write]=useState(""),[messages,receive]=useState<any[]>([]),[muted,mute]=useState(false);
- const [invite,setInvite]=useState(()=>typeof window==="undefined"?"":location.hash.split("/")[2]??"");
+ const invite=typeof window==="undefined"?"":location.hash.split("/")[2]??"";
  const [auto,autoSet]=useState(()=>localStorage.getItem("arenaAutoReady")==="1");
  const [watch,observe]=useState(""),[note,info]=useState("");
  const [seconds,tick]=useState(60),delta=useRef(0),pending=useRef(false);
@@ -136,7 +136,7 @@ export function WebTables({game}:{game:number}){
         <button onClick={()=>{const body=prompt("신고 사유");if(body)void aux({action:"ticket",kind:"신고",other:p.id,body:room.title+" · "+p.name+" · "+body})}}>신고</button>
        </details>}</div>)} 
       {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
-      over?<><h3>{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
+      over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
       <Replay players={room.players} log={room.log}/>
       {owner?<button disabled={busy} className="aa-go" onClick={()=>act("reset")}>다음 판 준비</button>:<p>방장이 다음 판을 준비할 수 있어요.</p>}</>:
       <><h3>{draw?["아침","점심","저녁"][room.step]+" · 교환할 패 선택":game===0?"승부패 두 장을 선택하세요":dori?.made?"세 장의 합을 10, 20, 30으로 맞추세요":"짓기 불가 · 황"}</h3>

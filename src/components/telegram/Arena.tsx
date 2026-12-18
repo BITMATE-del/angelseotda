@@ -92,7 +92,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
   const [rooms,open]=useState(false);
   const [page,setPage]=useState("");
   const [last,recent]=useState("");
-  const [lobby,load]=useState<any>({options:{},counts:[]});
+  const [lobby,load]=useState<any>({options:{},counts:[],pending:true});
   const [index,rotate]=useState(0);
   const [alert,announce]=useState("");
   const opt=lobby.options;
@@ -103,11 +103,11 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       if(document.hidden)return;
       try{
         const data=await request({action:"lobby",game});
-        if(!valid)return;load(data);
+        if(!valid)return;if(signedIn&&!data.authenticated){location.reload();return}load(data);
         if(data.options.notice&&data.options.popup==="1"&&sessionStorage.getItem("aaNotice")!==data.options.notice){
           announce(data.options.notice);sessionStorage.setItem("aaNotice",data.options.notice)
         }
-      }catch{}
+      }catch{if(valid)load((old:any)=>({...old,pending:true}))}
     };
     void update();const timer=setInterval(update,25000);
     document.addEventListener("visibilitychange",update);
@@ -154,11 +154,11 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
     {page?(user?<Member page={page} user={user} key={page}/>:<div className="aa-box"><p>로그인 후 이용할 수 있어요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>):game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div>
       {opt.notice&&<div className="at-notice"><b>공지</b> {opt.notice}</div>}
-      <div className="at-strip"><button onClick={()=>rotate(index+1)}>{banners[index%banners.length]}</button><span>접속 회원 {online}명</span></div>
+      <div className="at-strip"><button onClick={()=>rotate(index+1)}>{banners[index%banners.length]}</button><span>{lobby.pending?"접속 집계 중":"접속 회원 "+online+"명"}</span></div>
       <div className="aa-grid" id="games">
       {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{location.hash=g.en.toLowerCase()}}>
         {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>}
-        <span className="at-online">{opt["pause"+i]==="1"?"대전 점검 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
+        <span className="at-online">{opt["pause"+i]==="1"?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
       </button>)}</div>

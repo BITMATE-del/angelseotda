@@ -42,12 +42,12 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  },[]);
  async function save(key:string,value:string,other?:string){
    if(other&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
-   try{await request({action:"manage",key,value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
+   try{await request({action:"manage",key,value:key==="starts"&&value?new Date(value).toISOString():value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
  }
  const owner=data?.role==="owner";
  function field(key:string,label:string,type="text"){
    return <form key={key+data.options[key]} onSubmit={e=>{e.preventDefault();void save(key,String(new FormData(e.currentTarget).get("value")??""))}}><label>{label}
-    <input name="value" maxLength={500} defaultValue={data.options[key]??""} type={type}/></label><button>저장</button></form>
+    <input name="value" maxLength={500} defaultValue={key==="starts"&&data.options[key]?new Date(Date.parse(data.options[key])-new Date(data.options[key]).getTimezoneOffset()*60000).toISOString().slice(0,16):data.options[key]??""} type={type}/></label><button>저장</button></form>
  }
  return <section className="at-panel">
  {message&&<p role="status">{message}</p>}
@@ -108,6 +108,9 @@ export function Member({page,user}:{page:string,user:any}){
  const stats=data?.stats??[];
  const total=stats.reduce((n:number,x:any)=>n+x.games,0),wins=stats.reduce((n:number,x:any)=>n+x.wins,0);
  const xp=total*10+wins*5;
+ const [bestTitle,mark]=useState(()=>localStorage.getItem("arenaBadge-"+user.id)||"");
+ const [frame,setFrame]=useState(()=>localStorage.getItem("arenaFrame-"+user.id)||"#d8b56e");
+ const badges=["연습생",...(total?["첫 대전"]:[]),...(wins?["첫 승"]:[]),...(stats.length===3?["올라운더"]:[]),...(wins>=10?["10승 달성"]:[])];
  const matches=data?.matches??[];
  let streak=0,best=0;
  for(const m of matches){streak=m.won?streak+1:0;best=Math.max(streak,best)}
@@ -129,9 +132,13 @@ export function Member({page,user}:{page:string,user:any}){
  <p>한국 시간 · 시즌은 분기별로 집계합니다. 공동 승리도 1승으로 계산해요.</p>
  {data?.rows.map((r:any,i:number)=><div key={i} className="aa-row"><b>{i+1}　{r.portrait} {r.name}</b><span>{r.wins}승 / {r.games}판 · {pct(r)}</span></div>)}
  {!data?.rows.length&&<p>아직 이 기간의 대전 기록이 없어요.</p>}</>:<>
- <div className="aa-box"><div className="at-tools"><b>{user.photo?<img className="at-profile" src={user.photo} alt=""/>:user.portrait} {user.nickname}</b><span>{level(xp)} · {xp} XP</span></div>
+ <div className="aa-box" style={{borderColor:frame}}><div className="at-tools"><b>{user.photo?<img className="at-profile" style={{borderColor:frame}} src={user.photo} alt=""/>:user.portrait} {user.nickname} {badges.includes(bestTitle)?" · "+bestTitle:""}</b><span>{level(xp)} · {xp} XP</span></div>
  <p>{total}전 {wins}승 · 최근 30판 최장 {best}연승</p><p>{total>=1?"첫 대전 달성":"첫 대전에 도전하세요"} {best>=3?" · 연승의 달인":""} {stats.length===3?" · 올라운더":""}</p>
  {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
+ <details><summary>업적 · 칭호 · 테두리</summary><p>대전 10 XP, 승리 시 5 XP 추가 · 칭호와 테두리는 이 기기에 저장됩니다.</p>
+ <div className="at-combos">{badges.map(x=><button key={x} aria-pressed={bestTitle===x} onClick={()=>{mark(x);localStorage.setItem("arenaBadge-"+user.id,x)}}>{x}</button>)}</div>
+ <div className="at-combos">{["#d8b56e","#5ae1af","#e68697","#bfd7fb"].map((x,i)=><button key={x} style={{borderColor:x}} onClick={()=>{setFrame(x);localStorage.setItem("arenaFrame-"+user.id,x)}}>{["골드","에메랄드","루비","실버"][i]}</button>)}</div></details>
+ <details><summary>게임별 족보 기록</summary>{data?.results?.map((r:any,i:number)=><p key={i}>{games[r.game]} · {r.label} · {r.n}회</p>)}{!total&&<p>아직 대전 기록이 없어요.</p>}</details>
  <details><summary>프로필 편집</summary>
  <label>프로필 사진<input type="file" accept="image/jpeg,image/webp,image/png" onChange={e=>void photoFile(e.target.files?.[0])}/></label>
  {photo&&<><img src={photo} className="at-profile" alt="프로필 미리보기"/><button type="button" onClick={()=>setPhoto("")}>사진 제거</button></>}

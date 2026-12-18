@@ -38,7 +38,7 @@ function finish(t:Table){
  ps.forEach((p,i)=>p.won=winners.includes(i));
  t.phase="end";t.deck=[];t.deadline=0;
 }
-function update(t:Table,u:User,b:any){
+export function update(t:Table,u:User,b:any){
  const p=t.players.find(x=>x.id===u.id);
  if(b.action==="join"){
    if(!p){check(t.phase==="wait"&&t.players.length<limits[t.game]!);t.players.push(seat(u))}
@@ -102,7 +102,7 @@ function reset(t:Table){
  t.turn=randomUUID();t.phase="wait";t.step=0;t.deck=[];
  t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait}));
 }
-function view(id:string,t:Table,u:User){
+export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id);
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
  return {locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
