@@ -114,7 +114,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
     {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>닫기</button></div>}
   {(error||connection)&&<p role="alert">{error||connection}</p>}
   {!rooms?<p>대기방 조회 중…</p>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
-    <details className="aa-box" open={!rooms.length}><summary>새 연습방 만들기</summary>
+    <details className="aa-box" open={!rooms.length}><summary>새 연습방 만들기 · 최대 {game===1?4:5}명</summary>
     <label>방 이름<input value={title} onChange={e=>name(e.target.value)} maxLength={30}/></label>
     {game===0&&<div className="aa-tabs">{[2,3].map(x=><button key={x} aria-pressed={n===x} onClick={()=>mode(x)}>{x}장 섯다</button>)}</div>}
     {game===1&&<div className="aa-tabs">{DORI_GRADES.map(g=><button key={g.id} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {g.ante.toLocaleString()}P</button>)}</div>}
@@ -131,7 +131,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
       <Felt room={room} game={game} seconds={seconds} dealer={dealer} busy={busy} move={(pos:number)=>act("seat",room.id,{pos})}/>
       {waiting&&<p>모의 계산 · 1인 {game===1?(doriGrade(room.grade)?.ante??1000).toLocaleString():"1,000"}P 시작, 단독 승리 시 최종 팟에서 3.3% 한 번 · 무승부·취소 면제 · 실제 차감 없음</p>}
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
-      {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
+      {waiting?(owner?<button className="aa-go" disabled={busy||room.players.length>5||room.players.length<2||room.players.some((x,i)=>x.away||i>0&&!x.ready)} onClick={()=>act("start")}>{room.players.length>5?"5명 이하부터 시작 가능":room.players.length<2?"두 명부터 시작할 수 있어요":"게임 시작"}</button>:<button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>):
       over?<><h3 className="at-result">{room.players.filter(p=>p.won).length>1?"공동 승리":me?.won?"승리":"패배"}</h3>
       {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
       <details><summary>판 기록 보기</summary><Replay players={room.players} log={room.log}/></details>

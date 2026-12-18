@@ -13,7 +13,7 @@ import "./felt.css";
 const pts=(x:number)=>x.toLocaleString("ko-KR",{maximumFractionDigits:3})+"P";
 export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const me=r.players.find((p:any)=>p.me),f=r.flow,wait=r.phase==="wait",end=r.phase==="end";
- const slots=({6:[0,1,2,3,4,5],4:[0,2,3,4],3:[0,3,4],2:[0,3]} as any)[r.max];
+ const slots=({5:[0,2,3,4,5],6:[0,1,2,3,4,5],4:[0,2,3,4],3:[0,3,4],2:[0,3]} as any)[r.max];
  const turn=r.players.find((p:any)=>p.pos===f?.turnSeat);
  const call=f?.actions?.find((x:any)=>x.move==="call");
  const mine=me&&turn===me;

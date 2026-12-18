@@ -16,7 +16,16 @@ type Player={pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:
 type Table={grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
-const limits=[6,4,3];
+const limits=[5,4,5];
+// Preserve occupied legacy seats until the hand ends, then move seat 6 into a vacancy.
+function capacity(t:Table){
+ const limit=limits[t.game]!;
+ if(t.phase==="wait"&&t.players.length<=limit){
+   for(const p of t.players)if(!p.pos||p.pos>limit)
+     p.pos=emptySeatNumbers(t.players.map(x=>x.pos!),limit)[0]!;
+ }
+ return Math.max(limit,...t.players.map(x=>x.pos??0));
+}
 function check(value:unknown):asserts value{
  if(!value)throw Error("STALE");
 }
@@ -50,7 +59,7 @@ function finish(t:Table){
  t.phase="end";t.deck=[];t.deadline=0;
 }
 export function update(t:Table,u:User,b:any){
- const max=limits[t.game]!;
+ const max=capacity(t);
  for(const x of t.players) x.pos??=emptySeatNumbers(t.players.map(y=>y.pos!),max)[0];
  const p=t.players.find(x=>x.id===u.id);
  const vacant=emptySeatNumbers(t.players.map(y=>y.pos!),max);
@@ -87,7 +96,7 @@ export function update(t:Table,u:User,b:any){
  check(b.turn===t.turn);
  if(b.action==="reset"){check(t.players[0]===p&&t.phase==="end");reset(t);return}
  if(b.action==="start"){
-   check(t.players[0]===p&&t.players.length>=2&&t.phase==="wait");
+   check(t.players[0]===p&&t.players.length>=2&&t.players.length<=limits[t.game]!&&t.phase==="wait");
    if(t.players.some((x,i)=>x.away||i>0&&!x.ready))throw Error("NOT_READY");
    t.log=["게임 시작 · "+t.players.length+"인"];t.deadline=Date.now()+60000;
    if(t.game<=1){t.trialVersion=2;begin(t as any,shuffle());return}
@@ -109,6 +118,14 @@ export function update(t:Table,u:User,b:any){
  (t.log??=[]).push(p.name+(t.game===2?" · "+ids.length+"장 교환":" · 패 확정"));
  if(t.players.some(x=>x.pick===null))return;
  if(t.game===2){
+   const needed=t.players.reduce((n,x)=>n+x.pick!.length,0);
+   if(needed>t.deck.length){
+     // Recycle only prior streets' discards, never a card still held or just selected.
+     const live=new Set([...t.deck,...t.players.flatMap(x=>x.hand)]);
+     const prior=Array.from({length:52},(_,i)=>String(i)).filter(c=>!live.has(c));
+     t.deck.unshift(...doriShuffle(prior,()=>randomInt(2**32)/2**32));
+   }
+   check(t.deck.length>=needed);
    for(const x of t.players){
      (x.draws??=[]).push(x.pick!.length);x.hand=x.hand.map(c=>x.pick!.includes(c)?t.deck.pop()!:c);x.pick=null;
    }
@@ -127,7 +144,7 @@ export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id);
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
  return {grade:t.grade,flow:t.s?info(t as any,u.id):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:limits[t.game],players:t.players.map((p,i)=>({pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
+   max:capacity(t),players:t.players.map((p,i)=>({pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s?visible(t as any,p as any,u.id,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
