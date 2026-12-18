@@ -300,6 +300,11 @@ export function RailwayTelegramPreview() {
   const visibleRooms = rooms.filter(r=>roomMode==="DORI"?r.mode==="DORI":r.mode==="SUTDA2"||r.mode==="SUTDA3");
   const access=<div className="aa-access">
     {screen==="checking"?<p>로그인 확인 중…</p>:account?<><h2>{account.nickname}님</h2><p>보유 포인트 {account.balance} P</p>
+      <button type="button" onClick={()=>void refreshOwnWallet()}>포인트 내역 보기</button>
+      {walletError&&<p role="alert">{walletError}</p>}
+      {walletView&&<div style={{maxHeight:220,overflowY:"auto"}}><p>사용 가능 {walletView.available} P · 잠금 {walletView.locked} P</p>
+      {!walletView.transactions.length&&<p>거래 내역이 없습니다.</p>}
+      {walletView.transactions.map(tx=><p key={tx.id}>{new Date(tx.createdAt).toLocaleDateString("ko-KR")} · {tx.type} · {tx.amount} P</p>)}</div>}
       <button className="aa-go" disabled={busy} onClick={()=>void signOut()}>로그아웃</button></>:
     <form onSubmit={submit} key={String(signup)}>
       <h2>{signup?"회원가입":"로그인"}</h2>
@@ -312,7 +317,7 @@ export function RailwayTelegramPreview() {
     {message&&<p role="alert">{message}</p>}
     </div>;
   return (
-    <Arena identity={account?.nickname ?? "로그인"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}
+    <Arena signedIn={!!account} identity={account?.nickname ?? "로그인"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}
       accountPanel={showAccount?access:null} toggleAccount={()=>{setMessage("");setSignup(false);setShowAccount(v=>!v)}}>
       <section className="panel-surface gold-frame w-full max-w-sm space-y-5 rounded-2xl p-5 text-center">
         {!account&&access}

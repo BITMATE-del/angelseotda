@@ -24,6 +24,8 @@ try{
      stage="login";
      const next=await webLogin(request,{login,password,action:"login"},db);
      check(next.account.id===first.account.id);
+     await webLogin(request,{login,password,action:"signup"},db).then(()=>{throw Error("DUPLICATE")},e=>check(e.message==="TAKEN"));
+     await webLogin(request,{login,password:password+"X",action:"login"},db).then(()=>{throw Error("PASSWORD")},e=>check(e.message==="DENIED"));
      members.push(next.account);
      stage="wallet";
      check(Number((await getOwnRailwayWallet(first.account.id,db)).balance)===0);
@@ -52,6 +54,7 @@ try{
          check(mine.length===n&&current.players.find(x=>!x.me).hand.length===0);
          const pick=game===1?doriBestMake(mine).combo?.selected??[]:mine.slice(0,2);
          r=await run(u,"pick",{pick});
+         if(u===a)await run(u,"pick",{pick}).then(()=>{throw Error("DOUBLE")},e=>check(e.message==="STALE"));
        }
      }
      check(r.phase==="end"&&r.players.some(x=>x.won)&&r.players.every(x=>x.label));
@@ -60,6 +63,7 @@ try{
      check((await run(a,"leave")).players[0].name===b.nickname);
      await run(b,"leave");
    }
+   for(const u of members)check(Number((await getOwnRailwayWallet(u.id,db)).balance)===0);
    throw done;
  });
 }catch(e){

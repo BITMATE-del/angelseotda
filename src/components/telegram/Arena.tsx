@@ -1,3 +1,6 @@
+import {Face} from "./Face";
+import {WebTables} from "./WebTables";
+import {low} from "@/lib/game/arenaLow";
 import { useEffect, useState, type ReactNode } from "react";
 import { SUTDA_CARDS } from "@/data/sutdaCards";
 import { doriBestMake, doriShuffle, doriWinners, DORI_DECK } from "@/lib/game/dori/doriRules";
@@ -9,29 +12,6 @@ const games = [
   {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요"},
   {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환"}
 ];
-const rank = (id:string) => Number(id)%13+1;
-const suit = (id:string) => Math.floor(Number(id)/13);
-const pip = (v:number) => " A23456789TJQK"[v] === "T" ? "10" : " A23456789TJQK"[v];
-
-function low(cards:string[]) {
-  let keep:string[] = [], score = 0;
-  for(let mask=1;mask<16;mask++){
-    const part=cards.filter((_,i)=>mask & (1<<i));
-    if(new Set(part.map(rank)).size!==part.length || new Set(part.map(suit)).size!==part.length) continue;
-    const value=part.length*16384-part.reduce((n,c)=>n+2**rank(c),0);
-    if(value>score){score=value;keep=part}
-  }
-  const ranks=keep.map(rank).sort((a,b)=>b-a).map(pip);
-  return {score,keep,label:["","한 장","두 장","베이스","메이드"][keep.length]+" · "+ranks.join(" ")}
-}
-
-function Face({id}:{id:string}){
-  const card=SUTDA_CARDS.find(c=>c.id===id);
-  if(card) return <img className="aa-face" src={card.assetUrl} alt={card.name}/>;
-  const symbol="♠♥♣♦"[suit(id)];
-  return <span className="aa-face" style={{color:suit(id)%2?"#ab2931":"#192336"}}>{pip(rank(id))}<b>{symbol}</b></span>
-}
-
 function deal(game:number){
   const n=[3,5,4][game]!;
   const deck=doriShuffle(game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK);
@@ -91,7 +71,7 @@ function Practice({game}:{game:number}){
   </article>
 }
 
-export function Arena({children,choose,identity,busy,accountPanel,toggleAccount}:{accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
+export function Arena({children,choose,identity,busy,accountPanel,toggleAccount,signedIn}:{signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
   useEffect(()=>{
@@ -99,7 +79,7 @@ export function Arena({children,choose,identity,busy,accountPanel,toggleAccount}
       const [slug,tab]=location.hash.slice(1).split("/");
       const i=games.findIndex(g=>g.en.toLowerCase()===slug);
       select(i<0?null:i);
-      open(i>=0&&i<2&&tab==="rooms");
+      open(i>=0&&i<3&&tab==="rooms");
       if(i>=0)choose(i===1);
       window.scrollTo(0,0);
     }
@@ -122,9 +102,9 @@ export function Arena({children,choose,identity,busy,accountPanel,toggleAccount}
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
       </button>)}</div>
-      <p>로그인 없이 바로 연습하거나, 섯다와 도리짓고땡에서 함께하기를 선택하세요.</p></>:
+      <p>로그인 없이 바로 연습하거나, 로그인 후 다른 회원과 함께하세요.</p></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
-      {game!==2&&<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
-      {rooms?children:<Practice game={game}/>}</>}
+      {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
+      {rooms?signedIn?<><WebTables key={game} game={game}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:children:<Practice key={game} game={game}/>}</>}
     </div></main>
 }

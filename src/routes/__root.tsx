@@ -1,3 +1,5 @@
+import {WebAdmin} from "@/components/telegram/WebTables";
+import "@/components/telegram/arena.css";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -137,7 +139,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {showPreviewGate ? <Navigate to="/" replace /> : <Outlet />}
+      {railwayPreview && pathname==="/admin" ? <WebAdmin/> : showPreviewGate ? <Navigate to="/" replace /> : <Outlet />}
       <Toaster />
     </QueryClientProvider>
   );
