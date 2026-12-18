@@ -8,12 +8,14 @@ assert.deepEqual(trialFee(5,1,2,20000),{version:2,pot:100000,fee:3300,net:96700}
 assert.equal(trialFee(6,1,1).fee,60);
 assert.equal(trialFee(6,1).fee,198);
 const sums=[0,0,0],free=[0,0,0];
-for(const [game,n,max] of [[0,2,6],[0,3,6],[1,5,4],[2,4,3]])for(let round=0;round<250;round++){
+for(const [game,n,max] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])for(let round=0;round<250;round++){
  const users=Array.from({length:max},(_,i)=>({id:String(i),nickname:"user"+i}));
  const state={title:"QA",game,n,phase:"wait",players:[],turn:"first",step:0,deck:[]};
  const call=(who,action,extra={})=>update(state,who,{action,turn:state.turn,...extra});
+ assert.throws(()=>call(users[0],"join",{pos:max+1}));
  for(const u of users){call(u,"join");call(u,"ready")}
  const host=users[0];
+ assert.equal(view("test",state,host).max,max);
  const out={nickname:"spectator",id:"outsider"};
  assert.throws(()=>call(out,"join"));
  if(game===0){
@@ -58,6 +60,7 @@ for(const [game,n,max] of [[0,2,6],[0,3,6],[1,5,4],[2,4,3]])for(let round=0;roun
    call(u,"pick",{pick});assert.throws(()=>call(u,"pick",{pick,turn}));
   }
  }
+ if(game===2)assert.equal(new Set(state.players.flatMap(x=>x.hand).filter(Boolean)).size,4*max);
  const result=view("test",state,host).trial!;
  assert.equal(result.version,2);
  assert(result.pot>=max*1000);
