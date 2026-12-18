@@ -487,3 +487,15 @@
 @media(prefers-reduced-motion:reduce){.aa.ar *{transition:none!important;animation:none!important}}
 
 .aa.ar .ar-hero small{color:#007864;letter-spacing:.16em}.aa.ar .ar-card small{color:var(--t);letter-spacing:.13em}.ar .ar-hero,.ar .aa-grid{width:100%}.ar[data-game=home] .at-panel a.text-gold{color:#007860}.ar header .ar-nav{z-index:1}
+/* Lounge-only triptych. Account avatars and uploaded dealer overrides are independent. */
+.aa.ar .ar-card .aa-tile span.aa-photo{
+ background-image:url('/brand/lounge-summer.webp');
+ background-size:300% auto;background-position-y:0;
+ mask-image:linear-gradient(90deg,transparent,#000 31%);
+}
+@media(min-width:730px) and (max-width:899px){
+ .aa.ar .ar-card .aa-tile span.aa-photo{left:34%;width:66%}
+}
+@media(max-width:729px){
+ .aa.ar .ar-card .aa-tile span.aa-photo{left:auto;right:0;width:clamp(147px,46vw,207px)}
+}
