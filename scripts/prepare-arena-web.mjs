@@ -56,8 +56,8 @@ try {
      const [found]=await tx`select a.id, a.web_digest, o.account_id from public.angel_accounts a
       left join public.arena_operators o on o.account_id=a.id where a.web_login='admin' for update of a`;
      if(found && !found.account_id)throw Error("ADMIN_ALREADY_IN_USE");
-     // Keep the existing admin minimum and the web login maximum.
-     if(initial.length<20 || initial.length>128 || !initial.trim()){
+     // Accept 10–128 characters for the staging admin.
+     if(initial.length<10 || initial.length>128 || !initial.trim()){
        if(!found)throw Error("INVALID_SEED");
        console.warn("ADMIN_ENV_INVALID_LENGTH_OR_BLANK_KEEPING_EXISTING");
        return;
