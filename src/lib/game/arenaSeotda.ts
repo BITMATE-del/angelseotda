@@ -1,4 +1,4 @@
-import {doriBestMake,doriWinners,validateDoriMake,DORI_HWANG,doriBetAdditionalAmount} from "./dori/doriRules";
+import {doriBestMake,doriWinners,validateDoriMake,DORI_HWANG,resolveDoriBet} from "./dori/doriRules";
 import {doriGrade} from "./dori/doriRooms";
 // Shared by offline practice and authoritative web rooms. No wallet or storage access.
 import {nextDealerSeat,seatOrderFrom} from "./seatOrder";
@@ -98,11 +98,12 @@ export function applySimAction(state:SimState,seat:number,action:SimAction):SimS
   const owed=current>personal?current-personal:0n;
   if(action==="check"&&owed>0n)throw new Error("CHECK_NOT_ALLOWED");
   if(action==="call"&&owed===0n)throw new Error("CALL_NOT_ALLOWED");
+  if(state.dori&&action==="check"&&current>0n)throw Error("CHECK_NOT_ALLOWED");
   if(!state.dori&&action==="ping"&&current>base)throw new Error("PING_NOT_ALLOWED");
   if(!state.dori&&action==="all_in"&&state.paidActions<2)throw new Error("ALL_IN_TOO_EARLY");
-  const amount=state.dori?BigInt(doriBetAdditionalAmount(action,{
+  const amount=state.dori?BigInt(resolveDoriBet(action,{
     pot:Number(pot)/1000,currentBet:Number(current)/1000,myBet:Number(personal)/1000,baseBet:Number(base)/1000,balance:Number(balance)/1000
-  })??0)*1000n:previewAdditionalAmount(action,{
+  }).additionalAmount??0)*1000n:previewAdditionalAmount(action,{
     pot,currentBet:current,baseBet:base,stageBet:personal,balance,
     previousPaidActions:state.paidActions,
   });

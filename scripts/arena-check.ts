@@ -119,7 +119,13 @@ try{
    await arena(b,{action:"ready",game:0,id:room.id},db);
    const started=await arena(a,{action:"start",game:0,id:room.id,turn:room.turn},db);
    await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;
-   check((await arena(b,{action:"tick",game:0,id:room.id,turn:started.turn},db)).phase==="end");
+   const checked=await arena(b,{action:"tick",game:0,id:room.id,turn:started.turn},db);
+   check(checked.phase==="play"&&checked.flow.turnSeat===2&&checked.players[0].last==="체크");
+   const raised=await arena(b,{action:"bet",game:0,id:room.id,turn:checked.turn,move:"ping"},db);
+   await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;
+   const folded=await arena(b,{action:"tick",game:0,id:room.id,turn:raised.turn},db);
+   check(folded.phase==="end"&&folded.players[0].folded&&folded.players[1].won);
+   check(folded.players[0].hand.length===0&&folded.trial.pot===3000);
    for(const u of members)check(Number((await getOwnRailwayWallet(u.id,db)).balance)===0);
    throw done;
  });
