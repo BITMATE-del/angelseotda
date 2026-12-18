@@ -1,3 +1,4 @@
+import {community,migrateCommunity} from "../src/lib/railway/community.server";
 import {webLogin} from "../src/lib/railway/session.server";
 import {migrateReferrals,attach,split,referrals} from "../src/lib/railway/referrals.server";
 import postgres from "postgres";
@@ -7,7 +8,7 @@ export async function verifyPartners(){
  if(process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||!process.env.DATABASE_URL)return;
  const db=postgres(process.env.DATABASE_URL,{max:1,prepare:false,onnotice:()=>{}});
  try{
-  await migrateReferrals(db);
+  await migrateReferrals(db);await migrateCommunity(db);
   const rollback=new Error("test completed");
   try{await db.begin(async(t:any)=>{
    const sql=Object.assign((...args:any[])=>t(...args),{begin:(fn:any)=>fn(t)});
@@ -78,6 +79,28 @@ export async function verifyPartners(){
     await s`insert into arena_trial_splits(turn,game,partner,fee,rate,winner_id) values(${randomUUID()},0,${p.id},66,17,${m.id})`;
    }),/REFERRAL_MISMATCH/);
    console.log("ARENA_CROSS_PARTNER_ISOLATION_OK");
+   const write=(who:any,op:string,args:any={})=>community(sql,who,{kind:"board",action:"communityWrite",op,...args});
+   const read=(args:any={})=>community(sql,null,{kind:"board",action:"communityRead",...args});
+   const form={category:"자유",title:randomUUID(),body:"검증"};
+   await assert.rejects(write(null,"create",form),/FORBIDDEN/);
+   await assert.rejects(write(p,"create",{...form,kind:"events",category:"투표"}),/FORBIDDEN/);
+   const post=await write(m,"create",form);
+   assert.equal((await read({query:form.title})).rows[0].id,post.id);
+   await assert.rejects(write(p,"remove",post),/FORBIDDEN/);
+   await write(m,"edit",{...form,...post,revision:1,title:"수정"});
+   await write(p,"reply",{...post,body:"댓글"});
+   const detail=await read(post);
+   assert.equal(detail.rows[0].title,"수정");assert.equal(detail.comments.length,1);
+   await write(owner,"removeReply",{...post,reply:detail.comments[0].id});
+   await write(m,"remove",post);assert.equal((await read(post)).rows.length,0);
+   const event={kind:"events",category:"투표",title:"QA",body:"투표",starts:"2020-01-01T00:00:00Z"};
+   const e=await write(owner,"create",event);
+   for(const choice of [1,2])await write(m,"vote",{...e,kind:"events",choice});
+   const results=await read({...e,kind:"events"});
+   assert.equal(results.poll[0].choice,2);assert.equal(results.rows[0].votes,1);
+   await write(owner,"edit",{...event,...e,revision:1,ends:"2021-01-01T00:00:00Z"});
+   await assert.rejects(write(m,"vote",{kind:"events",...e,choice:1}),/STALE/);
+   console.log("ARENA_COMMUNITY_OK");
    throw rollback;
   })}catch(e){if(e!==rollback)throw e}
   console.log("ARENA_PARTNER_TEST_ROLLBACK_OK");

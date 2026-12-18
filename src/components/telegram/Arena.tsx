@@ -1,3 +1,4 @@
+import {Community,Doors} from "./Community";
 import {DealerPortrait} from "./DealerPortrait";
 import {ArenaArt,Sections} from "./ArenaArt";
 import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound} from "lucide-react";
@@ -95,6 +96,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
   const [hashGames,setGames]=useState(false);
+  const [topic,setTopic]=useState("");
   const [page,setPage]=useState("");
   const [last,recent]=useState("");
   const [lobby,load]=useState<any>({options:{},counts:[],pending:true});
@@ -135,7 +137,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
     function sync(){
       const [slug,tab]=location.hash.slice(1).split("/");
       const i=games.findIndex(g=>g.en.toLowerCase()===slug);
-      setGames(slug==="games");setPage(["friends","rank","me"].includes(slug!)?slug!:"");
+      setGames(slug==="games");setTopic(tab||"");setPage(["friends","rank","me","events","board"].includes(slug!)?slug!:"");
       if(i>=0)localStorage.setItem("aaLast",slug+(tab==="rooms"?"/rooms":""));
       recent(localStorage.getItem("aaLast")||"");
       select(i<0?null:i);
@@ -158,7 +160,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
     <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {page?(user?<><Member page={page} user={user} key={page}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
+    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
        <ArenaArt/>
        <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
        <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>
@@ -174,7 +176,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       </a>
       <div className="ar-actions"><a href={"#"+g.en.toLowerCase()}>혼자 연습</a><a href={"#"+g.en.toLowerCase()+"/rooms"}>함께하기 <ChevronRight size={16}/></a></div>
       </article>)}</div>
-      <div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
+      <Doors/><div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
       {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}

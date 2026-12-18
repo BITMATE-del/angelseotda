@@ -14,12 +14,12 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
      const {arena}=await import("@/lib/railway/arena.server");
      let input;
      try{input=JSON.parse(body)}catch{return json({},400)}
-     if(!input||typeof input.action!=="string"||(input.action!=="profile"&&body.length>2048))return json({},400);
+     if(!input||typeof input.action!=="string"||(input.action!=="profile"&&body.length>(input.action==="communityWrite"?6500:2048)))return json({},400);
      if(input.action==="otherSessions"&&u&&token){
        const {revokeOthers}=await import("@/lib/railway/session.server");
        return json({count:await revokeOthers(u.id,token)});
      }
-     if(!u&&input?.action!=="lobby")return json({},401);
+     if(!u&&input?.action!=="lobby"&&input.action!=="communityRead")return json({},401);
      const data=await arena(u!,input);
      if(["create","ready","join","start","pick","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
        const peers=(globalThis as any).__arenaPeers;

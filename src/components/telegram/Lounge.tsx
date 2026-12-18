@@ -1,3 +1,4 @@
+import {Community} from "./Community";
 import {Referrals} from "./Referrals";
 import {useEffect,useState} from "react";
 import {request} from "./requests";
@@ -54,7 +55,8 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {message&&<p role="status">{message}</p>}
  {data&&<>
  <div className="ar-metrics">{[["현재 접속",data.counts.online],["진행 중인 방",data.counts.active],["24시간 가입",data.counts.joined],["서버 오류",data.errors],["미답변 문의",data.tickets.filter((x:any)=>!x.answer).length]].map(([label,num])=><div key={label}>{label}<b>{num}</b></div>)}</div>
- <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <div className="at-combos">{["회원","방","이벤트","자유게시판","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">

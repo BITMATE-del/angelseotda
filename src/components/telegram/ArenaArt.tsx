@@ -1,8 +1,8 @@
-import {Home,Gamepad2,UsersRound,Trophy,UserRound} from "lucide-react";
+import {Home,Gamepad2,UsersRound,Trophy,Gift,MessagesSquare,UserRound} from "lucide-react";
 export function Sections({active}:{active:string}){
- return <>{[Home,Gamepad2,UsersRound,Trophy,UserRound].map((Icon,i)=>{
- const id=["","games","friends","rank","me"][i];
- return <a key={id} href={"#"+id} aria-current={active===id?"page":undefined}><Icon aria-hidden size={21} strokeWidth={2}/>{["홈","게임","친구","랭킹","마이"][i]}</a>
+ return <>{[Home,Gamepad2,UsersRound,Trophy,Gift,MessagesSquare,UserRound].map((Icon,i)=>{
+ const id=["","games","friends","rank","events","board","me"][i];
+ return <a key={id} href={"#"+id} aria-current={active===id?"page":undefined}><Icon aria-hidden size={21} strokeWidth={2}/>{i===5?<><span className="cm-wide">자유게시판</span><span className="cm-mini">게시판</span></>:["홈","게임","친구","랭킹","이벤트","자유게시판","마이"][i]}</a>
  })}</>
 }
 export function ArenaArt(){

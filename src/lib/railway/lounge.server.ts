@@ -1,3 +1,4 @@
+import {community} from "./community.server";
 import {referrals} from "./referrals.server";
 function requireOk(ok:unknown,msg="STALE"){if(!ok)throw Error(msg)}
 const text=(value:unknown,max=140)=>typeof value==="string"?value.trim().slice(0,max):"";
@@ -5,6 +6,7 @@ const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f-]{36}$/.test(v);
 const publicKeys=["notice","starts","banner","pause0","pause1","pause2","logo","dealer0","dealer1","dealer2","popup"];
 export async function lounge(sql:any,u:any,b:any){
  const id=u?.id,action=b.action;
+ if(action==="communityRead"||action==="communityWrite")return community(sql,u,b);
  if(action==="lobby"){
    if(id)await sql`insert into arena_people(id,seen,game) values(${id},now(),${[0,1,2].includes(b.game)?b.game:null})
      on conflict(id) do update set seen=now(),game=excluded.game`;
