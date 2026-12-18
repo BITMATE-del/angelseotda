@@ -1,0 +1,12 @@
+export async function request(body:object){
+ const res=await fetch("/api/public/arena",{method:"POST",signal:AbortSignal.timeout(12000),cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(res.status===401)throw Error("로그인이 만료됐어요. 새로고침 후 다시 로그인하세요.");
+ if(res.status===403)throw Error("접근 권한이 없습니다.");
+ if(res.status===409){
+   const code=(await res.json()).error;
+   const hints:Record<string,string>={SEATED:"이미 같은 게임의 방에 참여 중입니다.",NOT_READY:"참가자 모두 준비해야 합니다.",RATE:"잠시 후 다시 시도하세요.",TAKEN:"이미 사용 중인 이름입니다.",PASSWORD:"방 비밀번호가 일치하지 않습니다.",MAINTENANCE:"현재 점검 중인 게임입니다."};
+   throw Error(hints[code]??"입력 내용과 현재 방 상태를 확인하세요.");
+ }
+ if(!res.ok)throw Error("서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.");
+ return res.json();
+}

@@ -1,3 +1,5 @@
+import {request} from "./requests";
+import {Password,Staff} from "./Lounge";
 import {Hint,ordered,sound,Replay,useLive} from "./PlayTools";
 import {useEffect,useRef,useState} from "react";
 import {Face} from "./Face";
@@ -6,33 +8,10 @@ import {low} from "@/lib/game/arenaLow";
 
 type Player={id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
 type Table={log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
-export async function request(body:object){
- const res=await fetch("/api/public/arena",{method:"POST",signal:AbortSignal.timeout(12000),cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- if(res.status===401)throw Error("로그인이 만료됐어요. 새로고침 후 다시 로그인하세요.");
- if(res.status===403)throw Error("접근 권한이 없습니다.");
- if(res.status===409){
-   const code=(await res.json()).error;
-   const hints:Record<string,string>={SEATED:"이미 같은 게임의 방에 참여 중입니다.",NOT_READY:"참가자 모두 준비해야 합니다.",RATE:"잠시 후 다시 시도하세요.",TAKEN:"이미 사용 중인 이름입니다.",PASSWORD:"방 비밀번호가 일치하지 않습니다.",MAINTENANCE:"현재 점검 중인 게임입니다."};
-   throw Error(hints[code]??"입력 내용과 현재 방 상태를 확인하세요.");
- }
- if(!res.ok)throw Error("서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.");
- return res.json();
-}
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 export function WebAdmin(){
  const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
- const [notice,show]=useState("");
- async function change(e:React.FormEvent<HTMLFormElement>){
-   e.preventDefault();
-   const form=new FormData(e.currentTarget);
-   if(form.get("next")!==form.get("repeat")){show("새 비밀번호가 일치하지 않아요.");return}
-   try{
-     const res=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"password",current:form.get("current"),next:form.get("next")})});
-     if(!res.ok){show("현재 비밀번호와 새 비밀번호를 확인하세요.");return}
-     location.replace("/");
-   }catch{show("연결에 실패했어요. 다시 시도하세요.")}
- }
  async function refresh(){
    try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
  }
@@ -43,14 +22,7 @@ export function WebAdmin(){
    <p role="alert">{error.startsWith("로그인")?"운영 계정으로 로그인하면 회원 수와 방 현황을 확인할 수 있어요.":error}</p>
    <a className="aa-go block text-center mt-4" href="/?login=admin">로비에서 로그인</a></div>:!data?<p>조회 중…</p>:<>
   <h2>전체 회원 {data.summary.total}명 · 웹 가입 {data.summary.web}명</h2>
-  <p>최근 2시간 내 활동한 웹 연습방 · 최대 100개</p>
-  {data.tables.map((t,i)=><div className="aa-row" key={i}><b>{["섯다","도리짓고땡","바둑이"][t.game]} · {t.title}</b><span>{phase(t.phase)} · {t.seats}명</span></div>)}
-  {!data.tables.length&&<p>활동 중인 방이 없습니다.</p>}
-  <details className="aa-box"><summary>관리자 비밀번호 변경</summary>
-  <form onSubmit={change}><label>현재 비밀번호<input required type="password" autoComplete="current-password" name="current"/></label>
-  <label>새 비밀번호 (10자 이상)<input required minLength={10} maxLength={128} type="password" autoComplete="new-password" name="next"/></label>
-  <label>새 비밀번호 확인<input required type="password" autoComplete="new-password" name="repeat"/></label>
-  <p role="status">{notice}</p><button className="aa-go">변경 후 모든 기기에서 로그아웃</button></form></details>
+  <Staff overview={data} refresh={refresh}/><Password/>
   </>}
  </div></main>
 }
@@ -166,7 +138,7 @@ export function WebTables({game}:{game:number}){
       <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button></>}
       <details className="at-chat"><summary>테이블 채팅 · {messages.length}</summary>
       <button onClick={()=>mute(!muted)}>{muted?"채팅 표시":"채팅 숨기기"}</button>
-      {!muted&&<><div className="at-feed">{messages.slice(-15).map(m=><p key={m.id}><b>{m.name}</b>　{m.body}</p>)}</div>
+      {!muted&&<><div className="at-feed">{messages.slice(-15).reverse().map(m=><p key={m.id}><b>{m.name}</b>　{m.body}</p>)}</div>
       <div className="at-combos">{["안녕하세요","나이스","한 판 더","👏","😊","수고하셨습니다"].map(x=><button key={x} onClick={()=>void say(x)}>{x}</button>)}</div>
       <form onSubmit={e=>{e.preventDefault();void say(chat)}}><input aria-label="채팅" maxLength={100} value={chat} placeholder="메시지" onChange={e=>write(e.target.value)}/><button>보내기</button></form></>}</details>
       <div className="at-tools"><button onClick={()=>aux({action:"ticket",kind:"호출",body:room.title+" · "+room.id})}>관리자 호출</button>

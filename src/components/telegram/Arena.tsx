@@ -1,3 +1,6 @@
+import {Hint,ordered,sound,Tools,Replay} from "./PlayTools";
+import {Member} from "./Lounge";
+import {request} from "./requests";
 import {Face} from "./Face";
 import {WebTables} from "./WebTables";
 import {low} from "@/lib/game/arenaLow";
@@ -12,13 +15,17 @@ const games = [
   {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요"},
   {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환"}
 ];
-function deal(game:number){
-  const n=[3,5,4][game]!;
+function deal(game:number,count=3){
+  const n=[count,5,4][game]!;
   const deck=doriShuffle(game===2?Array.from({length:52},(_,i)=>String(i)):DORI_DECK);
   return {mine:deck.splice(0,n),cpu:deck.splice(0,n),deck,step:0};
 }
 
 function Practice({game}:{game:number}){
+  const [count,mode]=useState(3);
+  const [sorted,sort]=useState(false);
+  const [last,setLast]=useState<any>(null);
+  const [exchanges,drawLog]=useState<number[]>([]);
   const [round,setRound]=useState(()=>deal(game));
   const [picked,pick]=useState<string[]>([]);
   const {mine,cpu,step}=round;
@@ -29,9 +36,11 @@ function Practice({game}:{game:number}){
   const combo=options?.combos.find(c=>c.selected.every(id=>picked.includes(id)));
   const valid=draw || (game===0?picked.length===2:!options?.made || !!combo);
   function advance(){
+    sound("deal");
     if(draw){
       const deck=round.deck.slice();
       const keep=low(cpu).keep;
+      drawLog(old=>[...old,cpu.filter(id=>!keep.includes(id)).length]);
       const swap=()=>deck.shift()!;
       setRound({deck,step:step+1,mine:mine.map(c=>picked.includes(c)?swap():c),cpu:cpu.map(c=>keep.includes(c)?c:swap())});
       pick([]);
@@ -44,7 +53,7 @@ function Practice({game}:{game:number}){
     }
     if(game===0){
       const a=evaluateSutda2(picked);
-      const b=cpu.map((_,i)=>evaluateSutda2(cpu.filter((_,j)=>i!==j))).sort((x,y)=>y.score-x.score)[0]!;
+      const b=cpu.length===2?evaluateSutda2(cpu):cpu.map((_,i)=>evaluateSutda2(cpu.filter((_,j)=>i!==j))).sort((x,y)=>y.score-x.score)[0]!;
       const w=compareHands([a,b]);
       return {me:a.name,other:b.name,diff:w.length>1?0:w[0]===0?1:-1};
     }
@@ -55,29 +64,75 @@ function Practice({game}:{game:number}){
     return {me:a.label+(a.makeTotal?" · "+a.makeTotal+"짓기":""),other:b.label+(b.makeTotal?" · "+b.makeTotal+"짓기":""),diff:w.length>1?0:w[0]===0?1:-1};
   }
   const verdict=over?result():null;
-  return <article className="aa-practice">
-    <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/><small>컴퓨터</small></div>
+  useEffect(()=>{if(over&&verdict&&verdict.diff>0)sound("win")},[over]);
+  function again(size=count){
+    if(verdict)setLast([{name:"나",hand:mine,chosen:picked,label:verdict.me,won:verdict.diff>=0},{name:"컴퓨터",hand:cpu,label:verdict.other,won:verdict.diff<=0}]);
+    sound("deal");mode(size);setRound(deal(game,size));pick([]);drawLog([]);
+  }
+  return <>{game===0&&<div className="aa-tabs">{[2,3].map(n=><button key={n} aria-pressed={n===count} onClick={()=>{if(count!==n)again(n)}}>{n}장 섯다</button>)}</div>}
+  <article className="aa-practice at-table">
+    <div className="aa-dealer"><i className="aa-photo" style={{backgroundPositionX:game*50+"%"}}/><small>컴퓨터{draw&&exchanges.length?" · "+exchanges.join("/")+"장 교환":""}</small></div>
     <div className="aa-hand">{cpu.map(id=>over?<Face key={id} id={id}/>:<i key={id} className="aa-face"/>)}</div>
-    <div aria-live="polite">{verdict?<><p>{verdict.other}</p><h2>{verdict.diff===0?"무승부":verdict.diff>0?"승리":"패배"}</h2><p>{verdict.me}</p></>:
+    <div aria-live="polite">{verdict?<><p>{verdict.other}</p><h2 className="at-result">{verdict.diff===0?"무승부":verdict.diff>0?"승리":"패배"}</h2><p>내 패 · {verdict.me}</p><small>{draw?"유효한 카드 수가 같으면 높은 숫자부터 비교합니다.":game===1?"같은 족보는 짓기 합을 비교합니다.":"특수패 상성을 반영한 결과입니다."}</small></>:
       <><h2>{draw?["아침","점심","저녁"][step]:games[game]!.name}</h2>
-      <p>{draw?"교환할 패를 고르세요":options&&!options.made?"짓기가 불가능해 황입니다":games[game]!.hint}</p></>}</div>
-    <div className="aa-hand">{mine.map(id=><button key={id} disabled={over} aria-pressed={picked.includes(id)} onClick={()=>pick(picked.includes(id)?picked.filter(c=>c!==id):[...picked.slice(1-limit),id])}>
+      <p>{draw?"교환할 패를 고르세요":options&&!options.made?"짓기가 불가능해 황입니다":count===2?"두 장을 선택해 승부를 확인하세요":games[game]!.hint}</p></>}</div>
+    <div className="aa-hand">{ordered(mine,draw&&sorted).map(id=><button key={id} disabled={over} aria-pressed={picked.includes(id)} onClick={()=>pick(picked.includes(id)?picked.filter(c=>c!==id):[...picked.slice(1-limit),id])}>
       <Face id={id}/>{!draw&&<small>{SUTDA_CARDS.find(c=>c.id===id)?.month}월</small>}
     </button>)}</div>
-    {!over&&draw&&<p>{low(mine).label} · 숫자와 무늬가 모두 다르고 낮을수록 유리해요. A가 가장 낮아요.</p>}
+    {!over&&<Hint game={game} cards={mine} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>}
+    {!over&&draw&&<p> 숫자와 무늬가 모두 다르고 낮을수록 유리해요. A가 가장 낮아요.</p>}
     {!over&&options?.made&&picked.length===3&&!combo&&<p>세 장의 합을 다시 확인하세요</p>}
-    {over?<button className="aa-go" onClick={()=>{setRound(deal(game));pick([])}}>한 판 더</button>:
+    {over?<button className="aa-go" onClick={()=>again()}>한 판 더</button>:
       <button className="aa-go" disabled={!valid} onClick={advance}>{draw?(picked.length?picked.length+"장 교환":"그대로 유지"):"승부 확인"}</button>}
-  </article>
+  </article>{last&&<details className="aa-box"><summary>이전 연습 다시 보기</summary><Replay players={last}/></details>}</>
 }
 
-export function Arena({children,choose,identity,busy,accountPanel,toggleAccount,signedIn}:{signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
+export function Arena({user,children,choose,identity,busy,accountPanel,toggleAccount,signedIn}:{user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
+  const [page,setPage]=useState("");
+  const [last,recent]=useState("");
+  const [lobby,load]=useState<any>({options:{},counts:[]});
+  const [index,rotate]=useState(0);
+  const [alert,announce]=useState("");
+  const opt=lobby.options;
+  const online=lobby.counts.reduce((n:number,r:any)=>n+r.n,0);
+  useEffect(()=>{
+    let valid=true;
+    const update=async()=>{
+      if(document.hidden)return;
+      try{
+        const data=await request({action:"lobby",game});
+        if(!valid)return;load(data);
+        if(data.options.notice&&data.options.popup==="1"&&sessionStorage.getItem("aaNotice")!==data.options.notice){
+          announce(data.options.notice);sessionStorage.setItem("aaNotice",data.options.notice)
+        }
+      }catch{}
+    };
+    void update();const timer=setInterval(update,25000);
+    document.addEventListener("visibilitychange",update);
+    return()=>{valid=false;clearInterval(timer);document.removeEventListener("visibilitychange",update)}
+  },[game,signedIn]);
+  useEffect(()=>{
+    let timer=0;
+    function rest(){
+      clearInterval(timer);
+      const n=Number(localStorage.getItem("arenaRest"));
+      if([30,60,90].includes(n))timer=window.setInterval(()=>announce(n+"분이 지났어요. 잠시 쉬어 가세요."),n*60000)
+    }
+    rest();window.addEventListener("arena-rest",rest);
+    const slider=setInterval(()=>rotate(x=>x+1),6500);
+    return()=>{clearInterval(timer);clearInterval(slider);window.removeEventListener("arena-rest",rest)}
+  },[]);
+  const banners=(opt.banner||"카드를 골라 혼자 연습해 보세요|함께하기에서 친구를 초대할 수 있어요").split("|").filter(Boolean);
+  const resume=games.find(x=>last.split("/")[0]===x.en.toLowerCase());
   useEffect(()=>{
     function sync(){
       const [slug,tab]=location.hash.slice(1).split("/");
       const i=games.findIndex(g=>g.en.toLowerCase()===slug);
+      setPage(["friends","rank","me"].includes(slug!)?slug!:"");
+      if(i>=0)localStorage.setItem("aaLast",slug+(tab==="rooms"?"/rooms":""));
+      recent(localStorage.getItem("aaLast")||"");
       select(i<0?null:i);
       open(i>=0&&i<3&&tab==="rooms");
       if(i>=0)choose(i===1);
@@ -93,18 +148,27 @@ export function Arena({children,choose,identity,busy,accountPanel,toggleAccount,
     return ()=>dlg?.close();
   },[Boolean(accountPanel)]);
   const current=game===null?null:games[game];
-  return <main className="aa"><div className={game===null?"aa-inner aa-lobby":"aa-inner"}>
-    <header><a href="/" aria-label="엔젤아레나 홈"><strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong></a><button className="aa-login" onClick={toggleAccount}>{identity}</button></header>
+  return <main className="aa" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&!page?"aa-inner aa-lobby":"aa-inner"}>
+    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="at-user">{user&&<span>{Number(user.balance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.portrait} {identity}</button></div></header>
+    {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div><div className="aa-grid">
+    {page?(user?<Member page={page} user={user} key={page}/>:<div className="aa-box"><p>로그인 후 이용할 수 있어요.</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>):game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div>
+      {opt.notice&&<div className="at-notice"><b>공지</b> {opt.notice}</div>}
+      <div className="at-strip"><button onClick={()=>rotate(index+1)}>{banners[index%banners.length]}</button><span>접속 회원 {online}명</span></div>
+      <div className="aa-grid" id="games">
       {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{location.hash=g.en.toLowerCase()}}>
-        <span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>
+        {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>}
+        <span className="at-online">{opt["pause"+i]==="1"?"대전 점검 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
       </button>)}</div>
-      <p>로그인 없이 바로 연습하거나, 로그인 후 다른 회원과 함께하세요.</p></>:
+      {resume?<a className="at-resume" href={"#"+last}>최근 플레이　{resume.name} · {last.includes("/")?"함께하기":"혼자 연습"}　→</a>:<p>로그인 없이 연습하거나 로그인 후 함께 플레이하세요.</p>}</>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
+      <Tools game={game}/>
+      {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
       {rooms?signedIn?<><WebTables key={game} game={game}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:children:<Practice key={game} game={game}/>}</>}
+    <footer><a aria-current={!page&&game===null?"page":undefined} href="#">홈</a><a href="#games">게임</a>
+    {[["friends","친구"],["rank","랭킹"],["me","마이"]].map(([id,label])=><a key={id} aria-current={page===id?"page":undefined} href={"#"+id}>{label}</a>)}</footer>
     </div></main>
 }

@@ -1,0 +1,126 @@
+import {useEffect,useState} from "react";
+import {request} from "./requests";
+import {Replay} from "./PlayTools";
+
+const games=["섯다","도리짓고땡","바둑이"];
+const slug=["seotda","dori","badugi"];
+const date=(v:any)=>v?new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+const level=(xp:number)=>["BRONZE","SILVER","GOLD","PLATINUM","DIAMOND","MASTER","ANGEL"][[0,100,300,700,1500,3000,6000].filter(x=>xp>=x).length-1];
+const pct=(x:any)=>x.games?Math.round(x.wins*100/x.games)+"%":"—";
+export function Password(){
+ const [notice,show]=useState("");
+ async function change(e:React.FormEvent<HTMLFormElement>){
+   e.preventDefault();
+   const form=new FormData(e.currentTarget);
+   if(form.get("next")!==form.get("repeat")){show("새 비밀번호가 일치하지 않아요.");return}
+   try{
+     const res=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"password",current:form.get("current"),next:form.get("next")})});
+     if(!res.ok){show("현재 비밀번호와 새 비밀번호를 확인하세요.");return}
+     location.replace("/");
+   }catch{show("연결에 실패했어요. 다시 시도하세요.")}
+ }
+return <details className="aa-box"><summary>비밀번호 변경</summary>
+  <form onSubmit={change}><label>현재 비밀번호<input required type="password" autoComplete="current-password" name="current"/></label>
+  <label>새 비밀번호 (10자 이상)<input required minLength={10} maxLength={128} type="password" autoComplete="new-password" name="next"/></label>
+  <label>새 비밀번호 확인<input required type="password" autoComplete="new-password" name="repeat"/></label>
+  <p role="status">{notice}</p><button className="aa-go">변경 후 모든 기기에서 로그아웃</button></form></details>
+}
+
+export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
+ const [data,set]=useState<any>(null),[query,q]=useState(""),[message,show]=useState(""),[tab,select]=useState("회원");
+ async function load(term=query){
+  try{set(await request({action:"staff",query:term}))}catch(e){show((e as Error).message)}
+ }
+ useEffect(()=>{void load()},[overview]);
+ async function save(key:string,value:string,other?:string){
+   if(other&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
+   try{await request({action:"manage",key,value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
+ }
+ const owner=data?.role==="owner";
+ function field(key:string,label:string,type="text"){
+   return <form key={key+data.options[key]} onSubmit={e=>{e.preventDefault();void save(key,String(new FormData(e.currentTarget).get("value")??""))}}><label>{label}
+    <input name="value" maxLength={500} defaultValue={data.options[key]??""} type={type}/></label><button>저장</button></form>
+ }
+ return <section className="at-panel">
+ {message&&<p role="status">{message}</p>}
+ {data&&<>
+ <div className="at-tools"><span>접속 {data.counts.online}명</span><span>진행 {data.counts.active}방</span><span>24시간 가입 {data.counts.joined}명</span><span>미답변 {data.tickets.filter((x:any)=>!x.answer).length}건</span></div>
+ <div className="at-combos">{["회원","방","신고·문의","게임 기록","운영 기록",...(owner?["디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
+ {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
+ {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
+ <button onClick={()=>save("quiet",m.quiet?"0":"1",m.id)}>{m.quiet?"채팅 허용":"채팅 제한"}</button>
+ {owner&&<><button onClick={()=>save("restricted",m.restricted?"0":"1",m.id)}>{m.restricted?"이용 허용":"이용 제한"}</button>
+ {m.web_login&&<button onClick={()=>save("moderator",m.role?"0":"1",m.id)}>{m.role?"운영자 해제":"운영자 지정"}</button>}</>}</div>}
+ </div>)}</>}
+ {tab==="방"&&<>{owner&&<div className="at-combos">{games.map((g,i)=><button key={g} aria-pressed={data.options["pause"+i]==="1"} onClick={()=>save("pause"+i,data.options["pause"+i]==="1"?"0":"1")}>{g} {data.options["pause"+i]==="1"?"재개":"점검 시작"}</button>)}</div>}
+ <p>점검 중에는 새 방과 입장, 시작이 제한됩니다. 진행 중인 방은 마지막 동작 후 5분부터 종료할 수 있습니다.</p>
+ {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button onClick={()=>save("close","",t.id)}>종료</button></div>)}
+ {!overview.tables.length&&<p>열린 방이 없습니다.</p>}</>}
+ {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname}<p>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
+ {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary><Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
+ {owner&&tab==="디자인·공지"&&<>
+ {field("notice","공지 내용")}{field("starts","공지 시작 시각 (기기 현지 시간)","datetime-local")}
+ <button onClick={()=>save("popup",data.options.popup==="1"?"0":"1")}>팝업 {data.options.popup==="1"?"끄기":"켜기"}</button>
+ {field("banner","배너 문구 (줄 구분은 | 사용)")}
+ <p>이미지 주소는 HTTPS로 등록합니다. 빈 값으로 저장하면 기본 디자인으로 복구됩니다.</p>
+ {field("logo","로고 이미지 주소","url")}{games.map((name,i)=>field("dealer"+i,name+" 딜러 이미지 주소","url"))}</>}
+ </>}
+ </section>
+}
+
+export function Member({page,user}:{page:string,user:any}){
+ const [data,set]=useState<any>(null),[message,show]=useState(""),[query,q]=useState(""),[period,periodSet]=useState("week"),[game,select]=useState(-1);
+ const [alias,rename]=useState(user.nickname),[portrait,avatar]=useState(user.portrait||"♠");
+ const [rest,restSet]=useState(()=>Number(localStorage.getItem("arenaRest")||0));
+ async function load(){
+  try{set(await request({action:page==="friends"?"people":page==="rank"?"rank":"history",query,period,game}))}catch(e){show((e as Error).message)}
+ }
+ useEffect(()=>{void load();const id=setInterval(()=>{if(page==="friends"&&!document.hidden)void load()},20000);return()=>clearInterval(id)},[page,period,game]);
+ async function send(payload:any){
+   try{await request(payload);show("저장됐어요.");if(payload.action==="profile")location.reload();else await load()}
+   catch(e){show((e as Error).message)}
+ }
+ const stats=data?.stats??[];
+ const total=stats.reduce((n:number,x:any)=>n+x.games,0),wins=stats.reduce((n:number,x:any)=>n+x.wins,0);
+ const xp=total*10+wins*5;
+ const matches=data?.matches??[];
+ let streak=0,best=0;
+ for(const m of matches){streak=m.won?streak+1:0;best=Math.max(streak,best)}
+ return <section className="at-panel">
+ <nav><a href="#">← 홈</a><b>{page==="friends"?"친구":page==="rank"?"랭킹":"마이페이지"}</b><button onClick={load}>새로고침</button></nav>
+ {message&&<p role="status">{message}</p>}
+ {page==="friends"?<>
+ <form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="정확한 아이디 또는 닉네임" aria-label="친구 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
+ {data?.rows.map((m:any)=>{
+ const friend=m.relation==="friend"&&m.incoming==="friend";
+ const link=(kind:string)=>send({action:"link",kind,other:m.id});
+ return <div className="aa-box" key={m.id}><b>{m.portrait} {m.name}</b> · {m.online?"접속 중":"오프라인"}<p>{m.games}전 {m.wins}승 · {pct(m)} · {level(m.games*10+m.wins*5)}</p>
+ <div className="at-combos">{friend&&m.room&&<a href={"#"+slug[m.room.game]+"/rooms/"+m.room.id}>친구 방으로</a>}
+ <button onClick={()=>link(m.relation?"remove":"friend")}>{m.relation==="block"?"차단 해제":friend?"친구 삭제":m.relation?"신청 취소":m.incoming?"친구 수락":"친구 신청"}</button>
+ {m.relation!=="block"&&<button onClick={()=>link("block")}>차단</button>}</div></div>})}
+ {!data?.rows.length&&<p>친구를 검색하거나 게임방에서 신청하세요.</p>}</>:page==="rank"?<>
+ <div className="aa-tabs">{["week","month","quarter"].map((v,i)=><button key={v} aria-pressed={period===v} onClick={()=>periodSet(v)}>{["주간","월간","시즌"][i]}</button>)}</div>
+ <div className="at-combos">{["전체",...games].map((x,i)=><button key={i} aria-pressed={game===i-1} onClick={()=>select(i-1)}>{x}</button>)}</div>
+ <p>한국 시간 · 시즌은 분기별로 집계합니다. 공동 승리도 1승으로 계산해요.</p>
+ {data?.rows.map((r:any,i:number)=><div key={i} className="aa-row"><b>{i+1}　{r.portrait} {r.name}</b><span>{r.wins}승 / {r.games}판 · {pct(r)}</span></div>)}
+ {!data?.rows.length&&<p>아직 이 기간의 대전 기록이 없어요.</p>}</>:<>
+ <div className="aa-box"><div className="at-tools"><b>{user.portrait} {user.nickname}</b><span>{level(xp)} · {xp} XP</span></div>
+ <p>{total}전 {wins}승 · 최근 30판 최장 {best}연승</p><p>{total>=1?"첫 대전 달성":"첫 대전에 도전하세요"} {best>=3?" · 연승의 달인":""} {stats.length===3?" · 올라운더":""}</p>
+ {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
+ <details><summary>프로필 편집</summary><input maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
+ <div className="at-combos">{["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].map(x=><button key={x} aria-pressed={portrait===x} onClick={()=>avatar(x)}>{x}</button>)}</div>
+ <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait})}>프로필 저장</button></details>
+ <details><summary>최근 대전 다시 보기 · 최대 30판</summary>
+ {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary><Replay {...x.details}/></details>)}
+ {!matches.length&&<p>함께하기에서 한 판을 완료하면 기록이 남아요.</p>}</details>
+ <details><summary>로그인 기록 · 한국 시간</summary>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
+ <Password/>
+ <details><summary>휴식 알림</summary><div className="at-combos">{[0,30,60,90].map(x=><button key={x} aria-pressed={rest===x} onClick={()=>{localStorage.setItem("arenaRest",String(x));restSet(x);window.dispatchEvent(new Event("arena-rest"))}}>{x?x+"분":"끔"}</button>)}</div></details>
+ <details><summary>고객센터 · 문의 및 답변</summary><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void send({action:"ticket",kind:"문의",body:new FormData(form).get("body")});form.reset()}}><input name="body" placeholder="문의 내용을 적어 주세요" maxLength={500} required/><button>접수</button></form>
+ {data?.issues.map((t:any,i:number)=><p key={i}>{date(t.at)} · {t.kind} · {t.body}<br/>{t.answer||"답변 대기"}</p>)}</details>
+ {user.role&&<a className="aa-go block text-center" href="/admin">운영 화면</a>}
+ </>}
+ </section>
+}
