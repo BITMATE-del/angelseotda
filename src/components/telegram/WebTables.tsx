@@ -9,7 +9,7 @@ import {Face} from "./Face";
 import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low} from "@/lib/game/arenaLow";
 
-type Player={pos:number;idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
+type Player={pos:number;last?:string;idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
 type Table={grade?:string;flow?:any;trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 export function WebAdmin(){
@@ -140,6 +140,12 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
       <div className="mycards">{ordered(cards,sorted&&draw).map(id=><button key={id} aria-pressed={picked.includes(id)} disabled={busy||me?.done||!!(dori&&!dori.made)} onClick={()=>pick(picked.includes(id)?picked.filter(x=>x!==id):[...picked.slice(1-limit),id])}><Face id={id}/>{!draw&&<small>{doriMonthOf(id)}월</small>}</button>)}</div>
       {!me?.done&&<Hint game={game} cards={cards} picked={picked} pick={pick} sort={()=>sort(!sorted)}/>} 
       <button className="aa-go" disabled={busy||me?.done||!valid} onClick={()=>act("pick")}>{me?.done?"상대 선택 대기 중":draw?(picked.length?picked.length+"장 교환":"그대로 유지") :"승부 확인"}</button></div>}
+      {!waiting&&<details className="mobile-history">
+        <summary>{over?"결과 요약":"진행 기록"}</summary>
+        {over&&<p>{room.players.filter(p=>p.won).map(p=>p.me?"나":p.name).join(", ")} 승리</p>}
+        {room.log?.length?room.log.slice(-5).map((entry,i)=><p key={i}>{entry}</p>):
+          room.players.map(p=>p.last&&<p key={p.pos}>{p.me?"나":p.name} · {p.last}</p>)}
+      </details>}
       <details className="seat-members"><summary>참가자 메뉴 · {room.players.length}명</summary>{room.players.map((p,i)=><div className="aa-row" key={i}><b className={!p.done&&!waiting&&!over?"at-active":""}>{p.portrait} {i===0?"방장 · ":""}{p.name}{p.me?" (나)":""}</b>
        <span>{over?(p.won?"승리 · ":"")+p.label:waiting?p.idle?"접속 끊김":p.away?"자리 비움":p.ready||i===0?"준비 완료":"대기":p.done?"선택 완료":"선택 중"}{draw&&p.draws?.length?" · "+p.draws.join("/")+"장":""}</span>
        {!p.me&&<details className="at-person"><summary>메뉴</summary>
