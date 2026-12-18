@@ -1,7 +1,6 @@
 import { Arena } from "./Arena";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { loadTelegramSdk } from "@/lib/telegram/miniApp";
 import { doriBestMake } from "@/lib/game/dori/doriRules";
 
 interface RailwayWalletView {
@@ -11,7 +10,7 @@ interface RailwayWalletView {
 }
 interface AngelAccount {
   id: string;
-  telegramId: string;
+  telegramId: string|null;
   nickname: string;
   balance: string;
   status: string;
@@ -92,61 +91,36 @@ export function RailwayTelegramPreview() {
   const [roomMode, setRoomMode] = useState<"SUTDA2" | "SUTDA3" | "DORI">("SUTDA2");
   const [roomBaseBet, setRoomBaseBet] = useState("1000");
 
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const authenticate = async () => {
-      const webapp = await loadTelegramSdk();
-      if (!active) return;
-      if (!webapp?.initData) {
-        setScreen("outside");
-        return;
-      }
-      webapp.ready();
-      webapp.expand();
-      try {
-        const check = await fetch("/api/public/railway-auth", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (check.status === 404) {
-          if (active) setScreen("unavailable");
-          return;
-        }
-        if (check.ok) {
-          const current = await check.json() as { account?: AngelAccount };
-          if (current.account) {
-            if (active) { setAccount(current.account); setScreen("ready"); }
-            return;
-          }
-        }
-        const login = await fetch("/api/public/railway-auth", {
-          method: "POST",
-          credentials: "same-origin",
-          cache: "no-store",
-          signal: controller.signal,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ initData: webapp.initData }),
-        });
-        if (login.status === 404) {
-          if (active) setScreen("unavailable");
-          return;
-        }
-        if (!login.ok) throw new Error("텔레그램 인증에 실패했습니다. 미니앱을 닫고 다시 열어 주세요.");
-        const response = await login.json() as { ok?: boolean; account?: AngelAccount };
-        if (!response.ok || !response.account) throw new Error("로그인 결과를 확인할 수 없습니다.");
-        if (active) { setAccount(response.account); setScreen("ready"); }
-      } catch (error) {
-        if (!active || controller.signal.aborted) return;
-        setMessage(error instanceof Error ? error.message : "로그인 연결에 실패했습니다.");
-        setScreen("error");
-      }
-    };
-    void authenticate();
-    return () => { active = false; controller.abort(); };
-  }, []);
+  const [signup,setSignup]=useState(false);
+  const [showAccount,setShowAccount]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/api/public/railway-auth",{cache:"no-store",signal:controller.signal})
+      .then(async r=>{
+        if(r.status===401){setScreen("outside");return}
+        if(!r.ok)throw Error();
+        const data=await r.json();
+        if(!data.account)throw Error();
+        setAccount(data.account);setScreen("ready");
+      }).catch(()=>{if(!controller.signal.aborted)setScreen("unavailable")});
+    return ()=>controller.abort();
+  },[]);
+
+  async function submit(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(busy)return;
+    const data=new FormData(event.currentTarget);
+    if(signup && data.get("password")!==data.get("confirm")){setMessage("비밀번호가 일치하지 않습니다.");return}
+    setBusy(true);setMessage("");
+    try{
+      const r=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:signup?"signup":"login",login:data.get("login"),password:data.get("password")})});
+      if(!r.ok)throw Error(r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
+      const {account:member}=await r.json();
+      setAccount(member);setScreen("ready");setShowAccount(false);
+    }catch(e){setMessage(e instanceof Error?e.message:"로그인에 실패했습니다.")}
+    finally{setBusy(false)}
+  }
 
   async function refreshOwnWallet() {
     try {
@@ -314,37 +288,37 @@ export function RailwayTelegramPreview() {
         cache: "no-store",
       });
       if (!response.ok) throw new Error("로그아웃 실패");
-      setAccount(null);
-      setScreen("outside");
+      window.location.replace("/");
     } catch {
       setMessage("로그아웃에 실패했습니다. 다시 시도해 주세요.");
-      setScreen("error");
+      setShowAccount(true);
     } finally {
       setBusy(false);
     }
   }
 
   const visibleRooms = rooms.filter(r=>roomMode==="DORI"?r.mode==="DORI":r.mode==="SUTDA2"||r.mode==="SUTDA3");
+  const access=<div className="aa-access">
+    {screen==="checking"?<p>로그인 확인 중…</p>:account?<><h2>{account.nickname}님</h2><p>보유 포인트 {account.balance} P</p>
+      <button className="aa-go" disabled={busy} onClick={()=>void signOut()}>로그아웃</button></>:
+    <form onSubmit={submit} key={String(signup)}>
+      <h2>{signup?"회원가입":"로그인"}</h2>
+      <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>
+      <label>비밀번호<input type="password" name="password" required minLength={8} maxLength={128} placeholder="8자 이상" autoComplete={signup?"new-password":"current-password"}/></label>
+      {signup&&<label>비밀번호 확인<input type="password" name="confirm" required autoComplete="new-password"/></label>}
+      <button disabled={busy} className="aa-go">{busy?"처리 중…":signup?"가입하고 시작하기":"로그인"}</button>
+      <button type="button" disabled={busy} onClick={()=>{setSignup(!signup);setMessage("")}}>{signup?"기존 계정으로 로그인":"회원가입"}</button>
+    </form>}
+    {message&&<p role="alert">{message}</p>}
+    </div>;
   return (
-    <Arena identity={account?.nickname ?? "GUEST"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}>
-      <section className="panel-surface gold-frame w-full max-w-sm space-y-5 rounded-2xl p-6 text-center">
-
-        {screen === "checking" && <p role="status" className="text-sm">텔레그램 인증 확인 중…</p>}
-        {screen === "outside" && (
-          <>
-            <p className="text-sm">텔레그램 앱에서 엔젤아레나 미니앱으로 접속해 주세요.</p>
-            <a className="text-sm text-gold underline" href="https://t.me/angelseotda_bot" rel="noopener noreferrer">
-              텔레그램 봇 열기
-            </a>
-          </>
-        )}
-        {screen === "unavailable" && (
-          <p role="status" className="text-sm">테스트 로그인 기능이 아직 활성화되지 않았습니다.</p>
-        )}
-        {screen === "error" && <p role="alert" className="text-sm text-crimson">{message}</p>}
+    <Arena identity={account?.nickname ?? "로그인"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}
+      accountPanel={showAccount?access:null} toggleAccount={()=>{setMessage("");setSignup(false);setShowAccount(v=>!v)}}>
+      <section className="panel-surface gold-frame w-full max-w-sm space-y-5 rounded-2xl p-5 text-center">
+        {!account&&access}
         {screen === "ready" && account && (
           <>
-            <p className="text-lg font-semibold">{account.nickname}님, 인증이 완료됐습니다.</p>
+            <p className="text-lg font-semibold">{account.nickname}님</p>
             <p className="text-sm text-muted-foreground">계정 잔액</p>
             <p className="font-display text-2xl text-gold">{account.balance} P</p>
             <div className="space-y-2 rounded-lg border border-white/10 p-3 text-left">
@@ -369,10 +343,10 @@ export function RailwayTelegramPreview() {
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              현재는 대기방 입장 시험 단계입니다. 카드·베팅·충전·출금은 아직 활성화되지 않았습니다.
+              연습 대기방에서는 실제 포인트가 변하지 않아요.
             </p>
             <div className="space-y-3 rounded-xl border border-white/10 p-3 text-left">
-              <h2 className="text-center font-semibold">테스트 대기방</h2>
+              <h2 className="text-center font-semibold">연습 대기방</h2>
               <label className="block text-xs">게임 종류
                 <select value={roomMode} onChange={(e) => setRoomMode(e.target.value as typeof roomMode)}
                   className="mt-1 w-full rounded-md border border-white/20 bg-background p-2">
@@ -397,7 +371,7 @@ export function RailwayTelegramPreview() {
               <Button className="w-full" variant="table" disabled={busy}
                 onClick={() => void refreshRooms()}>목록 새로고침</Button>
               {lobbyMessage && <p role="status" className="text-xs">{lobbyMessage}</p>}
-              {visibleRooms.length === 0 && <p className="text-center text-xs text-muted-foreground">현재 열린 테스트 대기방이 없습니다.</p>}
+              {visibleRooms.length === 0 && <p className="text-center text-xs text-muted-foreground">열린 방이 없어요. 첫 방을 만들어 보세요.</p>}
               {visibleRooms.map((room) => <div key={room.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-white/10 p-2">
                 <div className="min-w-0 text-xs">

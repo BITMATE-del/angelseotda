@@ -116,7 +116,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ko">
       <head>
         <HeadContent />
       </head>
@@ -133,23 +133,11 @@ function RootComponent() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const railwayPreview = import.meta.env['VITE_RAILWAY_TELEGRAM_PREVIEW'] === "true";
   // Staging only: do not accidentally expose Supabase-dependent game/wallet UI.
-  const showPreviewGate = railwayPreview && pathname !== "/telegram";
+  const showPreviewGate = railwayPreview && pathname !== "/";
 
   return (
     <QueryClientProvider client={queryClient}>
-      {showPreviewGate && pathname === "/" ? <Navigate to="/telegram" replace /> : showPreviewGate ? (
-        <main className="flex min-h-screen items-center justify-center bg-background px-5">
-          <div className="panel-surface gold-frame w-full max-w-md space-y-4 rounded-2xl p-6 text-center">
-            <h1 className="text-xl font-bold text-gold">엔젤아레나</h1>
-            <p className="text-sm text-muted-foreground">
-              섯다 · 도리짓고땡 · 바둑이
-            </p>
-            <Link to="/telegram" className="text-gold underline">로비로 이동</Link>
-          </div>
-        </main>
-      ) : (
-        <Outlet />
-      )}
+      {showPreviewGate ? <Navigate to="/" replace /> : <Outlet />}
       <Toaster />
     </QueryClientProvider>
   );

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
 import { findOrCreateRailwayTelegramAccount } from "./accounts.server";
 
@@ -75,7 +75,7 @@ export async function getRailwaySession(token: string) {
   `;
   const a = rows[0];
   if (!a) return null;
-  return { id:String(a['id']), telegramId:String(a['telegram_id']),
+  return { id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
     nickname:String(a['nickname']), status:String(a['status']),
     balance:String(a['balance']) };
 }
@@ -87,4 +87,59 @@ export async function revokeRailwaySession(token: string) {
     update public.angel_auth_sessions set revoked_at=now()
     where token_sha256=${hashToken(token)} and revoked_at is null
   `;
+}
+
+function digest(password:string,salt:string) {
+  return new Promise<Buffer>((resolve,reject)=>scrypt(password,salt,64,
+    {N:32768,r:8,p:3,maxmem:64*1024*1024},
+    (err,value)=>err?reject(err):resolve(value)));
+}
+let pending=0;
+const attempts=new Map<string,{count:number;until:number}>();
+function allow(key:string,max:number){
+  const now=Date.now();
+  if(attempts.size>4000)for(const [k,a] of attempts)if(a.until<=now)attempts.delete(k);
+  let a=attempts.get(key);
+  if(!a||a.until<=now){
+    if(attempts.size>5000)return false;
+    a={count:0,until:now+60000};attempts.set(key,a);
+  }
+  return ++a.count<=max;
+}
+
+export async function webLogin(request:Request, data:Record<string,unknown>){
+  const login=typeof data.login==="string"?data.login.trim().toLowerCase():"";
+  const password=data.password;
+  const signup=data.action==="signup";
+  if(!/^[a-z0-9_]{4,20}$/.test(login)||typeof password!=="string"||
+    password.length<8||password.length>128||(!signup&&data.action!=="login"))throw Error("INPUT");
+  const peer=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
+  if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
+  pending++;
+  try{
+    const sql=db();
+    const random=randomBytes(16).toString("hex");
+    const [row]=signup?[]:await sql`select id,web_digest from public.angel_accounts
+      where web_login=${login} and telegram_id is null and status='ACTIVE'`;
+    const [salt,stored]=String(row?.web_digest??random).split(":");
+    const key=await digest(password,salt!);
+    if(!signup && (!row||!stored||!timingSafeEqual(key,Buffer.from(stored,"hex"))))throw Error("DENIED");
+    const token=randomBytes(32).toString("hex");
+    await sql.begin(async tx=>{
+      let id=row?.id;
+      if(signup){
+        const [created]=await tx`insert into public.angel_accounts(nickname,web_login,web_digest)
+          values (${login},${login},${random+":"+key.toString("hex")})
+          on conflict(web_login) do nothing returning id`;
+        if(!created)throw Error("TAKEN");
+        id=created.id;
+        await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
+      }
+      await tx`insert into public.angel_auth_sessions(account_id,token_sha256,expires_at)
+        values(${id},${hashToken(token)},now()+interval '12 hours')`;
+    });
+    const account=await getRailwaySession(token);
+    if(!account)throw Error("DENIED");
+    return {account,token};
+  }finally{pending--}
 }

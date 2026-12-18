@@ -24,22 +24,20 @@ export const Route = createFileRoute("/api/public/railway-auth")({
     handlers: {
       POST: async ({ request }) => {
         if (!previewEnabled()) return hidden();
-        const { isSameOriginPost, createRailwaySession, cookieHeader } =
+        const { isSameOriginPost, webLogin, cookieHeader } =
           await import("@/lib/railway/session.server");
         if (!isSameOriginPost(request)) return json({ error: "INVALID_ORIGIN" }, 403);
         if (Number(request.headers.get("content-length") ?? "0") > 6000)
           return json({ error: "TOO_LARGE" }, 413);
-        const body = await request.json().catch(() => null) as { initData?: unknown } | null;
-        if (typeof body?.initData !== "string" ||
-            body.initData.length < 1 || body.initData.length > 4096)
-          return json({ error: "INVALID_AUTH_PAYLOAD" }, 400);
-        try {
-          const session = await createRailwaySession(body.initData);
-          return json({ ok: true, account: session.account }, 200,
-            { "Set-Cookie": cookieHeader(session.token) });
-        } catch {
-          // No verifier details or account data in error response.
-          return json({ error: "AUTH_FAILED" }, 401);
+        const body=await request.json().catch(()=>null);
+        if(!body||typeof body!=="object")return json({error:"INPUT"},400);
+        try{
+          const {account,token}=await webLogin(request,body);
+          return json({ok:true,account},200,{"Set-Cookie":cookieHeader(token)});
+        }catch(error){
+          const reason=error instanceof Error?error.message:"";
+          const status=reason==="TAKEN"?409:reason==="LIMIT"?429:reason==="INPUT"?400:reason==="DENIED"?401:503;
+          return json({error:"WEB_AUTH_FAILED"},status);
         }
       },
       GET: async ({ request }) => {

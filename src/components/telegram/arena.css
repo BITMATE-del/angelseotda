@@ -64,3 +64,16 @@
 .aa-hand [aria-pressed=true] .aa-face{outline:3px solid #ffcd70}
 .aa-go{width:100%;background:#f3d399;color:#201912;padding:14px;border-radius:12px;font-weight:700}
 .aa-go:disabled{opacity:.45}
+
+.aa-login{padding:8px 16px;border:1px solid #d5b67a75;border-radius:24px;color:#efcf99;font-size:14px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aa-dialog{margin:auto;border:1px solid #ba985b77;border-radius:18px;background:#191714;color:#fcf7ec;width:min(390px,94vw);padding:36px 26px 22px}
+.aa-dialog::backdrop{background:#070607c9;backdrop-filter:blur(6px)}
+.aa-close{position:absolute;right:10px;top:6px;font-size:24px;padding:0 10px}
+.aa-access{text-align:center}
+.aa-access h2{font-size:22px;overflow-wrap:anywhere}
+.aa-access label{display:block;font-size:13px;text-align:left;margin-bottom:16px;color:#e5d6bf}
+.aa-access input{display:block;width:100%;border:1px solid #fff3;background:#0e0e0f;color:white;border-radius:10px;padding:12px;margin-top:6px;font-size:16px}
+.aa-access .aa-go{margin:10px 0 16px}
+.aa-access [role=alert]{color:#ffb3a0;margin-top:12px}
+.aa-access button[type=button]{color:#edc891;font-size:14px;padding:6px}
+@media(max-width:380px){.aa strong{font-size:14px;letter-spacing:1px}.aa-login{padding:7px 12px}}

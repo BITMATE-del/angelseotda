@@ -1,6 +1,6 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {lazy,Suspense} from "react";
-import {RailwayTelegramPreview} from "@/components/telegram/RailwayTelegramPreview";
+import {Navigate} from "@tanstack/react-router";
 
 /**
  * Railway preview imports no legacy Supabase runtime or account services.
@@ -34,7 +34,7 @@ function TelegramEntryPage() {
   // Only the isolated staging build uses the new Railway login.
   // The original Telegram page remains unchanged for other builds.
   if (import.meta.env['VITE_RAILWAY_TELEGRAM_PREVIEW'] === "true") {
-    return <RailwayTelegramPreview />;
+    return <Navigate to="/" replace />;
   }
   return <Suspense fallback={<p role="status">입장 화면 불러오는 중…</p>}><LegacyTelegramEntry /></Suspense>;
 }

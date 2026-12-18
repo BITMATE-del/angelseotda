@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SUTDA_CARDS } from "@/data/sutdaCards";
 import { doriBestMake, doriShuffle, doriWinners, DORI_DECK } from "@/lib/game/dori/doriRules";
 import { compareHands, evaluateSutda2 } from "@/lib/game/sutda2Rules";
@@ -91,21 +91,40 @@ function Practice({game}:{game:number}){
   </article>
 }
 
-export function Arena({children,choose,identity,busy}:{children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
+export function Arena({children,choose,identity,busy,accountPanel,toggleAccount}:{accountPanel:ReactNode;toggleAccount:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
+  useEffect(()=>{
+    function sync(){
+      const [slug,tab]=location.hash.slice(1).split("/");
+      const i=games.findIndex(g=>g.en.toLowerCase()===slug);
+      select(i<0?null:i);
+      open(i>=0&&i<2&&tab==="rooms");
+      if(i>=0)choose(i===1);
+      window.scrollTo(0,0);
+    }
+    sync();window.addEventListener("hashchange",sync);
+    return ()=>window.removeEventListener("hashchange",sync);
+  },[]);
+  useEffect(()=>{
+    if(!accountPanel)return;
+    const dlg=document.querySelector<HTMLDialogElement>(".aa-dialog");
+    if(dlg&&!dlg.open)dlg.showModal();
+    return ()=>dlg?.close();
+  },[Boolean(accountPanel)]);
   const current=game===null?null:games[game];
   return <main className="aa"><div className={game===null?"aa-inner aa-lobby":"aa-inner"}>
-    <header><strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong><small>{identity}</small></header>
+    <header><a href="/" aria-label="엔젤아레나 홈"><strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong></a><button className="aa-login" onClick={toggleAccount}>{identity}</button></header>
+    {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
     {game===null?<><div className="aa-title"><small>GAME LOUNGE</small><h1>엔젤아레나</h1></div><div className="aa-grid">
-      {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{select(i);choose(i===1)}}>
+      {games.map((g,i)=><button key={g.en} className="aa-tile" onClick={()=>{location.hash=g.en.toLowerCase()}}>
         <span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="aa-enter">입장하기 <span aria-hidden="true">⟶</span></span>
       </button>)}</div>
-      <p>로그인 없이 컴퓨터와 연습할 수 있어요</p></>:
-      <><nav><button disabled={busy} onClick={()=>{open(false);select(null)}}>← 로비</button><b>{current?.name}</b><small>연습</small></nav>
-      {game!==2&&<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>open(false)}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>open(true)}>텔레그램 대기방</button></div>}
+      <p>로그인 없이 바로 연습하거나, 섯다와 도리짓고땡에서 함께하기를 선택하세요.</p></>:
+      <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
+      {game!==2&&<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       {rooms?children:<Practice game={game}/>}</>}
     </div></main>
 }
