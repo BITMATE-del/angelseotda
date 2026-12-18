@@ -21,7 +21,7 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
      }
      if(!u&&input?.action!=="lobby"&&input.action!=="communityRead")return json({},401);
      const data=await arena(u!,input);
-     if(["create","ready","join","start","pick","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
+     if(["create","ready","join","start","pick","bet","seat","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
        const peers=(globalThis as any).__arenaPeers;
        if(peers)for(const [peer,game] of peers)if(game===input.game||input.action==="manage"){
          try{peer.send("refresh")}catch{peers.delete(peer)}
