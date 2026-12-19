@@ -17,6 +17,9 @@ try{
      await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${id}`;
      await advanceRoom(tx,id);
    }
+   const walletShape=await tx`select column_name,data_type,numeric_scale from information_schema.columns where table_schema='public' and table_name='angel_wallets' and column_name in ('balance','locked_balance')`;
+   check(walletShape.length===2);
+   console.log("ARENA_POINT_UNITS",JSON.stringify(walletShape));
    const members=[];
    for(let i=0;i<2;i++){
      const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");

@@ -16,7 +16,7 @@ export async function lounge(sql:any,u:any,b:any){
    ]);
    const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
-   return {options,counts,authenticated:!!id};
+   return {options,counts,authenticated:!!id,balance:u?.balance};
  }
  requireOk(id,"FORBIDDEN");
  if(action==="partners"||action==="myPartner")return referrals(sql,id,b);
