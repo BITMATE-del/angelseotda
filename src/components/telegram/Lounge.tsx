@@ -71,7 +71,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname}<p>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
  {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
- {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 실제 차감 없음</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="디자인·공지"&&<>
  {field("notice","공지 내용")}{field("starts","공지 시작 시각 (기기 현지 시간)","datetime-local")}
@@ -153,7 +153,7 @@ export function Member({page,user}:{page:string,user:any}){
  <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait,photo})}>프로필 저장</button></details>
  <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
  <details><summary>최근 대전 다시 보기 · 최대 30판</summary>
- {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 실제 차감 없음</p>}<Replay {...x.details}/></details>)}
+ {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
  {!matches.length&&<p>함께하기에서 한 판을 완료하면 기록이 남아요.</p>}</details>
  <details><summary>로그인 기록 · 한국 시간</summary><p>활성 로그인 {data?.active??0}개</p>
  <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>

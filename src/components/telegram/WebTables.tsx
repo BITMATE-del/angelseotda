@@ -81,7 +81,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  },[live]);
  useEffect(()=>{pick([]);},[room?.turn]);
  useEffect(()=>{
-   if(room?.phase==="play"&&cards.length)sound("deal");
+   if(room?.phase==="play"&&room.flow?.stage!=="gusa"&&cards.length)sound("deal");
    if(room?.phase==="end"&&me?.won&&!me.watching&&!room.players.filter(p=>!p.watching).every(p=>p.won))sound("win");
  },[room?.phase,cards.length,room?.step]);
  useEffect(()=>{
@@ -159,7 +159,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
        <button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>
       </div>:
       over?<><h3 className="at-result">{me?.watching?"관전 종료":!me?.won?"패배":room.players.filter(p=>!p.watching).every(p=>p.won)?"무승부":room.players.filter(p=>p.won).length>1?"공동 승리":"승리"}</h3>
-      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.trial.fee?"승자 몫":"면제 후 총액"} {room.trial.net.toLocaleString()}P (잔액 변동 없음)</p>}
+      {room.trial&&<p>모의 팟 {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.players.filter(p=>p.won).length===1?"승자 지급":"공동 정산 총액"} {room.trial.net.toLocaleString()}P (모의 포인트)</p>}
       <details><summary>판 기록 보기</summary><Replay players={room.players} log={room.log}/></details>
       <div className="ready-strip"><b>대기실 전환 · {seconds}초</b><button disabled={busy} className="aa-go" onClick={()=>{timerReady.current=room.turn;void act("ready")}}>{me?.ready?"준비 취소":"다음 판 준비"}</button></div></>:
       me?.watching?<p>이번 판 관전 중 · 종료 후 다음 판을 준비할 수 있어요.</p>:

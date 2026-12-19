@@ -152,9 +152,9 @@ export function simPublicView(state:SimState,mySeat:number) {
 }
 
 export const names={die:"다이",check:"체크",call:"콜",ping:"삥",ttadang:"따당",quarter:"쿼터",half:"하프",all_in:"올인"};
-export const stages={second:"2차 베팅",make:"짓기 선택",open:"공개패 선택",first:"1차 베팅",squeeze:"두 번째 패 쪼기",final:"최종 베팅",pair:"승부패 선택",end:"결과"};
+export const stages={gusa:"94 재경기 안내",second:"2차 베팅",make:"짓기 선택",open:"공개패 선택",first:"1차 베팅",squeeze:"두 번째 패 쪼기",final:"최종 베팅",pair:"승부패 선택",end:"결과"};
 type Player={pos:number,id:string,name:string,hand:string[],pick:string[]|null,won:boolean,label:string,open?:string,shown?:boolean,last?:string};
-type Room={grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,foldWin?:boolean},trial?:any};
+type Room={grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,originalN?:number,foldWin?:boolean},trial?:any};
 function must(ok:unknown):asserts ok{if(!ok)throw Error("STALE")}
 const active=(t:Room)=>t.players.filter(p=>!t.s!.sim.players.find(x=>x.seat===p.pos)!.folded);
 const note=(t:Room,msg:string)=>{t.log.push(msg);if(t.log.length>120)t.log.shift()};
@@ -184,12 +184,20 @@ export function begin(t:Room,deck:string[],again=false,shuffle?:()=>string[]){
    pot+=paid;p.credit=fromMilli(credit-paid);p.allIn=credit===paid;
  }
  sim.pot=fromMilli(pot);
- t.s={sim,stage:"open",rematch:again?t.s!.rematch+1:0};
+ const originalN=again?t.s!.originalN??t.n:t.n;
+ t.s={sim,stage:"open",originalN,rematch:again?t.s!.rematch+1:0};
  t.deck=deck;t.phase="play";
  for(const p of t.players){p.hand=[];p.pick=null;p.label="";p.won=false;delete p.open;delete p.shown;delete p.last}
  for(let i=0;i<(t.n===5?3:t.n-1);i++)for(const pos of seatOrderFrom(t.dealer!,active(t).map(x=>x.pos)))t.players.find(p=>p.pos===pos)!.hand.push(t.deck.pop()!);
  for(const p of t.players)if(!p.hand.length)p.label="다이";
  if(t.n===3)change(t,"open");else {street(t,true);if(sim.complete&&shuffle)closeStreet(t,shuffle)}
+}
+function announceGusa(t:Room){
+ const s=t.s!;
+ s.sim.turnSeat=null;
+ change(t,"gusa");
+ t.deadline=Date.now()+5000;
+ note(t,t.n===5?"94 구사 · 팟 이월 후 도리짓고땡 재경기":"94 구사 · 팟 이월 후 2장 섯다 재경기");
 }
 function showdown(t:Room,shuffle:()=>string[]){
  const alive=active(t),s=t.s!;
@@ -203,8 +211,9 @@ function showdown(t:Room,shuffle:()=>string[]){
   });
   const win=doriWinners(hands);
   const gusa=gusaRematchRequired(hands.map(h=>({score:h.rank,code:h.code==="GUSA"?"gusa":h.code==="MUNG_GUSA"?"gusa_meongteong":h.code})));
-  if(gusa||win.length!==1){
-    note(t,(gusa?"구사":"동점")+" · 재경기");
+  if(gusa)return announceGusa(t);
+  if(win.length!==1){
+    note(t,"동점"+" · 재경기");
     begin(t,shuffle(),true,shuffle);return;
   }
   alive[win[0]!]!.won=true;
@@ -212,14 +221,22 @@ function showdown(t:Room,shuffle:()=>string[]){
  else{
   const hands=alive.map(p=>evaluateSutda2(p.pick??p.hand));
   const win=compareHands(hands),gusa=gusaRematchRequired(hands);
-  if(gusa||win.length!==1){
-    note(t,(gusa?"구사":"무승부")+" · 팟 이월 재경기");
+  if(gusa)return announceGusa(t);
+  if(win.length!==1){
+    note(t,"무승부"+" · 팟 이월 재경기");
     begin(t,shuffle(),true,shuffle);return;
   }
   alive.forEach((p,i)=>{p.pick??=p.hand.slice();p.label=hands[i]!.name;p.won=win.includes(i)});
  }
- const pot=Number(s.sim.pot),fee=Number(toMilli(s.sim.pot)*33n/1000000n);
- t.trial={version:2,pot,fee,net:Math.round((pot-fee)*1000)/1000};
+ // The pot remains the historical gross. Only the net is added to the winner's table credit.
+ const gross=toMilli(s.sim.pot),fee=gross*33n/1000000n;
+ const payout=gross-fee*1000n;
+ const winner=alive.find(p=>p.won);
+ const seat=s.sim.players.find(x=>x.seat===winner?.pos);
+ must(seat&&!t.trial);
+ seat.credit=fromMilli(toMilli(seat.credit)+payout);
+ t.trial={version:2,pot:Number(gross)/1000,fee:Number(fee),net:Number(payout)/1000};
+ note(t,"수수료 "+t.trial.fee+"P · 승자 지급 "+t.trial.net+"P");
  t.phase="end";t.deck=[];s.sim.turnSeat=null;change(t,"end");
 }
 function closeStreet(t:Room,shuffle:()=>string[]){
@@ -242,6 +259,12 @@ export function play(t:Room,id:string,b:any,shuffle:()=>string[]){
  const timeout=b.action==="tick";
  must(t.phase==="play"&&t.turn===b.turn&&t.players.some(x=>x.id===id));
  must(timeout?Date.now()>=t.deadline:Date.now()<t.deadline&&p);
+ if(s.stage==="gusa"){
+   must(timeout);
+   if(t.n===3){s.originalN=3;t.n=2}
+   begin(t,shuffle(),true,shuffle);
+   return;
+ }
  if(s.stage==="first"||s.stage==="second"||s.stage==="final"){
   const who=alive.find(x=>x.pos===sim.turnSeat)!;
   must(timeout||b.action==="bet"&&who===p);

@@ -29,6 +29,7 @@ for(const [game,n,max] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])for(let round=0;roun
      assert(++steps<200);
      const flow=view("test",state,host).flow!;
      assert(view("test",state,out).players.every(x=>!x.hand.length));
+     if(flow.stage==="gusa"){state.deadline=1;call(host,"tick");continue}
      if(flow.turnSeat){
        if(game===1)assert.equal(state.players[0].hand.length,flow.stage==="first"?3:flow.stage==="second"?4:5);
        const who=users[flow.turnSeat-1];
@@ -62,6 +63,12 @@ for(const [game,n,max] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5]])for(let round=0;roun
  }
  if(game===2)assert.equal(new Set(state.players.flatMap(x=>x.hand).filter(Boolean)).size,4*max);
  const result=view("test",state,host).trial!;
+ if(game<=1){
+  const end=view("test",state,host);
+  assert.equal(end.players.find(p=>p.won)?.payout,result.net);
+  const total=end.players.reduce((sum,p)=>sum+(p.credit??0),0);
+  if(!game)assert.equal(total+result.fee,11000*max);
+ }
  assert.equal(result.version,2);
  assert(result.pot>=max*1000);
  assert.equal(result.fee,state.players.filter(x=>x.won).length===1?Math.floor(result.pot*33/1000):0);
@@ -130,5 +137,32 @@ for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
  assert(t.players.every(x=>x.hand.length===0));
 }
 console.log("AUTO_MIXED_PASS");
+// Fixed 3-card hands force a qualifying 9+4 without controlling any live deal.
+{
+ const users=[{id:"a",nickname:"A"},{id:"b",nickname:"B"}];
+ const t:any={game:0,n:3,title:"94",players:[],turn:"first",phase:"wait",step:0,deck:[]};
+ const go=(i:number,action:string,more={})=>update(t,users[i]!,{action,turn:t.turn,...more});
+ for(const i of [0,1]){go(i,"join");go(i,"ready")}
+ go(0,"start");
+ t.players[0].hand=["09-b","04-b"];t.players[1].hand=["02-a","05-b"];t.deck=["06-a","10-a"];
+ for(const i of [0,1])go(i,"pick",{pick:[t.players[i].hand[0]]});
+ for(const i of [0,1,0,1])go(i,"bet",{move:"check"});
+ for(const i of [0,1])go(i,"pick",{pick:t.players[i].hand.slice(0,2)});
+ const pause=view("qa",t,users[0]!);
+ assert.equal(pause.flow!.stage,"gusa");assert.equal(pause.flow!.turnSeat,null);
+ assert(!pause.trial&&t.deadline>Date.now()+4000);
+ assert.throws(()=>go(0,"tick"));assert.throws(()=>go(0,"bet",{move:"check"}));
+ t.deadline=1;go(0,"tick");
+ assert.equal(t.n,2);assert.equal(t.s.stage,"first");assert.equal(t.s.rematch,1);
+ assert(t.players.every(p=>p.hand.length===1));assert.equal(+t.s.sim.pot,4000);
+ go(0,"bet",{move:"die"});
+ const end=view("qa",t,users[1]!);
+ assert.equal(end.trial!.fee,132);assert.equal(end.trial!.net,3868);
+ assert.equal(end.players[1]!.credit,12868);
+ assert.throws(()=>go(0,"bet",{move:"die"}));
+ assert.equal(view("qa",t,users[1]!).players[1]!.credit,12868);
+ go(0,"reset");assert.equal(t.n,3);
+ console.log("GUSA_NOTICE_TWO_CARD_NET_OK");
+}
 import {verifyPartners} from "./referral-test";
 verifyPartners().catch(e=>{console.error("ARENA_PARTNER_FAILED",e.code??e.name,e.constraint_name??"",e.column_name??"",String(e.message).slice(0,100));process.exitCode=1});

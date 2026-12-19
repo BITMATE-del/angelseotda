@@ -174,6 +174,7 @@ function step(t:Table,u:User,b:any){
 }
 function shuffle(){return doriShuffle(DORI_DECK,()=>randomInt(2**32)/2**32)}
 function reset(t:Table){
+ if(t.game===0&&t.s?.originalN===3)t.n=3;
  delete t.s;
  t.turn=randomUUID();delete t.trialVersion;delete t.trial;t.phase="wait";t.step=0;t.deck=[];
  t.deadline=0;t.log=[];t.players=t.players.map(p=>({...seat({id:p.id,nickname:p.name}),portrait:p.portrait,pos:p.pos}));
@@ -183,7 +184,7 @@ export function view(id:string,t:Table,u:User){
  const viewer=mine?u.id:"";
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
  return {grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:capacity(t),players:t.players.map((p,i)=>({watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
+   max:capacity(t),players:t.players.map((p,i)=>({payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
@@ -282,7 +283,7 @@ async function applyChange(tx:any,t:Table,u:User,b:any){
    if(was==="play"&&t.phase==="end"){
      const playing=t.players.filter(p=>!p.watching);
      await split(tx,{...t,players:playing});
-     const details={trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     const details={trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of playing)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${t.game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }

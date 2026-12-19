@@ -373,3 +373,15 @@
  .aa.ar .felt .round-seal[data-special=true] .victory-rays i:before{animation-iteration-count:2}
  .aa.ar .felt .seat-action[data-move=올인]{animation:arenaStamp .4s both}
 }
+
+.aa.ar .felt .bank[data-pause=true]{border-color:#ffda8c;background:linear-gradient(155deg,#5c3316,#241409 73%);box-shadow:0 0 0 3px #321e0c,0 0 22px #ffb12c66}
+.aa.ar .felt .gusa-banner{display:grid;justify-items:center;line-height:1.32;gap:4px;padding:8px 2px;color:#fff4ce;font-size:clamp(11px,1.55cqw,18px)}
+.aa.ar .felt .gusa-banner b{display:block;color:#ffe195;font-size:1.45em;letter-spacing:-.04em}
+.aa.ar .felt .gusa-banner strong{display:block;color:#ffde96;letter-spacing:0;font:bold 1em/1.3 system-ui;overflow-wrap:anywhere}
+.aa.ar .felt .gusa-banner time{font-weight:800;color:#fff}
+@media(orientation:landscape) and (max-height:600px){
+ .aa.ar .felt .gusa-banner{font-size:11px;padding:3px;gap:1px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .aa.ar .felt .gusa-banner{animation:arenaPulseIn .36s ease-out}
+}

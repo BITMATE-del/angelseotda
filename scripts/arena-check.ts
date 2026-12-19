@@ -79,6 +79,9 @@ try{
      check(r.phase==="play");
      if(game<=1){
        for(let i=0;r.phase==="play"&&i<80;i++){
+         if(r.flow.stage==="gusa"){
+           await due(id);r=(await run(a,"list")).rooms.find(x=>x.id===id);turn=r.turn;continue;
+         }
          if(r.flow.turnSeat)r=await run(r.flow.turnSeat===1?a:b,"bet",{move:"check"});
          else{
            const stage=r.flow.stage;
@@ -137,6 +140,7 @@ try{
    await advanceRoom(tx,room.id);
    const folded=(await arena(b,{action:"list",game:0},db)).rooms.find(x=>x.id===room.id);
    check(folded.phase==="end"&&folded.players[0].folded&&folded.players[1].won);
+   check(folded.players[1].credit===11901&&folded.players[1].payout===2901&&folded.trial.fee===99);
    check(folded.players[0].hand.length===0&&folded.trial.pot===3000);
    for(const u of members)check(Number((await getOwnRailwayWallet(u.id,db)).balance)===0);
    throw done;

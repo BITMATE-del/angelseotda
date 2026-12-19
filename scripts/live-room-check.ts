@@ -88,6 +88,7 @@ async function run(g,n,max){
   }
   ensure(i<99,'loop');
   const f=t.flow;phase='play '+g+' '+(f?.stage??t.step);
+  if(f?.stage==="gusa"){await Bun.sleep(1000);continue}
   if(f?.turnSeat)await notify(()=>api(group[f.turnSeat-1],'bet',{turn,move:'check'}));
   else await notify(()=>Promise.all(group.map((u,j)=>{
     const hand=me[j].hand;
