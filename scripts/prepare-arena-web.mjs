@@ -24,6 +24,17 @@ try {
    await tx`create table if not exists public.arena_web_tables(
      id uuid primary key default gen_random_uuid(), game int not null check(game between 0 and 2),
      state jsonb not null, touched timestamptz not null default now())`;
+   // Non-transferable play credits in thousandths of a point, isolated from payment wallets.
+   await tx`create table if not exists arena_play_credits(
+     member uuid primary key references angel_accounts(id), units bigint not null default 0 check(units>=0), claimed date)`;
+   await tx`create table if not exists arena_play_holds(
+     member uuid primary key references arena_play_credits(member), room uuid not null references arena_web_tables(id) on delete cascade,
+     units bigint not null check(units>0))`;
+   await tx`create table if not exists arena_play_log(
+     member uuid references arena_play_credits(member), turn uuid, game int, spent bigint not null check(spent>=0),
+     received bigint not null check(received>=0), fee bigint not null check(fee>=0), remaining bigint not null check(remaining>=0),
+     at timestamptz default clock_timestamp(), primary key(member,turn))`;
+   await tx`create index if not exists arena_play_recent on arena_play_log(member,at desc)`;
    await tx`create index if not exists arena_recent on public.arena_web_tables(game,touched desc)`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
@@ -92,3 +103,4 @@ try {
  });
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}
+

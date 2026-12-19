@@ -16,7 +16,8 @@ export async function lounge(sql:any,u:any,b:any){
    ]);
    const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
-   return {options,counts,authenticated:!!id,balance:u?.balance};
+   const [credits]=id?await sql`select units from arena_play_credits where member=${id}`:[];
+   return {options,counts,authenticated:!!id,balance:u?.balance,playBalance:Number(credits?.units??0)/1000};
  }
  requireOk(id,"FORBIDDEN");
  if(action==="partners"||action==="myPartner")return referrals(sql,id,b);
@@ -170,3 +171,4 @@ export async function lounge(sql:any,u:any,b:any){
  }
  return null;
 }
+

@@ -58,11 +58,15 @@ try{
    await arena(a,{action:"manage",key:"reply",other:staff.tickets.find(x=>x.member===a.id).id,value:"QA"},db);
    await arena(b,{action:"staff"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
    await tx`delete from arena_options where key in ('pause0','pause1','pause2')`;
-   for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
+   for(const member of members){
+     check((await arena(member,{action:"freeCredits",game:0},db)).claimed);
+     check(!(await arena(member,{action:"freeCredits",game:0},db)).claimed);
+   }
+   for(const points of [false,true])for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
      let id,turn;
      async function run(u,action,extra={}){
        stage=game+"_"+n+"_"+action;
-       const r=await arena(u,{action,game,id,turn,n,title:"QA",...extra},db);
+       const r=await arena(u,{action,game,id,turn,n,title:"QA",points,acceptLimit:game===0?11000:game===1?100000:1000,...extra},db);
        if(r.turn)turn=r.turn;
        return r;
      }
@@ -70,6 +74,7 @@ try{
      check((await run(b,"list")).rooms.some(r=>r.id===id));
      await run(b,"join");
      await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="STALE"));
+     if(points)await run(b,"ready",{acceptLimit:0}).then(()=>{throw Error("LIMIT")},e=>check(e.message==="STALE"));
      await run(b,"ready");
      if(game===0&&n===2){
        await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
@@ -80,6 +85,7 @@ try{
      await due(id);
      let r=(await run(a,"list")).rooms.find(x=>x.id===id);turn=r.turn;
      check(r.phase==="play");
+     check((await run(a,"list")).credits.held===(points?r.limit:0));
      if(game<=1){
        for(let i=0;r.phase==="play"&&i<80;i++){
          if(r.flow.stage==="gusa"){
@@ -106,13 +112,27 @@ try{
        }
      }
      check(r.phase==="end"&&r.players.some(x=>x.won)&&r.players.every(x=>x.label));
+     stage="play_settle";
+     const logs=await tx`select * from arena_play_log where turn=${r.turn}`;
+     check(logs.length===(points?2:0));
+     if(points){
+       check(logs.reduce((s,x)=>s+Number(x.spent),0)===r.trial.pot*1000);
+       check(logs.reduce((s,x)=>s+Number(x.received),0)===r.trial.net*1000);
+       check(logs.reduce((s,x)=>s+Number(x.fee),0)===r.trial.fee*1000);
+       for(const member of members){
+         const credits=(await run(member,"list")).credits;
+         check(!credits.held&&credits.balance===Number(logs.find(x=>x.member===member.id).remaining)/1000);
+         check(Number((await getOwnRailwayWallet(member.id,db)).balance)===0);
+       }
+     }
      await due(id);
      check((await run(a,"list")).rooms.find(x=>x.id===id).phase==="wait");
      check((await run(a,"leave")).players[0].name===b.nickname);
      await run(b,"leave");
    }
+   console.log("PLAY_CREDITS_SETTLED_ALL_GAMES");
    stage="history";
-   check((await arena(a,{action:"history"},db)).matches.length===4);
+   check((await arena(a,{action:"history"},db)).matches.length===8);
    check((await arena(b,{action:"rank",period:"month",game:-1},db)).rows.length>0);
    stage="extra";
    check((await arena(a,{action:"history"},db)).active===1);
@@ -152,3 +172,4 @@ try{
  if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e instanceof ReferenceError?e.message:"");process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
+

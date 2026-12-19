@@ -13,7 +13,7 @@ import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
 type Player={watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Table={points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 const limits=[5,4,5];
@@ -183,7 +183,7 @@ export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id&&!x.left);
  const viewer=mine?u.id:"";
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+ return {points:t.points,limit:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
    max:capacity(t),players:t.players.map((p,i)=>({payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
@@ -221,7 +221,10 @@ export async function arena(u:User,b:any,sql=database()){
     from arena_messages m join angel_accounts a on a.id=m.actor left join arena_people p on p.id=m.actor
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
     order by m.id desc limit 40`).reverse():[];
-   return {rooms,messages,now:Date.now()};
+   const [account]=await sql`select c.units,h.units as held,c.claimed=(now() at time zone 'Asia/Seoul')::date as today
+     from arena_play_credits c left join arena_play_holds h using(member) where c.member=${u.id}`;
+   const recent=await sql`select game,at,spent,received,fee,remaining from arena_play_log where member=${u.id} order by at desc limit 10`;
+   return {rooms,messages,now:Date.now(),credits:{balance:Number(account?.units??0)/1000,held:Number(account?.held??0)/1000,today:!!account?.today,recent}};
  }
  if(["ready","join","create"].includes(b.action)){
    const [paused]=await sql`select value from arena_options where key=${"pause"+game}`;
@@ -231,6 +234,13 @@ export async function arena(u:User,b:any,sql=database()){
    const [user]=await tx`select id from public.angel_accounts where id=${u.id} and status='ACTIVE' for update`;
    check(user);
    await tx`delete from public.arena_web_tables where touched<=now()-interval '2 hours'`;
+   if(b.action==="freeCredits"){
+     const [grant]=await tx`insert into arena_play_credits(member,units,claimed) values(${u.id},800000000,(now() at time zone 'Asia/Seoul')::date)
+       on conflict(member) do update set units=arena_play_credits.units+excluded.units,claimed=excluded.claimed
+       where arena_play_credits.claimed is distinct from excluded.claimed returning units`;
+     if(grant)await tx`insert into arena_play_log(member,turn,spent,received,fee,remaining) values(${u.id},${randomUUID()},0,800000000,0,${grant.units})`;
+     return {claimed:!!grant};
+   }
    if(b.action==="create"||b.action==="join"){
      const [other]=await tx`select id from public.arena_web_tables where game=${game} and state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb limit 1`;
      if(other&&other['id']!==b.id)throw Error("SEATED");
@@ -239,6 +249,7 @@ export async function arena(u:User,b:any,sql=database()){
      check(typeof b.title==="string"&&b.title.trim().length>0&&b.title.length<=30);
      const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[{...seat(u),pos:1}]};
      if(game===1)t.grade=doriGrade(b.grade)?.id??"beginner";
+     t.points=b.points===true;
      t.privateRoom=b.privateRoom===true;
      if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
        const salt=randomBytes(16).toString("hex");t.secret=salt+":"+(await hash(b.password,salt,32) as Buffer).toString("hex");
@@ -261,14 +272,65 @@ export async function arena(u:User,b:any,sql=database()){
      check(!online&&t.players.some(x=>x.id===u.id));
    }
    if(b.action==="tick")check(t.phase==="play"&&t.players.some(p=>p.id===u.id&&!p.left&&!p.watching));
+   if(t.points&&b.action==="ready"){
+     check(t.turn===b.turn&&b.acceptLimit===limitUnits(t)/1000);
+     if(!t.players.find(p=>p.id===u.id)?.ready){
+       const [ok]=await tx`select member from arena_play_credits where member=${u.id} and units>=${limitUnits(t)}
+         and not exists(select 1 from arena_play_holds where member=${u.id})`;
+       check(ok);
+     }
+   }
    await applyChange(tx,t,u,b);
    return view(b.id,t,u);
  });
 }
 
+function limitUnits(t:Table){
+ return 1000*(t.game===2?1000:t.game===1?doriGrade(t.grade)?.minPoints??100000:11000);
+}
+async function reservePlay(tx:any,t:Table,id:string){
+ const seats=readySeats(t).sort((a,b)=>a.id.localeCompare(b.id));
+ const units=limitUnits(t);
+ for(const p of seats){
+   const [credit]=await tx`select units from arena_play_credits where member=${p.id} for update`;
+   const [other]=await tx`select member from arena_play_holds where member=${p.id}`;
+   if(!credit||Number(credit.units)<units||other){
+     for(const x of seats)x.ready=false;
+     t.deadline=0;
+     return false;
+   }
+ }
+ for(const p of seats)await tx`insert into arena_play_holds(member,room,units) values(${p.id},${id},${units})`;
+ return true;
+}
+async function settlePlay(tx:any,t:Table,id:string,players:Player[]){
+ const winners=players.filter(p=>p.won).sort((a,b)=>a.pos!-b.pos!);
+ const pot=Math.round(t.trial!.pot*1000),fee=t.trial!.fee*1000,net=pot-fee;
+ const cap=limitUnits(t);
+ check(winners.length>0&&fee===(winners.length===1?Math.floor(pot*33/1000000)*1000:0));
+ let total=0;
+ for(const p of players){
+   const i=winners.indexOf(p);
+   const received=i<0?0:Math.floor(net/winners.length)+Number(i<net%winners.length);
+   const spent=t.game===2?cap:cap+received-Math.round(Number(t.s.sim.players.find((x:any)=>x.seat===p.pos).credit)*1000);
+   check(Number.isSafeInteger(spent)&&spent>=0&&spent<=cap);
+   total+=spent;
+   const [held]=await tx`delete from arena_play_holds where member=${p.id} and room=${id} and units=${cap} returning member`;
+   check(held);
+   const [after]=await tx`update arena_play_credits set units=units-${spent}+${received} where member=${p.id} and units>=${spent} returning units`;
+   check(after);
+   await tx`insert into arena_play_log(member,turn,game,spent,received,fee,remaining)
+     values(${p.id},${t.turn},${t.game},${spent},${received},${p.won?fee:0},${after.units})`;
+ }
+ check(total===pot);
+}
 async function applyChange(tx:any,t:Table,u:User,b:any){
    const was=t.phase;
-   if(b.action==="tick"&&!t.s){
+   if(t.points&&b.action==="start"&&!await reservePlay(tx,t,b.id)){
+     await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${b.id}`;
+     return;
+   }
+   if(b.action==="tick" &&!t.s){
      check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
      const turn=t.turn;
      for(const x of t.players.filter(x=>!x.watching&&!x.pick)){
@@ -282,8 +344,9 @@ async function applyChange(tx:any,t:Table,u:User,b:any){
    }
    if(was==="play"&&t.phase==="end"){
      const playing=t.players.filter(p=>!p.watching);
-     await split(tx,{...t,players:playing});
-     const details={trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     if(t.points)await settlePlay(tx,t,b.id,playing);
+     else await split(tx,{...t,players:playing});
+     const details={points:t.points,trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of playing)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${t.game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }
@@ -339,3 +402,4 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
+

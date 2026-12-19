@@ -115,7 +115,7 @@ export function Decision({room:r,send,busy}:any){
  <button className="aa-go" disabled={busy||(make?!!combos?.made&&!match?.ok:picked.length!==limit)} onClick={()=>send("pick",{pick:picked})}>{open?"공개패 확정":make?combos?.made?"짓기 확정":"황 확인":"승부패 확정"}</button></div>}
  {bet&&<div className="movebar">{Object.entries(names).map(([move,label])=>{
    const option=f.actions.find((x:any)=>x.move===move);
-   return <button key={move} data-action={move} disabled={busy||!option} onClick={()=>{if(move!=="all_in"||confirm(pts(option.cost)+" 모의 올인을 할까요?"))send("bet",{move})}}>{label}<small>{option?.cost?pts(option.cost):" "}</small></button>
+   return <button key={move} data-action={move} disabled={busy||!option} onClick={()=>{if(move!=="all_in"||confirm(pts(option.cost)+(r.points?" 게임 포인트를 올인할까요?":" 모의 올인을 할까요?")))send("bet",{move})}}>{label}<small>{option?.cost?pts(option.cost):" "}</small></button>
  })}</div>}
  </div>
 }
@@ -169,3 +169,4 @@ export function PracticeSeotda({guest,dealer,game}:{guest:boolean;dealer?:string
  {previous.current&&<details><summary>직전 판 다시보기</summary><Replay players={previous.current.players.map((p:any)=>({...p,...visible(previous.current,p,"0",true)}))} log={previous.current.log}/></details>}
  </div>
 }
+
