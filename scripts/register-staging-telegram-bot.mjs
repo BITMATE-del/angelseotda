@@ -42,3 +42,5 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
    console.log("ARENA_LOBBY_50",Date.now()-started,"p95ms",lat.sort((a,b)=>a-b)[47]);
  }finally{app.kill()}
 }
+
+execFileSync("bun",["scripts/live-room-check.ts"],{stdio:"inherit",timeout:210000});

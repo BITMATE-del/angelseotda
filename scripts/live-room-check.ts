@@ -72,6 +72,14 @@ async function run(g,n,max){
   throw Error('no automatic start')
  });
  console.log('AUTO_START PASS',g,n,max);
+ phase='reconnect';
+ const returning=group[max-1];
+ const old=returning.ws;
+ old.close();
+ await connect(returning);
+ const restored=await read();
+ ensure(restored.first.phase==='play'&&restored.me[max-1].hand.length>0,'restore');
+ console.log('SOCKET_REJOIN PASS',g,n,max);
  phase='chat';
  const body='좋은 한 판 👏 '+n;
  await notify(()=>api(group[n-2],'say',{body}));
@@ -152,6 +160,7 @@ finally{
    const [owned]=await tx`select id from angel_accounts where id=${u.id} and web_login=${u.login} and telegram_id is null for update`;
    ensure(owned,'ownership');
    await tx`delete from arena_web_tables where state->>'title'=${tag} and state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb`;
+   await tx`delete from arena_messages where actor=${u.id}`;
    await tx`delete from arena_trial_splits where winner_id=${u.id} and partner is null`;
    await tx`delete from arena_scores where member=${u.id}`;
    await tx`delete from arena_events where actor=${u.id}`;
