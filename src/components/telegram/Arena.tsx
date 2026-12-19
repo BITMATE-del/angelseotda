@@ -97,6 +97,7 @@ function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}
 }
 
 export function Arena({user,children,choose,identity,busy,accountPanel,toggleAccount,signup,signedIn}:{user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;signup:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
+  useEffect(()=>{document.documentElement.classList.toggle("arena-lite",localStorage.getItem("aaSound-lite")==="off")},[]);
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
   const [hashGames,setGames]=useState(false);
@@ -174,6 +175,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
        <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
        <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>
       </section>
+      {opt.emergency==="1"&&<div className="at-notice" role="status">전체 대전 긴급점검 중 · 진행 중인 판은 정상 종료됩니다.</div>}
       {opt.notice&&<div className="at-notice"><b>공지</b> {opt.notice}</div>}
       <div className="ar-heading" id="games"><h2>게임 라운지</h2><span><i/>{lobby.pending?"집계 중":"현재 "+online+"명 접속"}</span></div>
       <div className="aa-grid">
@@ -181,7 +183,7 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       <a className="aa-tile" href={"#"+g.en.toLowerCase()} aria-label={g.name+" 연습하기"}>
         {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>}
         <small>{g.en}</small><h2>{g.name}</h2>
-        <span className="ar-status"><UsersRound size={14}/>{opt["pause"+i]==="1"?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
+        <span className="ar-status"><UsersRound size={14}/>{(opt.emergency==="1"||opt["pause"+i]==="1")?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
       </a>
       <div className="ar-actions"><a href={"#"+g.en.toLowerCase()}>혼자 연습</a><a href={"#"+g.en.toLowerCase()+"/rooms"}>함께하기 <ChevronRight size={16}/></a></div>
       </article>)}</div>
@@ -190,9 +192,9 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       <Tools game={game}/>
-      {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
+      {rooms&&(opt.emergency==="1"||opt["pause"+game]==="1")&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
       {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>2~{[5,4,5][game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
-      {rooms?signedIn?<><WebTables key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
+      {rooms?signedIn?<><WebTables paused={opt.emergency==="1"||opt["pause"+game]==="1"} key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     <footer><Sections active={active}/></footer>
     </div></main>
 }

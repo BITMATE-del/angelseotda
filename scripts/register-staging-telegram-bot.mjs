@@ -40,6 +40,30 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
      lat.push(Date.now()-then)
    }));
    console.log("ARENA_LOBBY_50",Date.now()-started,"p95ms",lat.sort((a,b)=>a-b)[47]);
+   // Private loopback only. Stop escalation on a failed batch.
+   for(const count of [100,300,500]){
+     const latencies=[],sockets=[];
+     try{
+       await Promise.all(Array.from({length:count},(_,i)=>new Promise((resolve,reject)=>{
+         const ws=new WebSocket("ws://127.0.0.1:39467/arena-live");
+         sockets.push(ws);
+         const timer=setTimeout(()=>reject(Error("TIMEOUT")),12000);
+         ws.onerror=()=>{clearTimeout(timer);reject(Error("SOCKET"))};
+         ws.onmessage=e=>{if(e.data==="hello"){clearTimeout(timer);ws.send(String(i%3));resolve()}}
+       })));
+       const settled=await Promise.allSettled(sockets.map(async(ws,i)=>{
+         const then=Date.now();
+         const r=await fetch(base+"/api/public/arena",{method:"POST",signal:AbortSignal.timeout(15000),headers:{origin:"https://"+process.env.RAILWAY_PUBLIC_DOMAIN,"content-type":"application/json"},body:JSON.stringify({action:"lobby",game:i%3})});
+         if(!r.ok||!Array.isArray((await r.json()).counts)||ws.readyState!==1)throw Error("LOBBY");
+         latencies.push(Date.now()-then)
+       }));
+       const failures=settled.filter(x=>x.status==="rejected").length;
+       console.log("ARENA_BATCH",count,"failed",failures,"p95ms",latencies.sort((a,b)=>a-b)[Math.ceil(.95*count)-1]);
+       if(failures||latencies.at(-1)>10000)break;
+     }catch(e){console.log("ARENA_BATCH_STOP",count,String(e.message).slice(0,50));break}
+     finally{sockets.forEach(s=>s.close())}
+     await new Promise(r=>setTimeout(r,1000))
+   }
  }finally{app.kill()}
 }
 

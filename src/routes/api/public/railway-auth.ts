@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/railway-auth")({
     handlers: {
       POST: async ({ request }) => {
         if (!previewEnabled()) return hidden();
-        const { isSameOriginPost, webLogin, cookieHeader, tokenFromCookie, changePassword, clearCookieHeader } =
+        const { isSameOriginPost, webLogin, securityAction, cookieHeader, tokenFromCookie, changePassword, clearCookieHeader } =
           await import("@/lib/railway/session.server");
         if (!isSameOriginPost(request)) return json({ error: "INVALID_ORIGIN" }, 403);
         if (Number(request.headers.get("content-length") ?? "0") > 6000)
@@ -32,6 +32,10 @@ export const Route = createFileRoute("/api/public/railway-auth")({
         const body=await request.json().catch(()=>null);
         if(!body||typeof body!=="object")return json({error:"INPUT"},400);
         try{
+          if(["recover","recoveryCode","closeAccount","otpStart","otpConfirm"].includes(body.action)){
+            const result=await securityAction(request,body);
+            return json(result,200,body.action==="closeAccount"?{"Set-Cookie":clearCookieHeader()}:{})
+          }
           if(body.action==="password"){
             const existing=tokenFromCookie(request.headers.get("cookie"));
             if(!existing)return json({},401);
@@ -42,6 +46,8 @@ export const Route = createFileRoute("/api/public/railway-auth")({
           return json({ok:true,account},200,{"Set-Cookie":cookieHeader(token)});
         }catch(error){
           const reason=error instanceof Error?error.message:"";
+          if(reason==="OTP")return json({error:"OTP"},428);
+          if(reason==="PENDING")return json({error:"PENDING"},409);
           if(reason==="REFERRAL")return json({error:"REFERRAL"},422);
           const status=reason==="TAKEN"?409:reason==="LIMIT"?429:reason==="INPUT"?400:reason==="DENIED"?401:503;
           return json({error:"WEB_AUTH_FAILED"},status);
@@ -76,3 +82,4 @@ export const Route = createFileRoute("/api/public/railway-auth")({
     }
   }
 });
+

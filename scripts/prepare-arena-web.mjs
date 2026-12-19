@@ -99,6 +99,7 @@ try {
    await tx`create table if not exists arena_cases(
      id uuid primary key default gen_random_uuid(),member uuid references angel_accounts(id),kind text,
      subject uuid,body text,answer text,at timestamptz default now())`;
+   await tx`alter table arena_cases add column if not exists answered_at timestamptz,add column if not exists answered_by uuid`;
    await tx`create index if not exists arena_cases_recent on arena_cases(member,at desc)`;
    await tx`create index if not exists arena_cases_open on arena_cases(at desc) where answer is null`;
    await tx`create table if not exists arena_options(key text primary key,value text not null)`;
@@ -110,6 +111,11 @@ try {
    await tx`create index if not exists arena_chat on arena_messages(room,id desc)`;
    await tx`create index if not exists arena_online on arena_people(seen desc)`;
    await tx`create index if not exists arena_message_actor on arena_messages(actor,at desc)`;
+   await tx`create table if not exists arena_security(
+      member uuid primary key references angel_accounts(id) on delete cascade,
+      secret text,enrolling text,until_at timestamptz,last_step bigint default -1,
+      rescue text,failed int default 0,first_fail timestamptz)`;
+   await tx`revoke all on arena_security from public`;
    const initial=process.env.ARENA_ADMIN_INITIAL_PASSWORD;
    if(initial){
      const [found]=await tx`select a.id, a.web_digest, o.account_id from public.angel_accounts a

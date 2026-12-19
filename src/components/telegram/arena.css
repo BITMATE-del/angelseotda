@@ -509,3 +509,11 @@
 .ar .aa-dialog .aa-access summary{cursor:pointer;color:#007860;padding-block:10px}
 .ar .aa-dialog .aa-access details p{margin:0 0 10px;color:#405167;word-break:keep-all}
 @media(max-width:420px){.ar .aa-dialog{padding:25px 18px}.ar .aa-access input{font-size:16px}}
+.aa.ar .ar-sec{margin:12px 0;overflow-wrap:anywhere;text-align:left;color:#26394c}
+.aa.ar .ar-sec summary{cursor:pointer;font-size:15px;font-weight:700;padding:10px 0}
+.aa.ar .ar-sec form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.aa.ar .ar-sec :is(input,textarea,label){width:100%;min-width:0}
+.aa.ar .ar-sec :is(input,textarea){padding:12px;border:1px solid #d8e2ec;border-radius:10px;font-size:16px;background:white;color:#152738}
+.aa.ar .ar-sec code{display:block;padding:12px;border-radius:12px;background:#e6f7f3;word-break:break-all;user-select:all}
+.aa.ar .ar-sec button{background:#007e69;color:#fff;border-radius:12px;min-height:44px;padding:8px 14px}
+.aa.ar .ar-sec p{font-size:14px;line-height:1.65}

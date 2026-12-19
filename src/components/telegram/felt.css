@@ -398,3 +398,14 @@
 @media(prefers-reduced-motion:reduce){
  .aa.ar .seat-table .felt *,.aa.ar .seat-table .felt *::before,.aa.ar .seat-table .felt *::after{animation:none!important;transition:none!important}
 }
+.aa.ar .aa-inner:has(.decision)>.at-tools{display:flex;flex-wrap:wrap;gap:5px}
+.aa.ar .aa-inner:has(.seat-table)>.aa-rules{background:#281d14;color:#fff0cc;max-height:45vh;overflow:auto;overscroll-behavior:contain}
+.aa.ar .table-chat form input{font-size:16px;scroll-margin-block:70px}
+.aa.ar .table-chat button.chat-back{display:none}
+.aa.ar .table-chat:focus-within button.chat-back{display:block;width:100%;margin:6px 0;min-height:40px}
+.arena-lite .aa.ar .seat-table *,.arena-lite .aa.ar .seat-table *::before,.arena-lite .aa.ar .seat-table *::after{animation:none!important;transition:none!important}
+@media (orientation:landscape) and (max-height:500px){
+ .aa.ar .aa-inner:has(.seat-table){padding-inline:max(env(safe-area-inset-left),6px) max(env(safe-area-inset-right),6px)}
+ .aa.ar .aa-inner:has(.decision)>.at-tools{flex-wrap:nowrap;overflow-x:auto}
+ .aa.ar .aa-inner:has(.decision)>.at-tools button{white-space:nowrap;min-height:32px}
+}

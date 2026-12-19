@@ -11,7 +11,7 @@ export function useTableMotion(room:any,pot:number){
   if(!node)return;
   const old=previous.current;
   previous.current={room,pot};
-  if(document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||!node.animate){node.querySelector(".table-particles")?.replaceChildren();return}
+  if(document.hidden||document.documentElement.classList.contains("arena-lite")||matchMedia("(prefers-reduced-motion: reduce)").matches||!node.animate){node.querySelector(".table-particles")?.replaceChildren();return}
   const surface=node.querySelector(".table-particles");
   const bank=node.querySelector(".pot-amount");
   if(!surface||!bank)return;
@@ -35,7 +35,7 @@ export function useTableMotion(room:any,pot:number){
   const deal=room.phase==="play"&&(old?.room.phase!=="play"||old.room.flow?.rematch!==room.flow?.rematch);
   const exchange=room.phase==="play"&&room.n===4&&old?.room.step!==room.step;
   if(deal||room.phase!=="play")surface.replaceChildren();
-  const compact=frame.width<600;
+  const compact=frame.width<600||navigator.hardwareConcurrency<=4;
   const nextSeat=room.flow?.turnSeat;
   if(nextSeat&&room.phase==="play"&&old?.room.flow?.turnSeat!==nextSeat){
     const bust=node.querySelector('[data-pos="'+nextSeat+'"] .bust');

@@ -194,7 +194,7 @@ export function doriMakeCombos(cards: readonly DoriCardId[]): DoriMakeCombo[] {
   // 자동 짓기 우선순위는 섯다 sutda_best_pair 와 동일하게 조건부 특수패를 후순위로 둔다.
   const order = (h: DoriHand) =>
     h.code === "GUSA" || h.code === "MUNG_GUSA" || h.code === "TTAENGJABI" ? 0 : h.rank;
-  return out.sort((a, b) => order(b.hand) - order(a.hand));
+  return out.sort((a, b) => order(b.hand) - order(a.hand) || b.makeTotal - a.makeTotal);
 
 }
 
@@ -493,3 +493,4 @@ export function buildDoriSidePots(rows: readonly DoriContribution[]): DoriPotLay
   }
   return layers;
 }
+

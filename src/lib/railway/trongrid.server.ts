@@ -68,9 +68,13 @@ async function fetchTransfers(wallet:string,since:number):Promise<TronTransfer[]
  }
  return result;
 }
-let running=false;
+let running=false,failures=0,retryAfter=0;
+export function depositAvailable(){return tronGridReady()&&Date.now()>=retryAfter}
+function fault(){
+ if(++failures>=3){retryAfter=Date.now()+120000;console.error("ARENA_EXTERNAL_PAUSED")}
+}
 export async function scanTronGridDeposits(db:any):Promise<number>{
- if(!tronGridReady()||running)return 0;
+ if(!depositAvailable()||running)return 0;
  running=true;
  let credited=0;
  try{
@@ -82,6 +86,7 @@ export async function scanTronGridDeposits(db:any):Promise<number>{
     const from=new Date(row.created_at).getTime();
     if(!Number.isSafeInteger(from))continue;
     const transactions=await fetchTransfers(row.address,from);
+    failures=0;
     const matches=transactions.filter((item)=>confirmedUsdtTransfer(item,row.address,micro,from))
       .sort((a,b)=>Number(a.block_timestamp)-Number(b.block_timestamp));
     for(const tx of matches){
@@ -93,7 +98,7 @@ export async function scanTronGridDeposits(db:any):Promise<number>{
     }
    }catch(e){
     // A failing address never blocks monitoring other members.
-    console.error("TRONGRID_SCAN_FAILED",(e as Error).message,row.id);
+    console.error("TRONGRID_SCAN_FAILED");fault();if(!depositAvailable())break;
    }
   }
  }finally{running=false}
@@ -103,7 +108,9 @@ export function startTronGridMonitor(db:any){
  if(!tronGridReady()||process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||process.env.BACKEND_MODE!=="railway_postgres_staging")return;
  const state=globalThis as any;
  if(state.__tronGridMonitor)return;
- state.__tronGridMonitor=setInterval(()=>{void scanTronGridDeposits(db)},30000);
+ const poll=()=>void scanTronGridDeposits(db).catch(()=>{fault();console.error("TRONGRID_POLL_FAILED")});
+ state.__tronGridMonitor=setInterval(poll,30000);
  state.__tronGridMonitor.unref?.();
- void scanTronGridDeposits(db);
+ poll();
 }
+

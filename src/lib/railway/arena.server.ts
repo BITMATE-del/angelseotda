@@ -227,8 +227,8 @@ export async function arena(u:User,b:any,sql=database()){
    const recent=await sql`select game,at,spent,received,fee,remaining from arena_play_log where member=${u.id} order by at desc limit 10`;
    return {rooms,messages,now:Date.now(),credits:{balance:Number(account?.units??0)/1000,held:Number(account?.held??0)/1000,today:!!account?.today,recent}};
  }
- if(["ready","join","create"].includes(b.action)){
-   const [paused]=await sql`select value from arena_options where key=${"pause"+game}`;
+ if(["join","create"].includes(b.action)){
+   const [paused]=await sql`select value from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
    if(paused?.['value']==="1")throw Error("MAINTENANCE");
  }
  return sql.begin(async tx=>{
@@ -273,6 +273,10 @@ export async function arena(u:User,b:any,sql=database()){
      check(!online&&t.players.some(x=>x.id===u.id));
    }
    if(b.action==="tick")check(t.phase==="play"&&t.players.some(p=>p.id===u.id&&!p.left&&!p.watching));
+   if(b.action==="ready"&&!t.players.find(p=>p.id===u.id)?.ready){
+     const [pause]=await tx`select key from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
+     if(pause)throw Error("MAINTENANCE");
+   }
    if(t.points&&b.action==="ready"){
      check(t.turn===b.turn&&b.acceptLimit===limitUnits(t)/1000);
      if(!t.players.find(p=>p.id===u.id)?.ready){
@@ -362,7 +366,7 @@ export async function advanceRoom(tx:any,id:string){
  if(t.phase==="end"&&!t.deadline)t.deadline=1;
  if(!t.deadline||t.deadline>Date.now())return;
  if(t.phase==="wait"){
-   const [paused]=await tx`select value from arena_options where key=${"pause"+t.game}`;
+   const [paused]=await tx`select value from arena_options where key in ('emergency',${"pause"+t.game}) and value='1' limit 1`;
    if(paused?.value==="1"||readySeats(t).length<2){
      t.deadline=0;for(const p of t.players)p.ready=false;
      await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;

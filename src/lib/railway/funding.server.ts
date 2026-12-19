@@ -1,4 +1,4 @@
-import {expectedPoints,pointsPerUsdt,tronGridReady,usdtMicro,toUsdt} from "./trongrid.server";
+import {expectedPoints,pointsPerUsdt,depositAvailable,usdtMicro,toUsdt} from "./trongrid.server";
 // Vendor-confirmed USDT deposits and member-requested point withdrawal reviews.
 // This ledger is deliberately separate from the nonredeemable game-play credit engine.
 // No TRON signing, blockchain broadcast, or automated external payout.
@@ -17,7 +17,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   return {available:Number(wallet?.points??0)-Number(wallet?.reserved??0),
     balance:Number(wallet?.points??0),reserved:Number(wallet?.reserved??0),
     address:assigned?.address??null,rate:pointsPerUsdt(),depositRequests:requests,
-    deposits,withdrawals,automaticDepositEnabled:tronGridReady()};
+    deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
  }
  if(b.action==="fundingWithdrawal"){
   must(validPoints(b.points));
@@ -53,7 +53,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   });
  }
  if(b.action==="fundingDepositRequest"){
-  must(typeof b.amountUsdt==="string"&&tronGridReady(),"NOT_CONFIGURED");
+  must(typeof b.amountUsdt==="string"&&depositAvailable(),"NOT_CONFIGURED");
   const micro=usdtMicro(b.amountUsdt);
   const points=expectedPoints(micro);
   return db.begin(async(tx:any)=>{
@@ -87,7 +87,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
        left join arena_funding_addresses ad on ad.member=a.id
        where a.status='ACTIVE' and a.web_login is not null order by a.nickname limit 150`
    ]);
-   return {requests,members,configured:tronGridReady(),rate:pointsPerUsdt()};
+   return {requests,members,configured:depositAvailable(),rate:pointsPerUsdt()};
   }
   must(isUUID(b.memberId) && typeof b.address==="string" && /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(b.address));
   return db.begin(async(tx:any)=>{
@@ -154,3 +154,4 @@ export async function creditTronGridRequest(db:any,data:{
   return {credited:true,duplicate:false};
  });
 }
+

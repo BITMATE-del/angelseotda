@@ -19,7 +19,7 @@ export function WebAdmin(){
  async function refresh(){
    try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
  }
- useEffect(()=>{void refresh()},[]);
+ useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>새로고침</button></header>
   {error?<div className="aa-box"><h2>관리자 로그인이 필요합니다</h2>
@@ -31,7 +31,7 @@ export function WebAdmin(){
  </div></main>
 }
 
-export function WebTables({game,dealer}:{game:number;dealer?:string}){
+export function WebTables({game,dealer,paused}:{game:number;dealer?:string;paused?:boolean}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
  const [messages,receive]=useState<TableMessage[]>([]),[muted,mute]=useState(false);
  const invite=typeof window==="undefined"?"":location.hash.split("/")[2]??"";
@@ -156,7 +156,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
   <Felt room={watching} game={game} seconds={Math.max(0,Math.ceil((watching.deadline-Date.now()-delta.current)/1000))} dealer={dealer} busy={busy} move={(pos:number)=>join(watching,pos)}/><p>{phase(watching.phase)} · {watching.players.map(p=>p.name+(p.done?" ✓":"")).join(" / ")}</p>
     {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>닫기</button></div>}
   {(error||connection)&&<p role="alert">{connection||error}</p>}
-  {!rooms?<p>대기방 조회 중…</p>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
+  {!rooms?<p>대기방 조회 중…</p>:!room&&paused?<div className="aa-box" role="status"><h2>대전 점검 중</h2><p>새 대전은 잠시 쉬어 갑니다. 점검이 끝나면 방 목록이 자동으로 열립니다.</p><a href="#games">게임 라운지로</a></div>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
     <details className="aa-box" open={!rooms.length}><summary>새 방 만들기 · 최대 {game===1?4:5}명</summary>
     <div className="aa-tabs">{[false,true].map(v=><button key={String(v)} aria-pressed={v===points} onClick={()=>{modePoints(v);if(["엔젤 연습방","엔젤 포인트전"].includes(title))name(v?"엔젤 포인트전":"엔젤 연습방")}}>{v?"포인트전":"연습방"}</button>)}</div>
     <label>방 이름<input value={title} onChange={e=>name(e.target.value)} maxLength={30}/></label>
@@ -181,7 +181,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
       {waiting&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
       {waiting?<div className="ready-strip">
        <b>{room.deadline?"자동 시작 · "+seconds+"초":"2명 이상 준비하면 자동 시작"}</b>
-       <button className="aa-go" disabled={busy} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>
+       <button className="aa-go" disabled={busy||!!paused&&!me?.ready} onClick={()=>act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>
       </div>:
       over?<><h3 className="at-result">{me?.watching?"관전 종료":!me?.won?"패배":room.players.filter(p=>!p.watching).every(p=>p.won)?"무승부":room.players.filter(p=>p.won).length>1?"공동 승리":"승리"}</h3>
       {room.trial&&<p>{room.points?"총 팟":"모의 팟"} {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.players.filter(p=>p.won).length===1?"승자 지급":"공동 정산 총액"} {room.trial.net.toLocaleString()}P {room.points?"(게임 포인트 정산 완료)":"(모의 포인트)"}</p>}
