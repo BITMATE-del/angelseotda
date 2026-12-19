@@ -1,0 +1,22 @@
+name: Arena mobile layout
+on:
+  push:
+    branches: ['qa/arena-mobile-20261219']
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render full tables at ten viewport sizes
+        run: |
+          mkdir "$RUNNER_TEMP/arena"
+          cp src/components/telegram/{arena.css,felt.css,Felt.tsx} scripts/mobile-check.cjs "$RUNNER_TEMP/arena/"
+          cd "$RUNNER_TEMP/arena"
+          npm install --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          npx playwright install chromium --only-shell
+          node mobile-check.cjs
