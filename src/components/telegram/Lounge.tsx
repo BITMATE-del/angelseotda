@@ -1,6 +1,7 @@
 import {Community} from "./Community";
 import {Referrals} from "./Referrals";
 import {EventPointsPanel} from "./EventPointsPanel";
+import {FundingPanel} from "./FundingPanel";
 import {useEffect,useState} from "react";
 import {request} from "./requests";
 import {Replay} from "./PlayTools";
@@ -56,9 +57,10 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {message&&<p role="status">{message}</p>}
  {data&&<>
  <div className="ar-metrics">{[["현재 접속",data.counts.online],["진행 중인 방",data.counts.active],["24시간 가입",data.counts.joined],["서버 오류",data.errors],["미답변 문의",data.tickets.filter((x:any)=>!x.answer).length]].map(([label,num])=><div key={label}>{label}<b>{num}</b></div>)}</div>
- <div className="at-combos">{["회원","방","이벤트","이벤트 포인트","자유게시판","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <div className="at-combos">{["회원","방","이벤트","이벤트 포인트","충전·출금","자유게시판","신고·문의","게임 기록","운영 기록",...(owner?["총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
  {tab==="이벤트 포인트"&&<EventPointsPanel admin/>}
+ {tab==="충전·출금"&&<FundingPanel admin/>}
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"기존 계정"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
@@ -144,6 +146,7 @@ export function Member({page,user}:{page:string,user:any}){
  {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
  <Referrals/>
  <EventPointsPanel/>
+ <FundingPanel/>
  <details><summary>업적 · 칭호 · 테두리</summary><p>대전 10 XP, 승리 시 5 XP 추가 · 칭호와 테두리는 이 기기에 저장됩니다.</p>
  <div className="at-combos">{badges.map(x=><button key={x} aria-pressed={bestTitle===x} onClick={()=>{mark(x);localStorage.setItem("arenaBadge-"+user.id,x)}}>{x}</button>)}</div>
  <div className="at-combos">{["#d8b56e","#5ae1af","#e68697","#bfd7fb"].map((x,i)=><button key={x} style={{borderColor:x}} onClick={()=>{setFrame(x);localStorage.setItem("arenaFrame-"+user.id,x)}}>{["골드","에메랄드","루비","실버"][i]}</button>)}</div></details>
