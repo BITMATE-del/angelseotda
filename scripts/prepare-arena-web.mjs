@@ -65,6 +65,23 @@ try {
      status text not null default 'pending' check(status in ('pending','approved','rejected')),
      reviewer uuid references angel_accounts(id),created_at timestamptz not null default now(),reviewed_at timestamptz)`;
    await tx`create index if not exists arena_funding_withdrawals_member on arena_funding_withdrawals(member,created_at desc)`;
+   // Deposit addresses are externally provisioned, never derived from server-side private keys.
+   await tx`create table if not exists arena_funding_addresses(
+      member uuid primary key references angel_accounts(id),address text not null unique,
+      created_at timestamptz not null default now())`;
+   await tx`create table if not exists arena_funding_deposit_requests(
+      id uuid primary key default gen_random_uuid(),
+      member uuid not null references angel_accounts(id),
+      address text not null references arena_funding_addresses(address),
+      amount_usdt numeric(24,6) not null check(amount_usdt>0),
+      expected_points bigint not null check(expected_points>0),
+      status text not null default 'pending' check(status in ('pending','confirmed','cancelled')),
+      tx_hash text unique,created_at timestamptz not null default now(),
+      confirmed_at timestamptz)`;
+   await tx`create unique index if not exists arena_funding_one_pending_deposit
+      on arena_funding_deposit_requests(member) where status='pending'`;
+   await tx`create index if not exists arena_funding_pending_deposit_scan
+      on arena_funding_deposit_requests(status,created_at) where status='pending'`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
    await tx`alter table public.arena_operators add column if not exists role text not null default 'owner'`;
