@@ -36,6 +36,20 @@ try {
      at timestamptz default clock_timestamp(), primary key(member,turn))`;
    await tx`create index if not exists arena_play_recent on arena_play_log(member,at desc)`;
    await tx`create index if not exists arena_recent on public.arena_web_tables(game,touched desc)`;
+   await tx`create table if not exists arena_event_balances(
+     member uuid primary key references angel_accounts(id), points bigint not null default 0 check(points>=0))`;
+   await tx`create table if not exists arena_event_requests(
+     id uuid primary key default gen_random_uuid(),member uuid not null references angel_accounts(id),
+     kind text not null check(kind in ('award','redeem')),
+     points bigint not null check(points>0 and points<=1000000), note text not null,
+     status text not null default 'pending' check(status in ('pending','approved','rejected')),
+     created_at timestamptz not null default now(),reviewer uuid references angel_accounts(id),reviewed_at timestamptz)`;
+   await tx`create unique index if not exists arena_event_one_pending on arena_event_requests(member,kind) where status='pending'`;
+   await tx`create table if not exists arena_event_ledger(
+     id bigint generated always as identity primary key,member uuid not null references angel_accounts(id),
+     request_id uuid not null unique references arena_event_requests(id),delta bigint not null,
+     balance_after bigint not null check(balance_after>=0),note text not null,at timestamptz not null default now())`;
+   await tx`create index if not exists arena_event_history on arena_event_ledger(member,id desc)`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
    await tx`alter table public.arena_operators add column if not exists role text not null default 'owner'`;
