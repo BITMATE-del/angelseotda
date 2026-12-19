@@ -4,7 +4,8 @@ const uuid = (x:unknown) => typeof x==="string" && /^[0-9a-f-]{36}$/i.test(x);
 const amount = (x:unknown) => Number.isSafeInteger(x) && (x as number)>0 && (x as number)<=1_000_000;
 function ensure(value:unknown):asserts value {if(!value)throw Error("STALE")}
 export async function eventPoints(sql:any,user:{id:string},input:any){
- const id=user.id,action=input.action;
+ const id=user?.id,action=input?.action;
+ ensure(uuid(id));
  if(action==="eventBalance"){
   const [wallet]=await sql`select points from arena_event_balances where member=${id}`;
   const requests=await sql`select id,kind,points,status,created_at,reviewed_at from arena_event_requests where member=${id} order by created_at desc limit 30`;
