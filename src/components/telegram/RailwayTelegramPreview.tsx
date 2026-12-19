@@ -1,3 +1,4 @@
+import {AccountBalance} from "./FundingPanel";
 import {Recovery} from "./Security";
 import { Arena } from "./Arena";
 import { useEffect, useState } from "react";
@@ -304,11 +305,14 @@ export function RailwayTelegramPreview() {
 
   const visibleRooms = rooms.filter(r=>roomMode==="DORI"?r.mode==="DORI":r.mode==="SUTDA2"||r.mode==="SUTDA3");
   const access=<div className="aa-access">
-    {screen==="checking"?<p>로그인 확인 중…</p>:account?<><h2>{account.nickname}님</h2><button className="aa-go" onClick={()=>{setShowAccount(false);location.hash="me"}}>마이페이지</button>
-      <button type="button" onClick={()=>{setShowAccount(false);location.hash="me/wallet"}}>충전·출금 내역</button>
-      {account.role&&<p><a className="text-gold underline" href="/admin">운영 화면</a></p>}
-      {message&&<p role="alert">{message}</p>}
-      <button className="aa-go" disabled={busy} onClick={()=>void signOut()}>로그아웃</button></>:
+    {screen==="checking"?<p>로그인 확인 중…</p>:account?<><h2>{account.nickname}님</h2><AccountBalance key={account.id}/>
+      <div className="af-links">
+       <button type="button" onClick={()=>{setShowAccount(false);location.hash="me"}}>마이페이지</button>
+       <button type="button" onClick={()=>{setShowAccount(false);location.hash="me/wallet"}}>충전·출금</button>
+       {account.role?<a href="/admin">운영 화면</a>:<button type="button" onClick={()=>{setShowAccount(false);location.hash="me/support"}}>고객센터</button>}
+       <button type="button" disabled={busy} onClick={()=>void signOut()}>로그아웃</button>
+      </div>
+      {message&&<p role="alert">{message}</p>}</>:
     <form onSubmit={submit} key={String(signup)} onInput={e=>{const f=e.currentTarget;const confirm=f.elements.namedItem("confirm") as HTMLInputElement|null;if(confirm)confirm.setCustomValidity(confirm.value&&confirm.value!==(f.elements.namedItem("password") as HTMLInputElement).value?"비밀번호가 일치하지 않습니다.":"")}}>
       <h2>{signup?"회원가입":"로그인"}</h2>
       <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>

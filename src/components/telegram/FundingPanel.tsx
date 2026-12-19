@@ -1,23 +1,52 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {QRCodeSVG} from "qrcode.react";
 import {request} from "./requests";
 
 const fmt=(v:unknown)=>Number(v||0).toLocaleString("ko-KR",{maximumFractionDigits:3});
 const status=(s:string)=>s==="confirmed"?"충전 완료":s==="pending"?"확인 대기":s==="cancelled"?"취소":s==="approved"?"승인":s==="rejected"?"반려":s;
+function Balance({data}:{data:any}){
+ const amount=(v:unknown)=>v==null?"—":fmt(v)+" P";
+ return <div className="af-balance" aria-live="polite">
+ <div>보유잔액<strong>{amount(data?.balance)}</strong></div>
+ <div>이용 가능<b>{amount(data?.available)}</b></div>
+ <div>출금 대기<b>{amount(data?.reserved)}</b></div>
+ </div>
+}
+export function AccountBalance(){
+ const [data,set]=useState<any>(null),[failed,fail]=useState(false),[attempt,retry]=useState(0);
+ useEffect(()=>{
+ let live=true;
+ request({action:"fundingStatus"}).then(x=>{if(live)set(x)}).catch(()=>{if(live)fail(true)});
+ return ()=>{live=false}
+ },[attempt]);
+ return <><Balance data={data}/>{failed&&<button type="button" onClick={()=>{fail(false);retry(attempt+1)}}>잔액 조회 실패 · 다시 시도</button>}</>
+}
+const stamp=(v:string)=>new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+function Records({data}:{data:any}){
+ const [view,pick]=useState(0);
+ const rows=[data.deposits,data.depositRequests,data.withdrawals][view]??[];
+ return <><h3>거래 내역</h3>
+ <div className="af-tabs">{["충전 완료","충전 신청","출금 신청"].map((name,i)=><button key={name} type="button" aria-pressed={i===view} onClick={()=>pick(i)}>{name}</button>)}</div>
+ {!rows.length?<div className="af-empty">{["완료된 충전이 없어요.","충전 신청 내역이 없어요.","출금 신청 내역이 없어요."][view]}</div>:
+ <div className="af-list">{rows.map((r:any)=><div key={r.id??r.tx_hash}><div><b>{view===2?fmt(r.points)+" P":fmt(r.amount_usdt)+" USDT"}</b><time>{stamp(r.created_at??r.at)}</time></div><span>{view===0?"+"+fmt(r.points)+" P":status(r.status)}</span></div>)}</div>}</>
+}
 export function FundingPanel({admin=false}:{admin?:boolean}){
  const [data,set]=useState<any>(null),[message,notify]=useState(""),[busy,lock]=useState(false);
  const [tab,changeTab]=useState<"deposit"|"withdrawal">("deposit");
  const [usdt,changeUSDT]=useState(""),[points,changePoints]=useState("");
  const [account,chooseAccount]=useState(""),[address,changeAddress]=useState("");
+ const [history,openHistory]=useState(false);
+ const sequence=useRef(0);
  const [error,fail]=useState("");
  async function refresh(){
+  const id=++sequence.current;
   try{
    const data=admin?await Promise.all([
      request({action:"fundingDepositQueue"}),request({action:"fundingWithdrawalsQueue"})
     ]).then(([deposit,withdrawal])=>({...deposit,withdrawals:withdrawal.rows})):
     await request({action:"fundingStatus"});
-   set(data);fail("");
-  }catch(e){fail((e as Error).message)}
+   if(sequence.current===id){set(data);fail("")}
+  }catch(e){if(sequence.current===id){if(!admin)set(null);fail((e as Error).message)}}
  }
  useEffect(()=>{void refresh()},[admin]);
  async function act(body:Record<string,unknown>,confirmation?:string){
@@ -38,8 +67,8 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
  const expected=Number(usdt)*rate;
  const canRequest=!!data?.address&&!!data?.automaticDepositEnabled&&!active&&
     /^\d+(?:\.\d{1,6})?$/.test(usdt)&&Number(usdt)>0&&Number.isSafeInteger(Math.floor(expected))&&Math.floor(expected)>0;
- return <section className="aa-box">
-  <div className="at-tools"><b>{admin?"충전·출금 신청 관리":"충전신청"}</b><button type="button" onClick={()=>void refresh()}>새로고침</button></div>
+ return <section className={admin?"aa-box":"af-wallet"}>
+  <div className="at-tools"><b>{admin?"충전·출금 신청 관리":"충전 잔액"}</b><button type="button" onClick={()=>void refresh()}>새로고침</button></div>
   {error&&<p role="alert">{error}</p>}
   {message&&<p role="status">{message}</p>}
   {admin?<div>
@@ -78,11 +107,16 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
      </div>
     </div>)}
    </div>:<>
-    <div className="aa-tabs"><button type="button" aria-pressed={tab==="deposit"} onClick={()=>changeTab("deposit")}>충전신청</button>
+    <Balance data={data}/>
+    {!data?!error&&<p role="status">잔액을 확인하고 있어요.</p>:<>
+    <div className="af-tabs af-mobile"><button aria-pressed={!history} onClick={()=>openHistory(false)}>신청</button><button aria-pressed={history} onClick={()=>openHistory(true)}>거래 내역</button></div>
+    <div className="af-columns" data-history={history}>
+    <section><h3>충전·출금 신청</h3>
+    <div className="af-tabs"><button type="button" aria-pressed={tab==="deposit"} onClick={()=>changeTab("deposit")}>충전신청</button>
      <button type="button" aria-pressed={tab==="withdrawal"} onClick={()=>changeTab("withdrawal")}>출금신청</button></div>
-    <p>보유 포인트 {fmt(data?.balance)}P · 이용 가능 {fmt(data?.available)}P</p>
     {tab==="deposit"?<>
-     <h3>USDT(TRC20) 충전신청</h3>
+     {!data.automaticDepositEnabled&&!active?<div className="af-empty">USDT(TRC20) 자동 충전 준비 중입니다.<br/><a href="#me/support">고객센터로 이동 →</a></div>:<>
+     <b>USDT(TRC20)</b>
      {!data?.address?<p>충전 주소가 아직 등록되지 않았어요. 고객센터에 주소 등록을 요청해 주세요.</p>:
       <div style={{display:"grid",justifyItems:"center",gap:12,margin:"18px 0"}}>
        <div style={{background:"#fff",padding:12,borderRadius:12}}><QRCodeSVG value={data.address} size={160}/></div>
@@ -101,13 +135,7 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
       {Number.isFinite(expected)&&expected>0&&<p>예상 충전 포인트 {fmt(Math.floor(expected))}P</p>}
       <button className="aa-go" type="button" disabled={busy||!canRequest} onClick={()=>void act({action:"fundingDepositRequest",amountUsdt:usdt})}>충전신청</button>
      </>}
-     <details><summary>충전 내역</summary>
-      {!data?.deposits?.length&&<p>확인된 충전 내역이 없어요.</p>}
-      {data?.deposits?.map((d:any)=><p key={d.tx_hash}>{fmt(d.amount_usdt)} USDT → {fmt(d.points)}P · {new Date(d.at).toLocaleString("ko-KR")}</p>)}
-     </details>
-     <details><summary>충전 신청 기록</summary>
-      {data?.depositRequests?.map((r:any)=><p key={r.id}>{fmt(r.amount_usdt)} USDT · {status(r.status)}</p>)}
-     </details>
+     </>}
     </>:<>
      <h3>포인트 출금신청</h3>
      {Number(data?.reserved)>0&&<p>승인 대기 예약 포인트 {fmt(data.reserved)}P</p>}
@@ -115,10 +143,10 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
      <button type="button" className="aa-go" disabled={busy||!Number.isSafeInteger(Number(points))||Number(points)<=0||Number(points)>Number(data?.available??0)}
       onClick={()=>void act({action:"fundingWithdrawal",points:Number(points)})}>출금신청</button>
      <p>출금은 관리자가 승인·반려하며, 신청 단계에서 외부 USDT 송금은 발생하지 않아요.</p>
-     <details open><summary>출금신청 기록</summary>
-      {!data?.withdrawals?.length&&<p>출금신청 내역이 없어요.</p>}
-      {data?.withdrawals?.map((r:any)=><p key={r.id}>{fmt(r.points)}P · {status(r.status)}</p>)}
-     </details>
+    </>}
+    </section>
+    <section><Records data={data}/></section>
+    </div>
     </>}
    </>}
  </section>;

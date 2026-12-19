@@ -211,7 +211,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
 </section></>)}
  {tab!==""&&<div className="mp-heading"><h2>{current[1]}</h2><a href="#me">내 전적</a></div>}
- {tab==="wallet"&&<><p>게임 포인트와 충전 잔액은 별도로 관리돼요.</p><FundingPanel/></>}
+ {tab==="wallet"&&<><p>게임 포인트는 보유잔액에 포함되지 않아요.</p><FundingPanel/></>}
  {tab==="referrals"&&<Referrals/>}
  <div hidden={tab!=="profile"} className="mp-card">
   <h3>프로필 편집</h3>
