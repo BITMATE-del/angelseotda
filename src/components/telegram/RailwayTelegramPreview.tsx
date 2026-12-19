@@ -336,7 +336,7 @@ export function RailwayTelegramPreview() {
     {message&&<p role="alert">{message}</p>}
     </div>;
   return (
-    <Arena user={account} signedIn={!!account} identity={account?.nickname ?? "로그인"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}
+    <Arena logout={signOut} user={account} signedIn={!!account} identity={account?.nickname ?? "로그인"} busy={busy} choose={dori=>{setRoomMode(dori?"DORI":"SUTDA2");setLobbyMessage("")}}
       signup={()=>{setMessage("");setSignup(true);setShowAccount(true)}} accountPanel={showAccount?access:null} toggleAccount={()=>{setMessage("");setSignup(false);setShowAccount(v=>!v)}}>
       <section className="panel-surface gold-frame w-full max-w-sm space-y-5 rounded-2xl p-5 text-center">
         {!account&&access}

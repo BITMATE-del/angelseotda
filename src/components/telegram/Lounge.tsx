@@ -1,3 +1,9 @@
+import {BarChart3,Wallet,UserRound,UsersRound,ShieldCheck,MessageCircle,LogOut,ChevronRight,Settings,Medal} from "lucide-react";
+import "./member.css";
+const memberMenu=[
+ ["","내 전적",BarChart3],["wallet","충전·출금",Wallet],["profile","프로필",UserRound],
+ ["referrals","추천코드",UsersRound],["security","계정 보안",ShieldCheck],["support","고객센터",MessageCircle]
+] as const;
 import {Security} from "./Security";
 import {Community} from "./Community";
 import {Referrals} from "./Referrals";
@@ -94,7 +100,14 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  </section>
 }
 
-export function Member({page,user}:{page:string,user:any}){
+export function Member({page,user,section="",balance,logout}:{page:string,user:any,section?:string,balance?:number,logout:()=>void}){
+ const current=memberMenu.find(([key])=>key===section)??memberMenu[0];
+ const tab=current[0];
+ const [filter,pickGame]=useState(-1);
+ const [expanded,expand]=useState(false);
+ const [visited,visit]=useState(false);
+ useEffect(()=>{if(tab==="support")visit(true)},[tab]);
+
  const [data,set]=useState<any>(null),[message,show]=useState(""),[query,q]=useState(""),[period,periodSet]=useState("week"),[game,select]=useState(-1);
  const [photo,setPhoto]=useState(user.photo??"");
  async function photoFile(file?:File){
@@ -142,7 +155,8 @@ export function Member({page,user}:{page:string,user:any}){
  const matches=data?.matches??[];
  let streak=0,best=0;
  for(const m of matches){streak=m.won?streak+1:0;best=Math.max(streak,best)}
- return <section className="at-panel">
+ const recent=matches.filter((m:any)=>filter<0||m.game===filter);
+ return <section className={page==="me"?"at-panel member":"at-panel"}>
  <nav><a href="#">← 홈</a><b>{page==="friends"?"친구":page==="rank"?"랭킹":"마이페이지"}</b><button onClick={load}>새로고침</button></nav>
  {message&&<p role="status">{message}</p>}
  {page==="friends"?<>
@@ -160,37 +174,70 @@ export function Member({page,user}:{page:string,user:any}){
  <p>한국 시간 · 시즌은 분기별로 집계합니다. 공동 승리도 1승으로 계산해요.</p>
  {data?.rows.map((r:any,i:number)=><div key={i} className="aa-row"><b>{i+1}　{r.portrait} {r.name}</b><span>{r.wins}승 / {r.games}판 · {pct(r)}</span></div>)}
  {!data?.rows.length&&<p>아직 이 기간의 대전 기록이 없어요.</p>}</>:<>
- <div className="aa-box" style={{borderColor:frame}}><div className="at-tools"><b>{user.photo?<img className="at-profile" style={{borderColor:frame}} src={user.photo} alt=""/>:user.portrait} {user.nickname} {badges.includes(bestTitle)?" · "+bestTitle:""}</b><span>{level(xp)} · {xp} XP</span></div>
- <p>{total}전 {wins}승 · 최근 30판 최장 {best}연승</p><p>{total>=1?"첫 대전 달성":"첫 대전에 도전하세요"} {best>=3?" · 연승의 달인":""} {stats.length===3?" · 올라운더":""}</p>
- {stats.map((x:any)=><div key={x.game} className="aa-row">{games[x.game]}<span>{x.games}전 {x.wins}승 · {pct(x)}</span></div>)}</div>
- <Referrals/>
- <FundingPanel/>
- <details><summary>업적 · 칭호 · 테두리</summary><p>대전 10 XP, 승리 시 5 XP 추가 · 칭호와 테두리는 이 기기에 저장됩니다.</p>
- <div className="at-combos">{badges.map(x=><button key={x} aria-pressed={bestTitle===x} onClick={()=>{mark(x);localStorage.setItem("arenaBadge-"+user.id,x)}}>{x}</button>)}</div>
- <div className="at-combos">{["#d8b56e","#5ae1af","#e68697","#bfd7fb"].map((x,i)=><button key={x} style={{borderColor:x}} onClick={()=>{setFrame(x);localStorage.setItem("arenaFrame-"+user.id,x)}}>{["골드","에메랄드","루비","실버"][i]}</button>)}</div></details>
- <details><summary>게임별 족보 기록</summary>{data?.results?.map((r:any,i:number)=><p key={i}>{games[r.game]} · {r.label} · {r.n}회</p>)}{!total&&<p>아직 대전 기록이 없어요.</p>}</details>
- <details><summary>프로필 편집</summary>
+ <div className="mp-grid">
+ <aside>
+ <div className="mp-id">
+ <a href="#me/profile" aria-label="프로필 편집" className="mp-avatar" style={{borderColor:frame}}>{user.photo?<img src={user.photo} alt=""/>:user.portrait}</a>
+ <div><h2>{user.nickname}</h2><span>{data?level(xp)+" · "+xp.toLocaleString()+" XP":"전적 조회 중"}</span></div>
+ <a href="#me/profile" aria-label="프로필 설정"><Settings size={19}/></a>
+ </div>
+ {badges.includes(bestTitle)&&<div className="mp-title"><Medal size={16}/>{bestTitle}</div>}
+ <a className="mp-credit" href="#me/wallet"><span>게임 포인트</span><b>{balance==null?"—":Number(balance).toLocaleString("ko-KR")+" P"}</b><ChevronRight size={16}/></a>
+ <div className="mp-menu" role="navigation" aria-label="마이페이지 메뉴">
+ {memberMenu.map(([key,label,Icon])=><a key={key} href={key?"#me/"+key:"#me"} aria-current={tab===key?"page":undefined}><Icon size={20}/>{label}</a>)}
+ </div>
+ <div className="mp-access">{user.role&&<a href="/admin">운영 화면</a>}<button type="button" onClick={logout}><LogOut size={15}/>로그아웃</button></div>
+ </aside>
+ <div className="mp-body">
+ {tab===""&&(!data?<p role="status">{message?"전적을 불러오지 못했어요. 새로고침해 주세요.":"전적을 불러오는 중…"}</p>:<>
+ <div className="mp-stats">
+ <div><span>누적 대전</span><b>{total.toLocaleString()}전</b></div>
+ <div><span>승리</span><b>{wins.toLocaleString()}승</b></div>
+ <div><span>승률</span><b>{pct({games:total,wins})}</b></div>
+ <div><span>최장 연승</span><b>{best}승</b><small>최근 30판</small></div>
+ </div>
+ <section className="mp-card"><h3>게임별 전적</h3>
+ {games.map((name,i)=>{const x=stats.find((r:any)=>r.game===i)??{games:0,wins:0};
+ return <a key={name} className="mp-game" href={"#"+slug[i]+"/rooms"} aria-label={name+" 대기방"}>
+ <b>{name}</b><div className="mp-track"><div style={{width:x.games?pct(x):0}}/></div><span>{x.games}전 {x.wins}승</span><b>{pct(x)}</b><ChevronRight size={16}/></a>})}
+ </section>
+ <section className="mp-card"><h3>최근 대전 <small>최대 30판</small></h3>
+ <div className="mp-filter">{["전체",...games].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{pickGame(i-1);expand(false)}}>{name}</button>)}</div>
+ {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
+
+ {!recent.length&&<div className="mp-empty"><p>{total?"최근 30판에 이 게임의 기록이 없어요.":"첫 대전을 마치면 여기서 다시 볼 수 있어요."}</p><a href={filter<0?"#games":"#"+slug[filter]+"/rooms"}>게임하러 가기 →</a></div>}
+ {recent.length>5&&<button className="mp-more" onClick={()=>expand(!expanded)}>{expanded?"접기":"기록 "+(recent.length-5)+"개 더 보기"}</button>}</section>
+ <section className="mp-card"> <details><summary>게임별 족보 기록</summary>{data?.results?.map((r:any,i:number)=><p key={i}>{games[r.game]} · {r.label} · {r.n}회</p>)}{!total&&<p>아직 대전 기록이 없어요.</p>}</details>
+ <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
+</section></>)}
+ {tab!==""&&<div className="mp-heading"><h2>{current[1]}</h2><a href="#me">내 전적</a></div>}
+ {tab==="wallet"&&<><p>게임 포인트와 충전 잔액은 별도로 관리돼요.</p><FundingPanel/></>}
+ {tab==="referrals"&&<Referrals/>}
+ <div hidden={tab!=="profile"} className="mp-card">
+  <h3>프로필 편집</h3>
  <label>프로필 사진<input type="file" accept="image/jpeg,image/webp,image/png" onChange={e=>void photoFile(e.target.files?.[0])}/></label>
  {photo&&<><img src={photo} className="at-profile" alt="프로필 미리보기"/><button type="button" onClick={()=>setPhoto("")}>사진 제거</button></>}
- <label>닉네임</label><input maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
- <div className="at-combos">{["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].map(x=><button key={x} aria-pressed={portrait===x} onClick={()=>avatar(x)}>{x}</button>)}</div>
- <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait,photo})}>프로필 저장</button></details>
- <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
- <details><summary>최근 대전 다시 보기 · 최대 30판</summary>
- {matches.map((x:any,i:number)=><details key={i}><summary>{date(x.at)} · {games[x.game]} · {x.label} · {x.won?"승":"패"}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
- {!matches.length&&<p>함께하기에서 한 판을 완료하면 기록이 남아요.</p>}</details>
- <details><summary>로그인 기록 · 한국 시간</summary><p>활성 로그인 {data?.active??0}개</p>
+ <label htmlFor="mp-alias">닉네임</label><input id="mp-alias" maxLength={16} value={alias} onChange={e=>rename(e.target.value)} aria-label="닉네임"/>
+ <div className="at-combos">{["♠","♦","♥","♣","🌙","🦊","🐯","🦋","👑","🐉"].map(x=><button key={x} type="button" aria-pressed={portrait===x} onClick={()=>avatar(x)}>{x}</button>)}</div>
+ <button className="aa-go" onClick={()=>send({action:"profile",alias,portrait,photo})}>프로필 저장</button>
+ <details><summary>업적 · 칭호 · 테두리</summary><p>대전 10 XP, 승리 시 5 XP 추가 · 칭호와 테두리는 이 기기에 저장됩니다.</p>
+ <div className="at-combos">{badges.map(x=><button key={x} aria-pressed={bestTitle===x} onClick={()=>{mark(x);localStorage.setItem("arenaBadge-"+user.id,x)}}>{x}</button>)}</div>
+ <div className="at-combos">{["#d8b56e","#5ae1af","#e68697","#bfd7fb"].map((x,i)=><button key={x} aria-pressed={frame===x} style={{borderColor:x}} onClick={()=>{setFrame(x);localStorage.setItem("arenaFrame-"+user.id,x)}}>{["골드","에메랄드","루비","실버"][i]}</button>)}</div></details>
+</div>
+ {tab==="security"&&<div className="mp-security"> <details><summary>로그인 기록 · 한국 시간</summary><p>활성 로그인 {data?.active??0}개</p>
  <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
  <Password/>
  {!user.role&&user.login&&<Security/>}
  <details><summary>휴식 알림</summary><div className="at-combos">{[0,30,60,90].map(x=><button key={x} aria-pressed={rest===x} onClick={()=>{localStorage.setItem("arenaRest",String(x));restSet(x);window.dispatchEvent(new Event("arena-rest"))}}>{x?x+"분":"끔"}</button>)}</div></details>
- <details className="ar-support"><summary>고객센터 · 문의 및 답변</summary>
+</div>}
+ {(visited||tab==="support")&&<div hidden={tab!=="support"} className="mp-card"> <div className="ar-support"><h3>문의 및 답변</h3>
  <form onSubmit={e=>{e.preventDefault();void submitCase(e.currentTarget)}} style={{flexWrap:"wrap"}}>
  <textarea name="body" aria-label="문의 내용" rows={3} disabled={submitting} style={{width:"100%",padding:12,borderRadius:12,border:"1px solid #dae2ea",fontSize:16,resize:"vertical"}} placeholder="문의 내용을 입력하세요. 비밀번호와 개인키는 적지 마세요." maxLength={500} required/>
  <button disabled={submitting}>{submitting?"접수 중":"문의 접수"}</button></form>
  <p role="status">{receipt}</p><button onClick={()=>void load()}>답변 새로고침</button>
- {data?.issues.map((t:any,i:number)=><div key={t.id} style={{overflowWrap:"anywhere",whiteSpace:"pre-wrap"}}><b>#{t.id.slice(0,8)} · {t.answer?"답변 완료":"접수"}</b><p className="ar-question">{t.body}</p><time>{date(t.at)} · {t.kind}</time><p className="ar-answer">{t.answer||"답변 대기 중"}</p></div>)}</details>
- {user.role&&<a className="aa-go block text-center" href="/admin">운영 화면</a>}
+ {data?.issues.map((t:any,i:number)=><div key={t.id} style={{overflowWrap:"anywhere",whiteSpace:"pre-wrap"}}><b>#{t.id.slice(0,8)} · {t.answer?"답변 완료":"접수"}</b><p className="ar-question">{t.body}</p><time>{date(t.at)} · {t.kind}</time><p className="ar-answer">{t.answer||"답변 대기 중"}</p></div>)}</div>
+</div>}
+ </div></div>
  </>}
  </section>
 }

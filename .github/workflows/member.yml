@@ -1,0 +1,22 @@
+name: Arena member dashboard
+on:
+  push:
+    branches: ['qa/arena-member-1219']
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test member navigation, filtering and layout
+        run: |
+          mkdir "$RUNNER_TEMP/arena"
+          cp src/components/telegram/{arena.css,member.css,Lounge.tsx} scripts/member-test.cjs "$RUNNER_TEMP/arena/"
+          cd "$RUNNER_TEMP/arena"
+          npm install --ignore-scripts --no-audit --no-fund playwright@1.62.1 react@19 react-dom@19 lucide-react@0.468.0 esbuild@0.25.12 --legacy-peer-deps
+          npx playwright install chromium --only-shell
+          node member-test.cjs
