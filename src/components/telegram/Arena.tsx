@@ -96,7 +96,7 @@ function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}
   </div></article>{last&&<details className="aa-box"><summary>이전 연습 다시 보기</summary><Replay players={last}/></details>}</>
 }
 
-export function Arena({user,children,choose,identity,busy,accountPanel,toggleAccount,signup,signedIn}:{user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;signup:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
+export function Arena({logout,user,children,choose,identity,busy,accountPanel,toggleAccount,signup,signedIn}:{logout:()=>void;user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;signup:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
   useEffect(()=>{document.documentElement.classList.toggle("arena-lite",localStorage.getItem("aaSound-lite")==="off")},[]);
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
@@ -166,11 +166,11 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
   },[Boolean(accountPanel)]);
   const active=page||(game!==null||hashGames?"games":"");
   const current=game===null?null:games[game];
-  return <main className="aa ar" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&!page?"aa-inner aa-lobby":"aa-inner"}>
+  return <main className="aa ar" data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&(!page||page==="me")?"aa-inner aa-lobby":"aa-inner"}>
     <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{Number(lobby.playBalance??0).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
+    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.playBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
        <ArenaArt/>
        <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
        <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>
