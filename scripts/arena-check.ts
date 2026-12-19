@@ -3,6 +3,7 @@ import {randomBytes} from "node:crypto";
 import {webLogin,getRailwaySession,revokeRailwaySession} from "../src/lib/railway/session.server";
 import {getOwnRailwayWallet} from "../src/lib/railway/wallet.server";
 import {arena,advanceRoom} from "../src/lib/railway/arena.server";
+import {creditConfirmedDeposit} from "../src/lib/railway/funding.server";
 import {doriBestMake} from "../src/lib/game/dori/doriRules";
 if(process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||process.env.BACKEND_MODE!=="railway_postgres_staging"||!process.env.DATABASE_URL||process.env.ANGEL_AUTH_PREVIEW_ENABLED!=="true")throw Error("DISABLED");
 const sql=postgres(process.env.DATABASE_URL,{max:1,prepare:false,connect_timeout:10});
@@ -58,6 +59,25 @@ try{
    await arena(a,{action:"manage",key:"reply",other:staff.tickets.find(x=>x.member===a.id).id,value:"QA"},db);
    await arena(b,{action:"staff"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
    await tx`delete from arena_options where key in ('pause0','pause1','pause2')`;
+   stage="funding";
+   const dummyHash=randomBytes(32).toString("hex");
+   const deposit={accountId:a.id,txHash:dummyHash,amountUsdt:"10.000000",points:10000,confirmed:true};
+   check((await creditConfirmedDeposit(db,deposit)).credited);
+   check((await creditConfirmedDeposit(db,deposit)).duplicate);
+   check((await arena(a,{action:"fundingStatus"},db)).available===10000);
+   const withdrawal=await arena(a,{action:"fundingWithdrawal",points:4000},db);
+   check((await arena(a,{action:"fundingStatus"},db)).available===6000);
+   await arena(b,{action:"fundingWithdrawalReview",withdrawalId:withdrawal.id,decision:"approve"},db)
+     .then(()=>{throw Error("FORBIDDEN_FUNDING")},e=>check(e.message==="FORBIDDEN"));
+   check((await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalsQueue"},db)).rows.some(x=>x.id===withdrawal.id));
+   const approved=await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalReview",withdrawalId:withdrawal.id,decision:"approve"},db);
+   check(approved.status==="approved");
+   check((await arena(a,{action:"fundingStatus"},db)).balance===6000);
+   const second=await arena(a,{action:"fundingWithdrawal",points:3000},db);
+   check((await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalReview",withdrawalId:second.id,decision:"reject"},db)).status==="rejected");
+   check((await arena(a,{action:"fundingStatus"},db)).available===6000);
+   check((await arena(a,{action:"fundingStatus"},db)).withdrawals.length===2);
+   console.log("FUNDING_LEDGER_APPROVAL_ROLLBACK_OK");
    for(const member of members){
      check((await arena(member,{action:"freeCredits",game:0},db)).claimed);
      check(!(await arena(member,{action:"freeCredits",game:0},db)).claimed);
