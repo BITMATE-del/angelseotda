@@ -3,7 +3,8 @@ import {randomBytes} from "node:crypto";
 import {webLogin,getRailwaySession,revokeRailwaySession} from "../src/lib/railway/session.server";
 import {getOwnRailwayWallet} from "../src/lib/railway/wallet.server";
 import {arena,advanceRoom} from "../src/lib/railway/arena.server";
-import {creditConfirmedDeposit} from "../src/lib/railway/funding.server";
+import {creditConfirmedDeposit,creditTronGridRequest} from "../src/lib/railway/funding.server";
+import {confirmedUsdtTransfer,TRON_USDT,usdtMicro,expectedPoints} from "../src/lib/railway/trongrid.server";
 import {doriBestMake} from "../src/lib/game/dori/doriRules";
 if(process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||process.env.BACKEND_MODE!=="railway_postgres_staging"||!process.env.DATABASE_URL||process.env.ANGEL_AUTH_PREVIEW_ENABLED!=="true")throw Error("DISABLED");
 const sql=postgres(process.env.DATABASE_URL,{max:1,prepare:false,connect_timeout:10});
@@ -78,6 +79,40 @@ try{
    check((await arena(a,{action:"fundingStatus"},db)).available===6000);
    check((await arena(a,{action:"fundingStatus"},db)).withdrawals.length===2);
    console.log("FUNDING_LEDGER_APPROVAL_ROLLBACK_OK");
+   stage="trongrid";
+   const oldKey=process.env.TRONGRID_API_KEY,oldRate=process.env.TRONGRID_POINTS_PER_USDT;
+   process.env.TRONGRID_API_KEY="qa-test-only";
+   process.env.TRONGRID_POINTS_PER_USDT="1000";
+   try{
+     const sampleAddress="TJmmqjb1DK9TTZbQXzRQ2AuA94z4gKAPFh";
+     const owner={id:operator.id,nickname:"admin"};
+     check((await arena(owner,{action:"fundingAssignAddress",memberId:a.id,address:sampleAddress},db)).address===sampleAddress);
+     await arena(b,{action:"fundingAssignAddress",memberId:b.id,address:"TEST"},db)
+       .then(()=>{throw Error("FUNDING_ADMIN")},e=>check(e.message==="FORBIDDEN"));
+     const req=await arena(a,{action:"fundingDepositRequest",amountUsdt:"12.500000"},db);
+     const [pending]=await tx`select * from arena_funding_deposit_requests where id=${req.id}`;
+     check(Number(pending.expected_points)===12500 && pending.status==="pending");
+     const timestamp=new Date(pending.created_at).getTime()+1000;
+     const hash2=randomBytes(32).toString("hex");
+     const transfer={transaction_id:hash2,type:"Transfer",token_info:{address:TRON_USDT,decimals:6},
+       to:sampleAddress,block_timestamp:timestamp,value:"12500000"};
+     check(confirmedUsdtTransfer(transfer,sampleAddress,usdtMicro("12.5"),new Date(pending.created_at).getTime()));
+     check(!confirmedUsdtTransfer({...transfer,type:"Approval"},sampleAddress,usdtMicro("12.5"),0));
+     check(!confirmedUsdtTransfer({...transfer,token_info:{address:"WRONG",decimals:6}},sampleAddress,usdtMicro("12.5"),0));
+     check(expectedPoints(usdtMicro("12.5"))===12500);
+     const info={requestId:req.id,accountId:a.id,txHash:hash2,amountUsdt:"12.500000",points:12500,blockTimestamp:timestamp};
+     check((await creditTronGridRequest(db,info)).credited);
+     check((await creditTronGridRequest(db,info)).duplicate);
+     const after=await arena(a,{action:"fundingStatus"},db);
+     check(after.balance===18500&&after.depositRequests.some(x=>x.id===req.id&&x.status==="confirmed"));
+     const cancelled=await arena(a,{action:"fundingDepositRequest",amountUsdt:"2.000000"},db);
+     check((await arena(a,{action:"fundingDepositCancel",requestId:cancelled.id},db)).status==="cancelled");
+     console.log("TRONGRID_CONFIRMED_IDEMPOTENT_ROLLBACK_OK");
+   }finally{
+     if(oldKey===undefined)delete process.env.TRONGRID_API_KEY;else process.env.TRONGRID_API_KEY=oldKey;
+     if(oldRate===undefined)delete process.env.TRONGRID_POINTS_PER_USDT;else process.env.TRONGRID_POINTS_PER_USDT=oldRate;
+   }
+
    for(const member of members){
      check((await arena(member,{action:"freeCredits",game:0},db)).claimed);
      check(!(await arena(member,{action:"freeCredits",game:0},db)).claimed);
