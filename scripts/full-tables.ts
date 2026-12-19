@@ -120,7 +120,7 @@ for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
  let count=0;
  while(t.phase==="play"&&count++<100){
   t.deadline=1;
-  if(game!==2)act(d,"tick");
+  if(game!==2)act(b,"tick");
   else for(const u of [b,d])update(t,u,{action:"pick",turn:t.turn,pick:[]},true);
  }
  assert.equal(t.phase,"end");assert.equal(t.trial.pot,2000);

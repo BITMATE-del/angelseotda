@@ -362,3 +362,14 @@
  .aa.ar .felt[data-outcome=loss] .engrave:after{background:radial-gradient(ellipse,transparent 36%,#14233499);animation:arenaDrift .68s ease-out}
  .aa.ar .felt[data-state=play] .lit .bust:after{content:"";position:absolute;inset:-5px;border-radius:8px;border:2px solid #ffdc80;animation:arenaPulseIn .45s ease-out}
 }
+
+.felt .turn-track{position:absolute;top:100%;left:1%;width:98%;height:3px;overflow:hidden;background:#231a0c;border-radius:4px;pointer-events:none}
+.felt .turn-track i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#ffca79,#fff2ba);transform-origin:left}
+.felt[data-urgent=true] .turn-track i{background:#ff6646}
+.aa.ar .felt .seat-action:is([data-move=올인],[data-move=하프],[data-move=따당]){color:#ffdd7a;text-shadow:0 1px 2px #491708,0 0 9px #ff6e00}
+.aa.ar .felt .round-seal[data-special=true] span{color:#fff6bb;text-shadow:0 0 9px #ffad22}
+@media(prefers-reduced-motion:no-preference){
+ .felt .turn-track i{transition:transform 1s linear}
+ .aa.ar .felt .round-seal[data-special=true] .victory-rays i:before{animation-iteration-count:2}
+ .aa.ar .felt .seat-action[data-move=올인]{animation:arenaStamp .4s both}
+}

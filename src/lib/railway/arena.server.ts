@@ -93,7 +93,7 @@ export function update(t:Table,u:User,b:any,automatic=false){
  const all=t.players;
  const activeOnly=was==="play"||b.action==="start";
  if(activeOnly){
-   if(!automatic&&b.action!=="start")check(all.some(x=>x.id===u.id&&!x.left&&!x.watching));
+   if(!automatic&&b.action!=="start"&&b.action!=="tick")check(all.some(x=>x.id===u.id&&!x.left&&!x.watching));
    t.players=all.filter(p=>!p.watching);
  }
  try{step(t,u,b)}finally{if(activeOnly)t.players=all}
@@ -180,10 +180,11 @@ function reset(t:Table){
 }
 export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id&&!x.left);
+ const viewer=mine?u.id:"";
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {grade:t.grade,flow:t.s?info(t as any,u.id):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:capacity(t),players:t.players.map((p,i)=>({watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===u.id,done:p.pick!==null,
-    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,u.id,reveal):{})}))};
+ return {grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+   max:capacity(t),players:t.players.map((p,i)=>({watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
+    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
@@ -325,7 +326,7 @@ export function startRoomClock(){
        try{
          const game=await sql.begin(tx=>advanceRoom(tx,row['id'] as string));
          if(typeof game==="number")games.add(game);
-       }catch{console.error("ROOM_STEP_FAILED")}
+       }catch(e){console.error("ROOM_STEP_FAILED",(e as any)?.code??(e as Error).name)}
      }));
      const peers=state.__arenaPeers;
      if(peers&&games.size)for(const [peer,game] of peers)if(games.has(game)){

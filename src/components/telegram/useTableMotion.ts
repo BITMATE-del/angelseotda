@@ -48,6 +48,9 @@ export function useTableMotion(room:any,pot:number){
       if(!deal&&pot>old?.pot&&old.room.flow?.turnSeat===p.pos){
         for(let j=0;j<5;j++)fly(dest,origin,"chip",j*46,j);
       }
+      if(!deal&&before&&before.last!==p.last&&p.last?.startsWith("올인")){
+        bank.animate([{filter:"brightness(1)"},{filter:"brightness(1.7) drop-shadow(0 0 12px #ffa121)"},{filter:"brightness(1)"}],{duration:670});
+      }
       if(!deal&&before&&(before.last!==p.last||(!before.done&&p.done))){
         chair.querySelector(".bust")?.animate([{scale:1},{scale:1.12,filter:"brightness(1.45)"},{scale:1}],{duration:340});
       }

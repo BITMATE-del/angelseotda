@@ -93,7 +93,7 @@ export async function lounge(sql:any,u:any,b:any){
    return sql.begin(async(tx:any)=>{
      const [ok]=await tx`select id from arena_people where id=${id} and not quiet and not restricted for update`;
      requireOk(ok,"FORBIDDEN");
-     const [table]=await tx`select id from arena_web_tables where id=${b.id} and game=${b.game} and state->'players' @> ${JSON.stringify([{id}])}::text::jsonb`;
+     const [table]=await tx`select id from arena_web_tables where id=${b.id} and game=${b.game} and state->'players' @> ${JSON.stringify([{id}])}::text::jsonb and not (state->'players' @> ${JSON.stringify([{id,left:true}])}::text::jsonb)`;
      requireOk(table);
      const [recent]=await tx`select id from arena_messages where actor=${id} and at>now()-interval '1 second' limit 1`;
      requireOk(!recent,"RATE");
