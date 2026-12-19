@@ -67,7 +67,11 @@ try{
    const caseId=staff.tickets.find(x=>x.member===a.id).id;
    check((await arena(a,{action:"history"},db)).issues.some(x=>x.id===caseId&&x.answer==="QA"));
    await arena(a,{action:"manage",key:"reply",other:caseId,value:"QA2"},db).then(()=>{throw Error("DOUBLE_REPLY")},e=>check(e.message==="STALE"));
-   console.log("CONSENT_TICKET_ROLE_OK");
+   await arena(a,{action:"manage",key:"quiet",other:b.id,value:"1"},db);
+   await arena(a,{action:"manage",key:"quiet",other:b.id,value:"0"},db);
+   const [audit]=await tx`select detail from arena_events where actor=${a.id} and action='quiet' order by id desc limit 1`;
+   check(audit.detail===b.id+' {"from":"1","to":"0"}');
+   console.log("CONSENT_TICKET_ROLE_AUDIT_OK");
    stage="funding";
    const dummyHash=randomBytes(32).toString("hex");
    const deposit={accountId:a.id,txHash:dummyHash,amountUsdt:"10.000000",points:10000,confirmed:true};

@@ -144,7 +144,11 @@ export async function lounge(sql:any,u:any,b:any){
    await sql.begin(async(tx:any)=>{
      const [current]=await tx`select role from arena_operators where account_id=${id} for share`;
      requireOk(current&&current.role===op.role,"FORBIDDEN");
+     let before="";
      if(publicKeys.includes(key)){
+       await tx`select pg_advisory_xact_lock(9182711)`;
+       const [previous]=await tx`select value from arena_options where key=${key}`;
+       before=previous?.value??"(미설정)";
        if(key.startsWith("pause")||key==="popup")requireOk(["0","1"].includes(value));
        if(key==="starts"&&value)requireOk(Number.isFinite(Date.parse(value)));
        if((key.startsWith("dealer")||key==="logo")&&value)requireOk(/^https:\/\/[a-z0-9.-]+\/[a-z0-9._~/%-]+$/i.test(value));
@@ -160,13 +164,18 @@ export async function lounge(sql:any,u:any,b:any){
          requireOk(r);
        }else{
          requireOk(["quiet","restricted","moderator"].includes(key)&&["0","1"].includes(value));
+         const [member]=await tx`select id from angel_accounts where id=${other} for update`;
+         requireOk(member);
          const [o]=await tx`select role from arena_operators where account_id=${other}`;
          requireOk(!o||o.role==="moderator"&&op.role==="owner","FORBIDDEN");
          if(key==="moderator"){
+           before=o?"1":"0";
            if(value==="1")await tx`insert into arena_operators(account_id,role) values(${other},'moderator') on conflict do nothing`;
            else await tx`delete from arena_operators where account_id=${other} and role='moderator'`;
          }else{
            await tx`insert into arena_people(id) values(${other}) on conflict do nothing`;
+           const [flags]=await tx`select quiet,restricted from arena_people where id=${other} for update`;
+           before=flags[key]?"1":"0";
            if(key==="quiet")await tx`update arena_people set quiet=${value==="1"} where id=${other}`;
            else {
              await tx`update arena_people set restricted=${value==="1"} where id=${other}`;
@@ -175,7 +184,7 @@ export async function lounge(sql:any,u:any,b:any){
          }
        }
      }
-     await tx`insert into arena_events(actor,action,detail) values(${id},${key},${(publicKeys.includes(key)?"":String(other??"")+" ")+(key==="reply"?"답변 완료":value)})`;
+     await tx`insert into arena_events(actor,action,detail) values(${id},${key},${(publicKeys.includes(key)?"":String(other??"")+" ")+(key==="reply"?"답변 완료":key==="close"?"방 종료":JSON.stringify({from:before,to:value}))})`;
    });
    return {ok:true};
  }

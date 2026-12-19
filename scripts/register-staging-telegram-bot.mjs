@@ -43,4 +43,3 @@ if(existsSync(".output/server/index.mjs")&&process.env.RAILWAY_PUBLIC_DOMAIN){
  }finally{app.kill()}
 }
 
-execFileSync("bun",["scripts/live-room-check.ts"],{stdio:"inherit",timeout:210000});

@@ -503,3 +503,9 @@
 @media(max-width:729px){
  .aa.ar .ar-card .aa-tile span.aa-photo{left:auto;right:0;width:clamp(147px,46vw,207px)}
 }
+
+.ar .aa-dialog{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.ar .aa-dialog .aa-access input[type=checkbox]{flex:none;padding:0;accent-color:#00866e}
+.ar .aa-dialog .aa-access summary{cursor:pointer;color:#007860;padding-block:10px}
+.ar .aa-dialog .aa-access details p{margin:0 0 10px;color:#405167;word-break:keep-all}
+@media(max-width:420px){.ar .aa-dialog{padding:25px 18px}.ar .aa-access input{font-size:16px}}
