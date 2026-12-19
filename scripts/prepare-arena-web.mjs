@@ -50,6 +50,21 @@ try {
      request_id uuid not null unique references arena_event_requests(id),delta bigint not null,
      balance_after bigint not null check(balance_after>=0),note text not null,at timestamptz not null default now())`;
    await tx`create index if not exists arena_event_history on arena_event_ledger(member,id desc)`;
+   await tx`create table if not exists arena_funding_balances(
+     member uuid primary key references angel_accounts(id),
+     points bigint not null default 0 check(points>=0),
+     reserved bigint not null default 0 check(reserved>=0 and reserved<=points))`;
+   await tx`create table if not exists arena_funding_deposits(
+     tx_hash text primary key,member uuid not null references angel_accounts(id),
+     amount_usdt numeric(24,6) not null check(amount_usdt>0),
+     points bigint not null check(points>0),at timestamptz not null default now())`;
+   await tx`create index if not exists arena_funding_deposits_member on arena_funding_deposits(member,at desc)`;
+   await tx`create table if not exists arena_funding_withdrawals(
+     id uuid primary key default gen_random_uuid(),member uuid not null references angel_accounts(id),
+     points bigint not null check(points>0),
+     status text not null default 'pending' check(status in ('pending','approved','rejected')),
+     reviewer uuid references angel_accounts(id),created_at timestamptz not null default now(),reviewed_at timestamptz)`;
+   await tx`create index if not exists arena_funding_withdrawals_member on arena_funding_withdrawals(member,created_at desc)`;
    await tx`create table if not exists public.arena_operators(
      account_id uuid primary key references public.angel_accounts(id))`;
    await tx`alter table public.arena_operators add column if not exists role text not null default 'owner'`;
