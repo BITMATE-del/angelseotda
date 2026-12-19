@@ -112,6 +112,7 @@ for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
  act(d,"ready");assert(t.deadline>Date.now());
  act(d,"ready");assert(!t.deadline);
  act(d,"ready");act(a,"start");
+ if(game!==2)assert.equal(Number(t.s.sim.pot),2000);
  assert.equal(t.players[0].hand.length,0);
  assert.equal(t.players[2].hand.length,0);
  assert.equal(view("t",t,a).players.every(x=>!x.hand.length),true);
@@ -123,7 +124,7 @@ for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
   if(game!==2)act(b,"tick");
   else for(const u of [b,d])update(t,u,{action:"pick",turn:t.turn,pick:[]},true);
  }
- assert.equal(t.phase,"end");assert.equal(t.trial.pot,2000);
+ assert.equal(t.phase,"end");assert.equal(t.trial.pot,2000*Math.min(11,1+(t.s?.rematch??0)));
  act(a,"ready");act(c,"ready");act(a,"reset");
  assert.equal(t.players.length,3);assert(t.deadline>Date.now());
  assert(t.players.every(x=>x.hand.length===0));
