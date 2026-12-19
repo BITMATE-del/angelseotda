@@ -119,6 +119,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
   const signup=data.action==="signup";
   if(!/^[a-z0-9_]{4,20}$/.test(login)||typeof password!=="string"||
     password.length<8||password.length>128||(!signup&&data.action!=="login"))throw Error("INPUT");
+  if(signup&&(data.adult!==true||data.terms!=="preview-20261219"))throw Error("INPUT");
   if(signup&&login==="admin")throw Error("TAKEN");
   const peer=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
   if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
@@ -140,7 +141,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
         if(!created)throw Error("TAKEN");
         id=created.id;
         await attach(tx,id,data.referral);
-        await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입')`;
+        await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입 · 약관 preview-20261219 동의 · 만 19세 이상 자가확인')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
       }
       const [permitted]=await tx`insert into arena_people(id,last_login,seen) values(${id},now(),now())
@@ -180,3 +181,4 @@ export async function revokeOthers(id:string,token:string){
    and expires_at>now() and revoked_at is null returning account_id`;
  return rows.length;
 }
+

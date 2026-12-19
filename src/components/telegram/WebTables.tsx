@@ -66,6 +66,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  const limit=draw?4:dori?3:2;
  const valid=draw||(game===0?picked.length===2:dori&&(!dori.made||picked.length===3&&dori.combos.some(c=>c.selected.every(id=>picked.includes(id)))));
  async function refresh(){
+   if(!navigator.onLine){serial.current++;warn("연결이 끊겼어요. 복구되면 자동으로 갱신됩니다.");return}
    if(active.current||sending.current){pending.current=true;return;}
    active.current=true;
    const seq=++serial.current;
@@ -78,8 +79,8 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
    void refresh();
    const timer=setInterval(()=>{if(!document.hidden)void refresh()},live?9000:2000);
    const wake=()=>{if(!document.hidden)void refresh()};
-   document.addEventListener("visibilitychange",wake);
-   return ()=>{clearInterval(timer);serial.current++;document.removeEventListener("visibilitychange",wake)}
+   window.addEventListener("online",wake);window.addEventListener("offline",wake);document.addEventListener("visibilitychange",wake);
+   return ()=>{clearInterval(timer);serial.current++;window.removeEventListener("online",wake);window.removeEventListener("offline",wake);document.removeEventListener("visibilitychange",wake)}
  },[live]);
  useEffect(()=>{pick([]);},[room?.turn]);
  useEffect(()=>{
@@ -104,6 +105,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
  }
  async function act(action:string,id=room?.id,extra:object={}){
    if(sending.current)return;
+   if(!navigator.onLine){warn("오프라인 상태예요. 다시 연결한 뒤 시도해 주세요.");return}
    if(action==="ready"&&room?.points&&!me?.ready){
      if(credits?.held||credits?.balance<room.limit){fail("다른 포인트전 진행 여부와 보유 포인트를 확인하세요. 필요 포인트 "+fmt(room.limit));return}
      if(!confirm("이번 판에 최대 "+fmt(room.limit)+"를 사용합니다. 중간에 나가도 자동 진행되며 단독 승리 시 팟에서 3.3%를 차감합니다. 준비할까요?"))return;
@@ -153,7 +155,7 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
   {!room&&watching&&<div className="aa-box at-table seat-table"><b>{watching.phase==="wait"?"빈자리를 선택하세요":"관전"} · {watching.title}</b>
   <Felt room={watching} game={game} seconds={Math.max(0,Math.ceil((watching.deadline-Date.now()-delta.current)/1000))} dealer={dealer} busy={busy} move={(pos:number)=>join(watching,pos)}/><p>{phase(watching.phase)} · {watching.players.map(p=>p.name+(p.done?" ✓":"")).join(" / ")}</p>
     {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>닫기</button></div>}
-  {(error||connection)&&<p role="alert">{error||connection}</p>}
+  {(error||connection)&&<p role="alert">{connection||error}</p>}
   {!rooms?<p>대기방 조회 중…</p>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
     <details className="aa-box" open={!rooms.length}><summary>새 방 만들기 · 최대 {game===1?4:5}명</summary>
     <div className="aa-tabs">{[false,true].map(v=><button key={String(v)} aria-pressed={v===points} onClick={()=>{modePoints(v);if(["엔젤 연습방","엔젤 포인트전"].includes(title))name(v?"엔젤 포인트전":"엔젤 연습방")}}>{v?"포인트전":"연습방"}</button>)}</div>
@@ -213,4 +215,5 @@ export function WebTables({game,dealer}:{game:number;dealer?:string}){
     <p>{room?.points?"이번 판에 사용한 게임 포인트만 정산합니다.":room?"포인트 차감 없는 연습방입니다.":"포인트전에서만 게임 포인트가 변동됩니다."} 2시간 동안 진행이 없으면 자동 종료됩니다.</p>
   </section>
 }
+
 

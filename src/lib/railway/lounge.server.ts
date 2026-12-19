@@ -30,7 +30,7 @@ export async function lounge(sql:any,u:any,b:any){
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
     sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins, coalesce(sum((details->'trial'->>'fee')::int) filter(where won),0)::int as burden from arena_scores where member=${id} group by game`,
     sql`select at from arena_events where actor=${id} and action='login' order by at desc limit 10`,
-    sql`select at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
+    sql`select id,at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
     sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`,
     sql`select game,label,count(*)::int as n from arena_scores where member=${id} group by game,label order by game,n desc`]);
    return {matches,stats,sessions,issues,results,active:active[0].n};
@@ -78,6 +78,7 @@ export async function lounge(sql:any,u:any,b:any){
      await tx`select id from angel_accounts where id in (${id},${other}) order by id for update`;
      if(b.kind==="remove"||b.kind==="block")await tx`delete from arena_links where (a=${id} and b=${other}) or (a=${other} and b=${id} and kind='friend')`;
      if(b.kind!=="remove"){
+       if(b.kind==="friend"){const [own]=await tx`select a from arena_links where a=${id} and b=${other} and kind='block'`;requireOk(!own,"FORBIDDEN")}
        const [blocked]=await tx`select a from arena_links where a=${other} and b=${id} and kind='block'`;
        requireOk(!blocked);
        await tx`insert into arena_links(a,b,kind) values(${id},${other},${b.kind}) on conflict(a,b) do update set kind=excluded.kind`;
@@ -87,10 +88,13 @@ export async function lounge(sql:any,u:any,b:any){
  }
  if(action==="ticket"){
    const body=text(b.body,500);requireOk(body&&["문의","신고","호출"].includes(b.kind));
-   const [recent]=await sql`select id from arena_cases where member=${id} and at>now()-interval '10 seconds' limit 1`;
-   requireOk(!recent,"RATE");
-   await sql`insert into arena_cases(member,kind,subject,body) values(${id},${b.kind},${uuid(b.other)?b.other:null},${body})`;
-   return {ok:true};
+   return sql.begin(async(tx:any)=>{
+     await tx`select id from angel_accounts where id=${id} for update`;
+     const [recent]=await tx`select id from arena_cases where member=${id} and at>clock_timestamp()-interval '10 seconds' limit 1`;
+     requireOk(!recent,"RATE");
+     const [ticket]=await tx`insert into arena_cases(member,kind,subject,body,at) values(${id},${b.kind},${uuid(b.other)?b.other:null},${body},clock_timestamp()) returning id`;
+     return {ok:true,id:ticket.id};
+   });
  }
  if(action==="say"){
    const body=text(b.body,100).replace(/시발|씨발|병신|개새끼|ㅅㅂ|ㅂㅅ/gi,"••");
@@ -109,7 +113,7 @@ export async function lounge(sql:any,u:any,b:any){
  if(action==="signals"){
    const [op]=await sql`select role from arena_operators where account_id=${id}`;
    requireOk(op,"FORBIDDEN");
-   const [pending]=await sql`select count(*)::int as calls from arena_cases where kind in ('호출','신고') and answer is null`;
+   const [pending]=await sql`select count(*)::int as calls from arena_cases where answer is null`;
    return {calls:pending.calls,errors:(globalThis as any).__arenaErrors??0};
  }
  if(action==="staff"||action==="manage"){
@@ -121,7 +125,7 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select a.id,a.nickname,a.web_login,p.alias,p.last_login,p.quiet,p.restricted,o.role,p.seen>now()-interval '55 seconds' as online from angel_accounts a
        left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
        where concat_ws(' ',a.web_login,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
-      sql`select c.*,a.nickname from arena_cases c join angel_accounts a on a.id=c.member order by c.answer nulls first,c.at desc limit 60`,
+      sql`select c.*,a.nickname,target.web_login as target_login from arena_cases c join angel_accounts a on a.id=c.member left join angel_accounts target on target.id=c.subject order by (c.answer is null) desc,c.at desc limit 60`,
       sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' order by e.id desc limit 60`,
       sql`select key,value from arena_options`,
       sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`,
@@ -138,6 +142,8 @@ export async function lounge(sql:any,u:any,b:any){
    const key=b.key,value=text(b.value,500),other=b.other;
    if(!["reply","quiet","close"].includes(key))requireOk(op.role==="owner","FORBIDDEN");
    await sql.begin(async(tx:any)=>{
+     const [current]=await tx`select role from arena_operators where account_id=${id} for share`;
+     requireOk(current&&current.role===op.role,"FORBIDDEN");
      if(publicKeys.includes(key)){
        if(key.startsWith("pause")||key==="popup")requireOk(["0","1"].includes(value));
        if(key==="starts"&&value)requireOk(Number.isFinite(Date.parse(value)));
@@ -146,7 +152,7 @@ export async function lounge(sql:any,u:any,b:any){
      }else{
        requireOk(uuid(other)&&other!==id);
        if(key==="close"){
-         const [r]=await tx`delete from arena_web_tables where id=${other} and (state->>'phase'<>'play' or touched<now()-interval '5 minutes') returning id`;
+         const [r]=await tx`delete from arena_web_tables where id=${other} and state->>'phase'<>'play' returning id`;
          requireOk(r);
        }else if(key==="reply"){
          requireOk(value);
@@ -169,10 +175,11 @@ export async function lounge(sql:any,u:any,b:any){
          }
        }
      }
-     await tx`insert into arena_events(actor,action,detail) values(${id},${key},${String(other??"")+" "+(key==="reply"?"답변 완료":value)})`;
+     await tx`insert into arena_events(actor,action,detail) values(${id},${key},${(publicKeys.includes(key)?"":String(other??"")+" ")+(key==="reply"?"답변 완료":value)})`;
    });
    return {ok:true};
  }
  return null;
 }
+
 

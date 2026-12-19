@@ -102,7 +102,7 @@ async function run(g,n,max){
 try{
  for(let i=0;i<6;i++){
   const u={login:tag+i};users.push(u);
-  await api(u,'signup',{login:u.login,password:randomBytes(18).toString('hex')});
+  await api(u,'signup',{adult:true,terms:'preview-20261219',login:u.login,password:randomBytes(18).toString('hex')});
  }
  ensure(new Set(users.map(u=>u.id)).size===6,'sessions');
  console.log('ROOM_QA sessions',users.length);

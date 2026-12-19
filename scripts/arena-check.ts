@@ -26,14 +26,16 @@ try{
    for(let i=0;i<2;i++){
      const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");
      stage="signup";
-     const first=await webLogin(request,{login,password,action:"signup"},db);
+     await webLogin(request,{login,password,action:"signup",adult:false,terms:"preview-20261219"},db).then(()=>{throw Error("AGE")},e=>check(e.message==="INPUT"));
+     await webLogin(request,{login,password,action:"signup",adult:true},db).then(()=>{throw Error("TERMS")},e=>check(e.message==="INPUT"));
+     const first=await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db);
      stage="logout";
      await revokeRailwaySession(first.token,db);
      check(!await getRailwaySession(first.token,db));
      stage="login";
      const next=await webLogin(request,{login,password,action:"login"},db);
      check(next.account.id===first.account.id);
-     await webLogin(request,{login,password,action:"signup"},db).then(()=>{throw Error("DUPLICATE")},e=>check(e.message==="TAKEN"));
+     await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db).then(()=>{throw Error("DUPLICATE")},e=>check(e.message==="TAKEN"));
      await webLogin(request,{login,password:password+"X",action:"login"},db).then(()=>{throw Error("PASSWORD")},e=>check(e.message==="DENIED"));
      members.push(next.account);
      stage="wallet";
@@ -46,7 +48,7 @@ try{
    const snapshot=await arena({id:operator.id,nickname:"admin"},{action:"overview"},db);
    check(snapshot.summary.web>=3);
    await arena(a,{action:"overview"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
-   await tx`insert into public.arena_operators(account_id) values(${a.id})`;
+   await tx`insert into public.arena_operators(account_id,role) values(${a.id},'moderator')`;
    check((await arena(a,{action:"overview"},db)).summary.web>=2);
    stage="social";
    await arena(a,{action:"lobby",game:0},db);
@@ -55,11 +57,17 @@ try{
    check((await arena(b,{action:"people"},db)).rows.some(x=>x.id===a.id));
    await arena(b,{action:"link",other:a.id,kind:"friend"},db);
    await arena(a,{action:"ticket",kind:"문의",body:"QA"},db);
+   await arena(a,{action:"ticket",kind:"문의",body:"QA"},db).then(()=>{throw Error("DUPLICATE_TICKET")},e=>check(e.message==="RATE"));
+   await arena(a,{action:"manage",key:"moderator",other:b.id,value:"1"},db).then(()=>{throw Error("ROLE")},e=>check(e.message==="FORBIDDEN"));
    const staff=await arena(a,{action:"staff"},db);
    check(staff.members.length&&staff.tickets.length);
    await arena(a,{action:"manage",key:"reply",other:staff.tickets.find(x=>x.member===a.id).id,value:"QA"},db);
    await arena(b,{action:"staff"},db).then(()=>{throw Error("ADMIN")},e=>check(e.message==="FORBIDDEN"));
    await tx`delete from arena_options where key in ('pause0','pause1','pause2')`;
+   const caseId=staff.tickets.find(x=>x.member===a.id).id;
+   check((await arena(a,{action:"history"},db)).issues.some(x=>x.id===caseId&&x.answer==="QA"));
+   await arena(a,{action:"manage",key:"reply",other:caseId,value:"QA2"},db).then(()=>{throw Error("DOUBLE_REPLY")},e=>check(e.message==="STALE"));
+   console.log("CONSENT_TICKET_ROLE_OK");
    stage="funding";
    const dummyHash=randomBytes(32).toString("hex");
    const deposit={accountId:a.id,txHash:dummyHash,amountUsdt:"10.000000",points:10000,confirmed:true};
@@ -135,11 +143,13 @@ try{
        await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
        await arena(b,{action:"link",other:a.id,kind:"block"},db);
        check((await run(b,"list")).messages.length===0);
+       await arena(b,{action:"link",other:a.id,kind:"friend"},db).then(()=>{throw Error("BLOCK")},e=>check(e.message==="FORBIDDEN"));
      }
      check((await run(a,"ready")).deadline>Date.now());
      await due(id);
      let r=(await run(a,"list")).rooms.find(x=>x.id===id);turn=r.turn;
      check(r.phase==="play");
+     await arena(a,{action:"manage",key:"close",other:id},db).then(()=>{throw Error("ACTIVE_CLOSE")},e=>check(e.message==="STALE"));
      check((await run(a,"list")).credits.held===(points?r.limit:0));
      if(game<=1){
        for(let i=0;r.phase==="play"&&i<80;i++){
@@ -168,6 +178,9 @@ try{
      }
      check(r.phase==="end"&&r.players.some(x=>x.won)&&r.players.every(x=>x.label));
      stage="play_settle";
+     await run(a,"bet",{move:"check"}).then(()=>{throw Error("REPLAY")},e=>check(e.message==="STALE"));
+     await advanceRoom(tx,id);
+     check((await run(b,"list")).rooms.find(x=>x.id===id).phase==="end");
      const logs=await tx`select * from arena_play_log where turn=${r.turn}`;
      check(logs.length===(points?2:0));
      if(points){
@@ -227,4 +240,5 @@ try{
  if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e.stack?.split("\n").filter(line=>line.includes("arena-check.ts:")).slice(0,2));process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
+
 

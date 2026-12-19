@@ -191,9 +191,10 @@ export function Arena({user,children,choose,identity,busy,accountPanel,toggleAcc
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       <Tools game={game}/>
       {rooms&&opt["pause"+game]==="1"&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
-      {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>2~{[6,4,3][game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
+      {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>2~{[5,4,5][game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
       {rooms?signedIn?<><WebTables key={game} game={game} dealer={opt["dealer"+game]}/>{game!==2&&<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>}</>:<details className="aa-old"><summary>기존 테스트 대기방</summary>{children}</details>:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     <footer><Sections active={active}/></footer>
     </div></main>
 }
+
 

@@ -14,7 +14,7 @@ export async function verifyPartners(){
    const sql=Object.assign((...args:any[])=>t(...args),{begin:(fn:any)=>fn(t)});
    async function account(referral?:string){
     const login="qa"+randomUUID().slice(0,8);
-    const result=await webLogin(new Request("https://example.invalid"),{action:"signup",login,password:randomUUID(),referral},sql as any);
+    const result=await webLogin(new Request("https://example.invalid"),{action:"signup",adult:true,terms:"preview-20261219",login,password:randomUUID(),referral},sql as any);
     return {id:result.account.id,web_login:login};
    }
    const [owner]=await t`select account_id as id from arena_operators where role='owner' limit 1`;

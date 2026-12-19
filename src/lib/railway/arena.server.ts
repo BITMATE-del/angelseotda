@@ -208,7 +208,7 @@ export async function arena(u:User,b:any,sql=database()){
  check([0,1,2].includes(game));
  if(b.action==="list"){
    const invited=typeof b.invite==="string"&&/^[0-9a-f-]{36}$/.test(b.invite)?b.invite:"";
-   const rows=await sql`select id,state from public.arena_web_tables where game=${game} and touched>now()-interval '2 hours'
+   const rows=await sql`select id,state from public.arena_web_tables where game=${game} and (touched>now()-interval '2 hours' or state->>'phase'='play')
      and (coalesce(state->>'privateRoom','false')<>'true' or id::text=${invited} or state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb)
      order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,(id::text=${invited}) desc,touched desc limit 60`;
    const rooms=rows.map(r=>view(r['id'],r['state'],u));
@@ -234,7 +234,7 @@ export async function arena(u:User,b:any,sql=database()){
  return sql.begin(async tx=>{
    const [user]=await tx`select id from public.angel_accounts where id=${u.id} and status='ACTIVE' for update`;
    check(user);
-   await tx`delete from public.arena_web_tables where touched<=now()-interval '2 hours'`;
+   await tx`delete from public.arena_web_tables where touched<=now()-interval '2 hours' and state->>'phase'<>'play'`;
    if(b.action==="freeCredits"){
      const [grant]=await tx`insert into arena_play_credits(member,units,claimed) values(${u.id},800000000,(now() at time zone 'Asia/Seoul')::date)
        on conflict(member) do update set units=arena_play_credits.units+excluded.units,claimed=excluded.claimed
@@ -244,7 +244,7 @@ export async function arena(u:User,b:any,sql=database()){
    }
    if(b.action==="create"||b.action==="join"){
      const [other]=await tx`select id from public.arena_web_tables where game=${game} and state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb limit 1`;
-     if(other&&other['id']!==b.id)throw Error("SEATED");
+     if(other&&(b.action==="create"||other['id']!==b.id))throw Error("SEATED");
    }
    if(b.action==="create"){
      check(typeof b.title==="string"&&b.title.trim().length>0&&b.title.length<=30);
@@ -383,7 +383,7 @@ export function startRoomClock(){
    running=true;
    try{
      const sql=database();
-     const due=await sql`select id from arena_web_tables where touched>now()-interval '2 hours'
+     const due=await sql`select id from arena_web_tables where (touched>now()-interval '2 hours' or state->>'phase'='play')
        and (case when state->>'phase'='end' then greatest(1,coalesce((state->>'deadline')::bigint,0))
           else (state->>'deadline')::bigint end) between 1 and ${Date.now()} order by touched limit 60`;
      const games=new Set<number>();
@@ -403,4 +403,5 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
+
 

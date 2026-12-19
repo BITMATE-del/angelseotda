@@ -38,7 +38,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  useEffect(()=>{
    const timer=setInterval(async()=>{
     if(document.hidden)return;
-    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors)show("미처리 호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
+    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors)show("미처리 신고·문의·호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
     catch{show("운영 서버와 연결을 확인해 주세요.")}
    },30000);
    return()=>clearInterval(timer)
@@ -70,11 +70,12 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  <p>점검 중에는 새 방과 입장, 시작이 제한됩니다. 진행 중인 방은 마지막 동작 후 5분부터 종료할 수 있습니다.</p>
  {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button onClick={()=>save("close","",t.id)}>종료</button></div>)}
  {!overview.tables.length&&<p>열린 방이 없습니다.</p>}</>}
- {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname}<p>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
+ {tab==="신고·문의"&&<>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname} · #{t.id.slice(0,8)} · {t.answer?"답변 완료":"접수"}
+ {t.target_login&&<p>신고 대상 · {t.target_login}</p>}<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
  {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
  {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
- {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
+ {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="디자인·공지"&&<>
  {field("notice","공지 내용")}{field("starts","공지 시작 시각 (기기 현지 시간)","datetime-local")}
  <button onClick={()=>save("popup",data.options.popup==="1"?"0":"1")}>팝업 {data.options.popup==="1"?"끄기":"켜기"}</button>
@@ -101,6 +102,18 @@ export function Member({page,user}:{page:string,user:any}){
     if(!uri.startsWith("data:image/webp")||uri.length>=32000)throw Error();
     setPhoto(uri)
    }catch{show("이 파일을 읽을 수 없어요. 다른 사진을 선택하세요.")}
+ }
+ const [submitting,sending]=useState(false),[receipt,notice]=useState("");
+ async function submitCase(form:HTMLFormElement){
+   if(submitting)return;
+   const body=String(new FormData(form).get("body")||"").trim();
+   if(!body){notice("문의 내용을 입력해 주세요.");return}
+   sending(true);notice("");
+   try{
+     const result=await request({action:"ticket",kind:"문의",body});
+     form.reset();notice("접수 완료 · #"+result.id.slice(0,8));await load()
+   }catch(e){notice((e as Error).message)}
+   finally{sending(false)}
  }
  const [alias,rename]=useState(user.nickname),[portrait,avatar]=useState(user.portrait||"♠");
  const [rest,restSet]=useState(()=>Number(localStorage.getItem("arenaRest")||0));
@@ -132,7 +145,7 @@ export function Member({page,user}:{page:string,user:any}){
  return <div className="aa-box" key={m.id}><b>{m.photo?<img className="at-profile" src={m.photo} alt=""/>:m.portrait} {m.name}</b> · {m.online?"접속 중":"오프라인"}<p>{m.games}전 {m.wins}승 · {pct(m)} · {level(m.games*10+m.wins*5)}</p>
  <div className="at-combos">{friend&&m.room&&<a href={"#"+slug[m.room.game]+"/rooms/"+m.room.id}>친구 방으로</a>}
  <button onClick={()=>link(m.relation?"remove":"friend")}>{m.relation==="block"?"차단 해제":friend?"친구 삭제":m.relation?"신청 취소":m.incoming?"친구 수락":"친구 신청"}</button>
- {m.relation!=="block"&&<button onClick={()=>link("block")}>차단</button>}</div></div>})}
+ {m.relation!=="block"&&<><button onClick={()=>link("block")}>차단</button><button onClick={()=>{const reason=prompt(m.name+"님 신고 사유");if(reason?.trim())void send({action:"ticket",kind:"신고",other:m.id,body:reason.trim()})}}>신고</button></>}</div></div>})}
  {!data?.rows.length&&<p>친구를 검색하거나 게임방에서 신청하세요.</p>}</>:page==="rank"?<>
  <div className="aa-tabs">{["week","month","quarter"].map((v,i)=><button key={v} aria-pressed={period===v} onClick={()=>periodSet(v)}>{["주간","월간","시즌"][i]}</button>)}</div>
  <div className="at-combos">{["전체",...games].map((x,i)=><button key={i} aria-pressed={game===i-1} onClick={()=>select(i-1)}>{x}</button>)}</div>
@@ -162,8 +175,12 @@ export function Member({page,user}:{page:string,user:any}){
  <button className="at-chip" onClick={()=>{if(confirm("현재 기기를 제외하고 로그아웃할까요?"))void send({action:"otherSessions"})}}>다른 기기 로그아웃</button>{data?.sessions.map((x:any,i:number)=><p key={i}>{date(x.at)}</p>)}</details>
  <Password/>
  <details><summary>휴식 알림</summary><div className="at-combos">{[0,30,60,90].map(x=><button key={x} aria-pressed={rest===x} onClick={()=>{localStorage.setItem("arenaRest",String(x));restSet(x);window.dispatchEvent(new Event("arena-rest"))}}>{x?x+"분":"끔"}</button>)}</div></details>
- <details className="ar-support"><summary>고객센터 · 문의 및 답변</summary><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void send({action:"ticket",kind:"문의",body:new FormData(form).get("body")});form.reset()}}><input name="body" placeholder="문의 내용을 적어 주세요" maxLength={500} required/><button>접수</button></form>
- {data?.issues.map((t:any,i:number)=><div key={i}><p className="ar-question">{t.body}</p><time>{date(t.at)} · {t.kind}</time><p className="ar-answer">{t.answer||"답변 대기 중"}</p></div>)}</details>
+ <details className="ar-support"><summary>고객센터 · 문의 및 답변</summary>
+ <form onSubmit={e=>{e.preventDefault();void submitCase(e.currentTarget)}} style={{flexWrap:"wrap"}}>
+ <textarea name="body" aria-label="문의 내용" rows={3} disabled={submitting} style={{width:"100%",padding:12,borderRadius:12,border:"1px solid #dae2ea",fontSize:16,resize:"vertical"}} placeholder="문의 내용을 입력하세요. 비밀번호와 개인키는 적지 마세요." maxLength={500} required/>
+ <button disabled={submitting}>{submitting?"접수 중":"문의 접수"}</button></form>
+ <p role="status">{receipt}</p><button onClick={()=>void load()}>답변 새로고침</button>
+ {data?.issues.map((t:any,i:number)=><div key={t.id} style={{overflowWrap:"anywhere",whiteSpace:"pre-wrap"}}><b>#{t.id.slice(0,8)} · {t.answer?"답변 완료":"접수"}</b><p className="ar-question">{t.body}</p><time>{date(t.at)} · {t.kind}</time><p className="ar-answer">{t.answer||"답변 대기 중"}</p></div>)}</details>
  {user.role&&<a className="aa-go block text-center" href="/admin">운영 화면</a>}
  </>}
  </section>
@@ -197,3 +214,4 @@ function Economics({rows:all}:{rows:any[]}){
  </div>}
  </section>
 }
+

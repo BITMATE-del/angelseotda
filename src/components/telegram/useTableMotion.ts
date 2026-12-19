@@ -11,7 +11,7 @@ export function useTableMotion(room:any,pot:number){
   if(!node)return;
   const old=previous.current;
   previous.current={room,pot};
-  if(document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||!node.animate)return;
+  if(document.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches||!node.animate){node.querySelector(".table-particles")?.replaceChildren();return}
   const surface=node.querySelector(".table-particles");
   const bank=node.querySelector(".pot-amount");
   if(!surface||!bank)return;
@@ -35,6 +35,12 @@ export function useTableMotion(room:any,pot:number){
   const deal=room.phase==="play"&&(old?.room.phase!=="play"||old.room.flow?.rematch!==room.flow?.rematch);
   const exchange=room.phase==="play"&&room.n===4&&old?.room.step!==room.step;
   if(deal||room.phase!=="play")surface.replaceChildren();
+  const compact=frame.width<600;
+  const nextSeat=room.flow?.turnSeat;
+  if(nextSeat&&room.phase==="play"&&old?.room.flow?.turnSeat!==nextSeat){
+    const bust=node.querySelector('[data-pos="'+nextSeat+'"] .bust');
+    bust?.animate([{boxShadow:"0 0 0 0 #ffd278dd"},{boxShadow:"0 0 0 8px #ffd27800"}],{duration:540,iterations:2});
+  }
   let order=0;
   for(const p of room.players){
     const chair=node.querySelector('[data-pos="'+p.pos+'"]');
@@ -44,7 +50,7 @@ export function useTableMotion(room:any,pot:number){
     const count=p.count??(p.hand.length||room.n);
     if(room.phase==="play"){
       const extra=deal?count:exchange?(p.draws?.at(-1)??1):count-(before?.count??count);
-      for(let j=0;j<extra;j++)fly([frame.width*.5,frame.height*.2],dest,"card",j*135+order*34,j);
+      for(let j=0;j<extra;j++)fly([frame.width*.5,frame.height*.2],dest,"card",j*(compact?90:135)+order*34,j);
       if(!deal&&pot>old?.pot&&old.room.flow?.turnSeat===p.pos){
         for(let j=0;j<5;j++)fly(dest,origin,"chip",j*46,j);
       }
@@ -55,8 +61,8 @@ export function useTableMotion(room:any,pot:number){
         chair.querySelector(".bust")?.animate([{scale:1},{scale:1.12,filter:"brightness(1.45)"},{scale:1}],{duration:340});
       }
     }
-    if(room.phase==="end"&&p.won&&room.trial&&room.trial.net>0&&room.players.filter((x:any)=>x.won).length===1){
-      for(let j=0;j<11;j++)fly(origin,dest,"chip",440+j*52,j);
+    if(room.phase==="end"&&old?.room.phase!=="end"&&p.won&&room.trial&&room.trial.net>0&&room.players.filter((x:any)=>x.won).length===1){
+      for(let j=0;j<(compact?7:11);j++)fly(origin,dest,"chip",440+j*52,j);
     }
     order++;
   }
@@ -68,3 +74,4 @@ export function useTableMotion(room:any,pot:number){
  },[token]);
  return root;
 }
+

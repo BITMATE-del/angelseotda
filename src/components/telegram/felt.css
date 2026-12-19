@@ -385,3 +385,16 @@
 @media(prefers-reduced-motion:no-preference){
  .aa.ar .felt .gusa-banner{animation:arenaPulseIn .36s ease-out}
 }
+
+/* Stable touch targets and focus indicators, including small landscape displays. */
+.aa.ar .seat-table :is(button,summary){touch-action:manipulation}
+.aa.ar .seat-table :is(button,summary):focus-visible{outline:2px solid #ffe095;outline-offset:-3px}
+.aa.ar .seat-table .decision button:not(:disabled):active{filter:brightness(1.17)}
+@media(pointer:coarse){
+ .aa.ar .seat-table{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ .aa.ar .seat-table .seat-members button{min-height:44px}
+ .aa.ar .seat-table input{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ .aa.ar .seat-table .felt *,.aa.ar .seat-table .felt *::before,.aa.ar .seat-table .felt *::after{animation:none!important;transition:none!important}
+}

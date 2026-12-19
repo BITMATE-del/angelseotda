@@ -99,6 +99,8 @@ try {
    await tx`create table if not exists arena_cases(
      id uuid primary key default gen_random_uuid(),member uuid references angel_accounts(id),kind text,
      subject uuid,body text,answer text,at timestamptz default now())`;
+   await tx`create index if not exists arena_cases_recent on arena_cases(member,at desc)`;
+   await tx`create index if not exists arena_cases_open on arena_cases(at desc) where answer is null`;
    await tx`create table if not exists arena_options(key text primary key,value text not null)`;
    await tx`create table if not exists arena_events(id bigint generated always as identity primary key,
      actor uuid,action text,detail text,at timestamptz default now())`;
@@ -149,4 +151,5 @@ try {
  });
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}
+
 

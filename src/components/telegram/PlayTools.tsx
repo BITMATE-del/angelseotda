@@ -72,22 +72,48 @@ export function useLive(game:number,refresh:()=>void){
  const [live,set]=useState(false);
  useEffect(()=>{
    let closed=false,ws:WebSocket|undefined,timeout=0,last=0,delay=1000;
+   function retry(){
+     if(closed||!navigator.onLine)return;
+     clearTimeout(timeout);
+     timeout=window.setTimeout(connect,delay+Math.random()*300);
+     delay=Math.min(30000,delay*2);
+   }
    function connect(){
-     if(closed)return;
+     if(closed||!navigator.onLine||ws&&ws.readyState<=1)return;
+     clearTimeout(timeout);
      try{
-       ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/arena-live");
-       ws.onmessage=e=>{
-         if(closed)return;
+       const socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/arena-live");
+       ws=socket;last=Date.now();
+       socket.onmessage=e=>{
+         if(closed||socket!==ws)return;
          last=Date.now();
-         if(e.data==="hello"){ws?.send(String(game));set(true);delay=1000;refresh()}
+         if(e.data==="hello"){socket.send(String(game));set(true);delay=1000;refresh()}
          if(e.data==="refresh"&&!document.hidden)refresh();
        };
-       ws.onclose=()=>{if(!closed){set(false);timeout=window.setTimeout(connect,delay);delay=Math.min(30000,delay*2)}};
-     }catch{set(false)}
+       socket.onclose=()=>{if(!closed&&socket===ws){set(false);retry()}};
+       socket.onerror=()=>socket.close();
+     }catch{set(false);retry()}
+   }
+   function offline(){
+     clearTimeout(timeout);const old=ws;ws=undefined;old?.close();set(false);
+   }
+   function resume(){
+     if(document.hidden||!navigator.onLine)return;
+     if(ws&&Date.now()-last>44000)offline();
+     delay=1000;connect();
    }
    connect();
-   const timer=setInterval(()=>{if(ws?.readyState===1){if(last&&Date.now()-last>44000)ws.close();else ws.send("ping")}},18000);
-   return ()=>{closed=true;clearTimeout(timeout);clearInterval(timer);ws?.close()};
+   window.addEventListener("online",resume);
+   window.addEventListener("offline",offline);
+   document.addEventListener("visibilitychange",resume);
+   const timer=setInterval(()=>{
+     if(ws&&Date.now()-last>44000){offline();connect()}
+     else if(ws?.readyState===1)ws.send("ping");
+   },18000);
+   return ()=>{closed=true;clearTimeout(timeout);clearInterval(timer);ws?.close();
+     window.removeEventListener("online",resume);window.removeEventListener("offline",offline);
+     document.removeEventListener("visibilitychange",resume)};
  },[game]);
  return live;
 }
+
