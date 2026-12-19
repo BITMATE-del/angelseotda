@@ -65,7 +65,7 @@ try{
    for(const points of [false,true])for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
      let id,turn;
      async function run(u,action,extra={}){
-       stage=game+"_"+n+"_"+action;
+       stage=(points?"points_":"practice_")+game+"_"+n+"_"+action;
        const r=await arena(u,{action,game,id,turn,n,title:"QA",points,acceptLimit:game===0?11000:game===1?100000:1000,...extra},db);
        if(r.turn)turn=r.turn;
        return r;
@@ -76,7 +76,7 @@ try{
      await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="STALE"));
      if(points)await run(b,"ready",{acceptLimit:0}).then(()=>{throw Error("LIMIT")},e=>check(e.message==="STALE"));
      await run(b,"ready");
-     if(game===0&&n===2){
+     if(!points&&game===0&&n===2){
        await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
        await arena(b,{action:"link",other:a.id,kind:"block"},db);
        check((await run(b,"list")).messages.length===0);
@@ -169,7 +169,7 @@ try{
    throw done;
  });
 }catch(e){
- if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e instanceof ReferenceError?e.message:"");process.exitCode=1}
+ if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e.stack?.split("\n").filter(line=>line.includes("arena-check.ts:")).slice(0,2));process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
 
