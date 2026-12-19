@@ -320,13 +320,13 @@ export function RailwayTelegramPreview() {
       {signup&&<label>비밀번호 확인<input type="password" name="confirm" placeholder="한 번 더 입력해 주세요" required autoComplete="new-password"/></label>}
       {signup&&<label>추천코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="없으면 본사 직속" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후 변경 불가 · 모의 수수료 배분용, 추가 부담 없음</small></label>}
       {signup&&<section style={{fontSize:14,lineHeight:1.6,textAlign:"left",marginBlock:12}}>
-        <details><summary>테스트 이용약관 · 2026.12.19</summary>
-          <p>엔젤아레나는 만 19세 이상을 대상으로 하는 테스트 서비스입니다. 점검 중 접속이 제한되거나 테스트 기록이 초기화될 수 있습니다.</p>
+        <details><summary>이용약관 · 2026.12.19</summary>
+          <p>엔젤아레나는 만 19세 이상을 대상으로 하는 게임 서비스입니다. 점검 중에는 접속이 제한될 수 있습니다.</p>
           <p>타인 사칭, 계정 공유, 부정 플레이, 욕설과 개인정보 게시를 금지합니다. 위반 시 채팅 또는 계정 이용이 제한될 수 있습니다. 신고와 이의 신청은 마이페이지 고객센터에서 접수합니다.</p>
           <p>게임 포인트는 현금 가치가 없고 양도하거나 환전할 수 없습니다. 충전 잔액과 별도로 기록됩니다. 포인트전에서 단독 승리 시 팟에서 3.3%를 차감하며, 도중 퇴장해도 판은 자동 진행됩니다.</p>
         </details>
         <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" name="adult" required style={{width:18,height:18,margin:0}}/>만 19세 이상입니다 (필수)</label>
-        <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" name="terms" value="preview-20261219" required style={{width:18,height:18,margin:0}}/>테스트 이용약관에 동의합니다 (필수)</label>
+        <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" name="terms" value="web-20261219" required style={{width:18,height:18,margin:0}}/>이용약관에 동의합니다 (필수)</label>
       </section>}
       {signup&&<p className="ar-match" aria-live="polite">비밀번호가 일치하지 않습니다.</p>}
       <button disabled={busy} className="aa-go">{busy?"처리 중…":signup?"가입하고 시작하기":"로그인"}</button>

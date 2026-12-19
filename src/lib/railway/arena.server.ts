@@ -190,7 +190,7 @@ export function view(id:string,t:Table,u:User){
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
- if(process.env['BACKEND_MODE']!=="railway_postgres_staging"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="staging"||!process.env['DATABASE_URL'])throw Error("DISABLED");
+ if(process.env['BACKEND_MODE']!=="railway_postgres_production"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="production"||!process.env['DATABASE_URL'])throw Error("DISABLED");
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
 export async function arena(u:User,b:any,sql=database()){
@@ -380,7 +380,7 @@ export async function advanceRoom(tx:any,id:string){
 }
 export function startRoomClock(){
  const state=globalThis as any;
- if(state.__arenaClock||process.env['ARENA_SELFTEST']==="1"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="staging"||process.env['BACKEND_MODE']!=="railway_postgres_staging"||!process.env['DATABASE_URL'])return;
+ if(state.__arenaClock||process.env['ARENA_SELFTEST']==="1"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="production"||process.env['BACKEND_MODE']!=="railway_postgres_production"||!process.env['DATABASE_URL'])return;
  let running=false;
  async function sweep(){
    if(running)return;

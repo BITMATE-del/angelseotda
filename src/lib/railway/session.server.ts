@@ -8,8 +8,8 @@ export const ANGEL_SESSION_COOKIE = "__Host-angel_session";
 
 let pool: ReturnType<typeof postgres> | undefined;
 function db() {
-  if (process.env['BACKEND_MODE'] !== "railway_postgres_staging" ||
-      process.env['RAILWAY_ENVIRONMENT_NAME'] !== "staging" ||
+  if (process.env['BACKEND_MODE'] !== "railway_postgres_production" ||
+      process.env['RAILWAY_ENVIRONMENT_NAME'] !== "production" ||
       !process.env['DATABASE_URL']) {
     throw new Error("SESSION_STAGING_ONLY");
   }
@@ -43,7 +43,7 @@ export function tokenFromCookie(header: string | null): string | null {
 export function webOrigin(request: Request) {
  const origin=request.headers.get("origin");
  const host=process.env['RAILWAY_PUBLIC_DOMAIN'];
- if(process.env['RAILWAY_ENVIRONMENT_NAME']==="staging"&&host)return origin==="https://"+host;
+ if(process.env['RAILWAY_ENVIRONMENT_NAME']==="production"&&host)return origin==="https://"+host;
  return origin===new URL(request.url).origin;
 }
 export function isSameOriginPost(request: Request) {
@@ -119,7 +119,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
   const signup=data.action==="signup";
   if(!/^[a-z0-9_]{4,20}$/.test(login)||typeof password!=="string"||
     password.length<8||password.length>128||(!signup&&data.action!=="login"))throw Error("INPUT");
-  if(signup&&(data.adult!==true||data.terms!=="preview-20261219"))throw Error("INPUT");
+  if(signup&&(data.adult!==true||data.terms!=="web-20261219"))throw Error("INPUT");
   if(signup&&login==="admin")throw Error("TAKEN");
   const peer=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
   if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
@@ -141,7 +141,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
         if(!created)throw Error("TAKEN");
         id=created.id;
         await attach(tx,id,data.referral);
-        await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입 · 약관 preview-20261219 동의 · 만 19세 이상 자가확인')`;
+        await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입 · 약관 web-20261219 동의 · 만 19세 이상 자가확인')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
       }
       if(!signup){

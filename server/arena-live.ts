@@ -5,7 +5,7 @@ const peers:Map<any,number>=scope.__arenaPeers??=new Map();
 export default defineWebSocketHandler({
  open(peer){
    const origin=peer.request.headers.get("origin");
-   if(process.env.RAILWAY_ENVIRONMENT_NAME!=="staging" || !process.env.RAILWAY_PUBLIC_DOMAIN ||
+   if(process.env.RAILWAY_ENVIRONMENT_NAME!=="production" || !process.env.RAILWAY_PUBLIC_DOMAIN ||
       (origin!=="https://"+process.env.RAILWAY_PUBLIC_DOMAIN && !(process.env.ARENA_SELFTEST==="1"&&!origin))){
      peer.close(1008);return;
    }

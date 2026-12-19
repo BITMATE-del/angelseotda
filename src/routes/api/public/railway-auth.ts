@@ -12,9 +12,9 @@ function json(data: unknown, status = 200, headers?: HeadersInit) {
   } });
 }
 function previewEnabled() {
-  return process.env['BACKEND_MODE'] === "railway_postgres_staging"
-    && process.env['RAILWAY_ENVIRONMENT_NAME'] === "staging"
-    && process.env['ANGEL_AUTH_PREVIEW_ENABLED'] === "true";
+  return process.env['BACKEND_MODE'] === "railway_postgres_production"
+    && process.env['RAILWAY_ENVIRONMENT_NAME'] === "production"
+    && process.env['ARENA_WEB_ENABLED'] === "true";
 }
 function hidden() {
   return json({ error: "NOT_FOUND" }, 404);
