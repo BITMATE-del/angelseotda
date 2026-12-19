@@ -225,6 +225,18 @@ try{
    await arena(a,{action:"ready",game:0,id:room.id,turn:room.turn},db);
    await due(room.id);
    const started=(await arena(a,{action:"list",game:0},db)).rooms.find(x=>x.id===room.id);
+   stage="isolated restore";
+   // These rows belong only to this uncommitted rehearsal. No member rows enter the snapshot.
+   await tx`create temporary table restore_qa (like public.arena_web_tables including constraints) on commit drop`;
+   const [dump]=await tx`select row_to_json(t)::text as payload from public.arena_web_tables t where id=${room.id}`;
+   await tx`insert into restore_qa select * from json_populate_record(null::public.arena_web_tables,${dump.payload}::text::json)`;
+   const [restored]=await tx`select q.state,q.id from restore_qa q join public.arena_web_tables a on a.id=q.id
+     where a.state=q.state and a.game=q.game and a.touched=q.touched`;
+   check(restored.id===room.id&&restored.state.turn===started.turn);
+   await tx`delete from public.arena_web_tables where id=${room.id}`;
+   await tx`insert into public.arena_web_tables select * from restore_qa`;
+   console.log("ISOLATED_GAME_DB_RESTORE_OK");
+   stage="resume after restore";
    await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${room.id}`;
    await advanceRoom(tx,room.id);
    const checked=(await arena(b,{action:"list",game:0},db)).rooms.find(x=>x.id===room.id);
@@ -251,6 +263,9 @@ try{
    stage="auth scenarios";
    const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");
    const first=await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db);
+   for(let i=0;i<5;i++)await webLogin(request,{login,password:password+"-",action:"login"},db)
+     .then(()=>{throw Error("BAD")},e=>check(e.message==="DENIED"));
+   check((await tx`select id from arena_events where actor=${first.account.id} and action='login_alert'`).length===1);
    const again=await webLogin(request,{login,password,action:"login"},db);
    check(!await getRailwaySession(first.token,db));
    const req=(token:string)=>new Request("https://localhost/",{headers:{cookie:"__Host-angel_session="+token}});

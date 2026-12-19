@@ -125,8 +125,8 @@ export async function lounge(sql:any,u:any,b:any){
  if(action==="signals"){
    const [op]=await sql`select role from arena_operators where account_id=${id}`;
    requireOk(op,"FORBIDDEN");
-   const [pending]=await sql`select count(*)::int as calls from arena_cases where answer is null`;
-   return {calls:pending.calls,errors:(globalThis as any).__arenaErrors??0};
+   const [pending]=await sql`select count(*)::int as calls, (select count(*)::int from arena_events where action='login_alert' and at>now()-interval '10 minutes') as suspicious from arena_cases where answer is null`;
+   return {calls:pending.calls,suspicious:pending.suspicious,errors:(globalThis as any).__arenaErrors??0};
  }
  if(action==="staff"||action==="manage"){
    const [op]=await sql`select role from arena_operators where account_id=${id}`;
@@ -137,7 +137,7 @@ export async function lounge(sql:any,u:any,b:any){
      const [members,tickets,logs,options,history,trials,counts]=await Promise.all([
       sql`select a.id,a.nickname,a.web_login,p.alias,p.last_login,p.quiet,p.restricted,o.role,p.seen>now()-interval '55 seconds' as online from angel_accounts a
        left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
-       where concat_ws(' ',a.web_login,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
+       where concat_ws(' ',case when ${op.role==='owner'} then a.web_login end,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
       sql`select c.*,a.nickname,target.nickname as target_login from arena_cases c join angel_accounts a on a.id=c.member left join angel_accounts target on target.id=c.subject where concat_ws(' ',c.id::text,c.kind,c.body,c.answer,a.nickname,target.nickname) ilike ${filter} order by (c.answer is null) desc,c.at desc limit 60`,
       sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' and (${op.role==='owner'} or e.actor=${id}) and concat_ws(' ',e.action,e.detail,a.nickname) ilike ${term} order by e.id desc limit 60`,
       sql`select key,value from arena_options`,

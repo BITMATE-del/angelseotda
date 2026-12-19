@@ -40,7 +40,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  useEffect(()=>{
    const timer=setInterval(async()=>{
     if(document.hidden)return;
-    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors)show("미처리 신고·문의·호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
+    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors||obj.suspicious)show("로그인 경고 "+obj.suspicious+"건 · 미처리 신고·문의·호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
     catch{show("운영 서버와 연결을 확인해 주세요.")}
    },30000);
    return()=>clearInterval(timer)
@@ -63,7 +63,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
  {tab==="충전신청"&&<FundingPanel admin/>}
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
- {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"회원"}</b><p>{m.online?"접속 중":"최근 로그인"} · {date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
+ {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"회원"}</b><p>{m.online?"접속 중":owner?"최근 로그인":"오프라인"} {owner&&date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
  <button onClick={()=>save("quiet",m.quiet?"0":"1",m.id)}>{m.quiet?"채팅 허용":"채팅 제한"}</button>
  {owner&&<><button onClick={()=>save("restricted",m.restricted?"0":"1",m.id)}>{m.restricted?"이용 허용":"이용 제한"}</button>

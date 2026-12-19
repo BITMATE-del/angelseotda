@@ -283,6 +283,7 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
   if(action==="closeAccount"&&!op&&!s.secret&&data.confirm==="회원탈퇴"){
    const [hold]=await tx`select 1 where exists(select 1 from angel_wallets where account_id=${id} and (balance<>0 or locked_balance<>0))
      or exists(select 1 from arena_web_tables where state->'players' @> ${JSON.stringify([{id}])}::jsonb)
+     or exists(select 1 from arena_event_balances where member=${id} and points>0)
      or exists(select 1 from arena_play_holds where member=${id})
      or exists(select 1 from arena_funding_balances where member=${id} and (points>0 or reserved>0))
      or exists(select 1 from arena_funding_deposit_requests where member=${id} and status='pending')
@@ -299,6 +300,7 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
    await tx`update arena_replies set deleted=true,body='' where author=${id}`;
    await tx`delete from arena_votes where member=${id}`;
    await tx`delete from arena_security where member=${id}`;
+   await tx`delete from arena_events where actor=${id} and action='login'`;
    await revoke();await audit("account_closed");return {ok:true}
   }
   throw Error("DENIED")
