@@ -54,7 +54,8 @@ export async function creditConfirmedDeposit(db:any,data:any){
  must(validPoints(data.points) && data.confirmed===true);
  return db.begin(async(tx:any)=>{
   const [user]=await tx`select id from angel_accounts where id=${data.accountId} and status='ACTIVE' for update`;must(user);
-  const [prior]=await tx`select member,points from arena_funding_deposits where tx_hash=${data.txHash} for update`;
+  const hash=data.txHash.toLowerCase();
+  const [prior]=await tx`select member,points from arena_funding_deposits where tx_hash=${hash} for update`;
   if(prior){
    must(prior.member===data.accountId && Number(prior.points)===data.points,"TX_CONFLICT");
    return {credited:false,duplicate:true};
