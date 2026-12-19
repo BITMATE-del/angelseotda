@@ -3,6 +3,7 @@ import {begin,play,info,visible} from "../game/arenaSeotda";
 import {emptySeatNumbers} from "../game/seatOrder";
 import {split} from "./referrals.server";
 import {lounge} from "./lounge.server";
+import {startTronGridMonitor} from "./trongrid.server";
 import {scrypt as derive,randomBytes} from "node:crypto";
 import {promisify} from "node:util";
 const hash=promisify(derive);
@@ -193,7 +194,7 @@ function database(){
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
 export async function arena(u:User,b:any,sql=database()){
- if(sql===pool)startRoomClock();
+ if(sql===pool){startRoomClock();startTronGridMonitor(sql)}
  const extra=await lounge(sql,u,b);
  if(extra)return extra;
  if(b.action==="overview"){
