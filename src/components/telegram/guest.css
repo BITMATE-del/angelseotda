@@ -1,0 +1,71 @@
+
+.aa.ar[data-game=home] .aa-inner:has(.gh){max-width:1152px}
+.gh{color:#162940;text-align:left;letter-spacing:-.035em}
+.gh .gh-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at bottom right,#96e6d4,transparent 56%),linear-gradient(110deg,#e3f8f6,#bcf4e2);border-radius:25px;padding:38px 5%;display:flex;align-items:center;min-height:252px}
+.gh-hero>div{z-index:1}
+.gh-hero>div>span{color:#00735e;font-size:12px;font-weight:800;letter-spacing:.16em}
+.gh .gh-hero h1{font-weight:800;font-size:clamp(32px,3.1vw,42px);letter-spacing:-.06em;line-height:1.2;margin:8px 0 10px}
+.gh .gh-hero p{font-size:16px;color:#3c5962;margin:0}
+.gh .gh-hero>svg{position:absolute;right:4%;width:44%;height:94%;top:2%;z-index:-1}
+.gh-cta,.gh-copy{display:flex;gap:10px;align-items:center;margin-top:24px}
+.gh .gh-cta button,.gh .gh-copy button,.gh .gh-practice{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;background:#112f40;border:0;padding:10px 18px;color:white;font-weight:700;font-size:15px;letter-spacing:-.025em;border-radius:13px}
+.gh .gh-cta button+button{color:#13584d;background:#ffffffc9}
+.gh .gh-layout{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;margin:24px 0}
+.gh-layout>section{background:white;border:1px solid #e6ebf1;border-radius:22px;padding:28px;box-shadow:0 5px 20px #21395404;min-width:0}
+.gh .gh-layout h2{display:flex;align-items:center;gap:9px;color:#172a41;font-size:22px;font-weight:780;letter-spacing:-.05em;margin:0 0 20px}
+.gh-layout h2 svg{color:#00876b;width:21px}
+.gh-games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gh .gh-games button{padding:18px 0 14px;display:flex;align-items:center;flex-direction:column;position:relative;background:#f6f8fb;border-radius:17px;box-shadow:inset 0 0 0 1px #edf0f5;color:#1d3048}
+.gh .gh-games button:hover{background:#eef4f8}
+.gh .gh-games button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #00a784;background:#f0fcf8}
+.gh-games .ar-portrait{display:block;width:65px;height:65px;border-radius:50%;margin-bottom:10px}
+.gh-games button>svg{position:absolute;right:10px;top:10px;border-radius:50%;background:#009a7a;color:#fff;padding:3px;stroke-width:3}
+.gh-games b,.gh-step b{font-size:17px;letter-spacing:-.045em}
+.gh-games span{display:flex;align-items:center;gap:5px;color:#687790;font-size:13px;margin-top:2px}
+.gh .gh-copy button{background:#00836b;flex:1;min-height:49px}
+.gh .gh-copy button+button{flex:none;color:#00745f;background:#e3f7f1}
+.gh-copy svg{width:18px}
+.gh .gh-copy button:first-child:hover{background:#006e59}
+.gh .gh-layout p{font-size:14px;line-height:1.6;color:#607089;margin:12px 0}
+.gh .gh-practice{background:#f1f5f9;color:#354a64;margin-top:14px}
+.gh .gh-practice:hover{background:#e5eef5}
+.gh-step{display:flex;gap:15px;padding:20px 0;align-items:center}
+.gh-step+.gh-step{border-top:1px solid #edf0f5}
+.gh-step i{display:grid;place-items:center;border-radius:16px;width:46px;height:46px;background:#e2f7f0;color:#008268;flex:none}
+.gh-step:nth-child(3) i{color:#316ac2;background:#e8f1ff}
+.gh-step:nth-child(4) i{color:#7556bb;background:#f2eeff}
+.gh .gh-step p{margin:4px 0 0}
+.gh .gh-tier,.gh-log>div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:14px;background:#eff9f6;border-radius:14px;color:#046951}
+.gh-log>div{margin-bottom:8px;font-size:14px}
+.gh-log{margin-bottom:16px}
+.gh .gh-tier b{font-size:23px;letter-spacing:.04em}
+.gh .gh-layout input[type=range],.gh progress{width:100%;accent-color:#009d80;display:block;padding:0!important;margin:12px 0 18px}
+.gh .gh-layout label{display:block;font-weight:700;margin:20px 0 0}
+.gh [role=status] input{width:100%;margin-top:10px}
+.ar .gh button:active{transform:scale(.98)}
+@media(max-width:900px){.gh .gh-layout{grid-template-columns:1fr;gap:16px}.gh-step{padding:14px 0}.gh .gh-hero>svg{right:0}.gh .gh-hero p{font-size:14px}}
+@media(max-width:729px){
+.gh .gh-hero{padding:21px 18px 16px;min-height:0;border-radius:20px}
+.gh-hero>div{width:100%}
+.gh .gh-hero>svg{right:-1%;top:3px;height:112px;width:45%}
+.gh .gh-hero h1{font-size:clamp(20px,5.6vw,29px);margin:5px 0 7px}
+.gh-hero>div>span{font-size:10px}
+.gh .gh-hero p{max-width:56%;font-size:13px;line-height:1.45}
+.gh .gh-layout{margin:14px 0;gap:14px}
+.gh-layout>section{padding:18px 15px;border-radius:19px}
+.gh .gh-layout h2{font-size:19px;margin-bottom:15px}
+.gh-cta,.gh-copy{gap:7px;margin-top:16px}
+.gh .gh-cta button,.gh .gh-copy button,.gh .gh-practice{min-height:44px;padding:10px;font-size:14px;gap:4px}
+.gh .gh-cta button:first-child{flex:1}
+.gh .gh-cta button+button{padding-inline:14px}
+.gh-games{gap:7px}
+.gh .gh-games button{padding:14px 0 11px;border-radius:13px}
+.gh-games .ar-portrait{width:52px;height:52px;margin-bottom:6px}
+.gh-games button>svg{top:6px;right:5px}
+.gh-games b,.gh-step b{font-size:15px}
+.gh .gh-layout p{font-size:13px}
+.gh-step{gap:12px;padding:12px 0}
+.gh-step:last-child{padding-bottom:0}
+.gh-step i{width:40px;height:40px;border-radius:13px}
+}
+@media(max-width:370px){.gh .gh-hero{padding:16px 12px}.gh .gh-hero h1{font-size:18px}.gh .gh-hero p{font-size:12px}.gh .gh-cta button,.gh .gh-copy button{font-size:12px;padding-inline:7px}.gh .gh-games b{font-size:14px}.gh-games span{font-size:12px}}
