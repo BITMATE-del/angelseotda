@@ -20,7 +20,6 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
        return json({count:await revokeOthers(u.id,token)});
      }
      if(u?.role&&!u.verifiedStaff){
-       if(input.action==="overview"&&!u.enrolled)return json({setup:true});
        if(["overview","signals","scheduleNotice","staff","manage","report","opsChange","opsLog","opsMembers","opsWallet","partners","eventQueue","fundingWithdrawalsQueue","fundingDepositQueue","fundingAssignAddress"].includes(input.action))return json({},403);
      }
      if(input.action==="fundingQuote"){
@@ -47,5 +46,6 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }
  }
 }}});
+
 
 

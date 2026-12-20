@@ -1,4 +1,3 @@
-import {Security} from "./Security";
 import {TierPicker,tierTitle} from "./TierPicker";
 import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
@@ -25,8 +24,7 @@ function OperatorLogin(){
    lock(true);fail("");
    try{
     const res=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action:"login",operatorLogin:true,login:form.get("login"),password:form.get("password"),otp:String(form.get("otp")||"").trim()})});
-    if(res.status===428){fail("인증 앱의 새 코드 또는 백업 코드를 입력해 주세요.");return}
+      body:JSON.stringify({action:"login",operatorLogin:true,login:form.get("login"),password:form.get("password")})});
     if(!res.ok){fail(res.status===429?"잠시 후 다시 시도해 주세요.":res.status>=500?"서버에 연결할 수 없어요.":"운영 계정과 비밀번호를 확인해 주세요.");return}
     if(!(await res.json()).account?.role){fail("접근 권한이 없습니다.");return}
     location.replace("/admin");
@@ -37,20 +35,18 @@ function OperatorLogin(){
    <h2>관리자 로그인</h2>
    <label>아이디<input required name="login" autoComplete="username" maxLength={20}/></label>
    <label>비밀번호<input required type="password" name="password" autoComplete="current-password" maxLength={128}/></label>
-   <label>운영자 인증 코드<input type="password" name="otp" autoComplete="one-time-code" maxLength={48} placeholder="인증 앱 또는 백업 코드"/></label>
-   <small>2단계 인증을 설정한 계정만 입력하세요.</small>
    {error&&<p role="alert">{error}</p>}
    <button type="submit" className="aa-go" disabled={busy}>{busy?"확인 중…":"로그인"}</button>
  </form>
 }
 export function WebAdmin(){
- const [data,set]=useState<{setup?:boolean;summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
+ const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
  const [outage,signal]=useState(""),health=useRef(false);
  useEffect(()=>{
  let live=true,running=false,recover=0;
  async function check(){
- if(running||!live||!data||data.setup)return;
+ if(running||!live||!data)return;
  running=true;
  try{
  const res=await fetch("/healthz",{cache:"no-store",signal:AbortSignal.timeout(4500)});
@@ -61,15 +57,15 @@ export function WebAdmin(){
  }
  const t=setInterval(check,7000);window.addEventListener("offline",check);
  return()=>{live=false;clearInterval(t);clearTimeout(recover);window.removeEventListener("offline",check)}
- },[!!data,data?.setup]);
+ },[!!data]);
  async function refresh(){
    try{set(await request({action:"overview"}));fail("");if(health.current)signal("")}catch(e){const msg=(e as Error).message;if(/로그인|권한/.test(msg)){set(undefined);fail(msg)}else{health.current=true;signal("운영센터 연결 지연 · 자동 재확인 중")}}
  }
- useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden&&!data?.setup)void refresh()},15000);return()=>clearInterval(timer)},[data?.setup]);
+ useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong>{data?<span className="op-live">운영 계정</span>:<button onClick={refresh}>다시 확인</button>}</header>
   {outage&&<p role="alert" className="op-warn">{outage}</p>}
-  {error?<OperatorLogin/>:!data?<p>조회 중…</p>:data.setup?<section className="aa-box"><h2>운영센터 보호 설정</h2><p>인증 앱 등록 후 백업 코드를 따로 보관해 주세요.</p><Security staff/><button className="aa-go" onClick={refresh}>등록 후 운영센터 열기</button></section>:<>
+  {error?<OperatorLogin/>:!data?<p>조회 중…</p>:<>
   <Staff overview={data} refresh={refresh}/>
   <button className="aa-go operator-exit" onClick={async()=>{
     try{const r=await fetch("/api/public/railway-auth",{method:"DELETE"});if(r.ok){location.replace("/admin");return}}catch{}
@@ -249,4 +245,5 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
     <p>{room?.points?(room.wagerVersion===1?"보유잔액으로 정산됩니다. 출금·환전 불가":"기존 판 종료 후 추가 이용이 중단됩니다."):"연습 대전은 보유잔액이 변동되지 않습니다."} 2시간 동안 진행이 없으면 자동 종료됩니다.</p>
   </section>
 }
+
 

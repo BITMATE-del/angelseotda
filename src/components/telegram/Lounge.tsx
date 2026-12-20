@@ -67,7 +67,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {message&&<p role="status">{message}</p>}
  {data&&<>
  <Desk data={data} overview={overview} tab={tab} go={navigate} refresh={refresh}>
- {tab==="보안"&&<div className="op-box"><Security staff enabled={data.otpEnabled}/><Password/></div>}
+ {tab==="보안"&&<div className="op-box"><Password/></div>}
  {owner&&(tab==="회원"||tab==="포인트")&&<Directory key={tab+filter} initial={filter} log={tab==="포인트"} refresh={refresh}/>}
  {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
  {owner&&tab==="충전신청"&&<FundingPanel admin/>}
@@ -306,3 +306,4 @@ function Daily(){
  {!data.ads.length&&<p>집계된 광고가 없습니다.</p>}
  {data.ads.map((r:any,i:number)=><p key={i}>{r.brand} · {Number(r.slot.slice(7))<6?"메인 "+(Number(r.slot.slice(7))+1):"서브 "+(Number(r.slot.slice(7))-5)} · 노출 {fmt(r.views)} · 클릭 {fmt(r.clicks)} · 클릭률 {+r.views?(100*r.clicks/r.views).toFixed(1)+"%":"—"}</p>)}</div></>:!error&&<p>집계 중…</p>}</>
 }
+

@@ -41,7 +41,7 @@ export function Desk({data,overview,tab,go,refresh,children}:{data:any,overview:
  <button className="op-line" onClick={()=>go("회원","new")}>최근 24시간 가입<b>{fmt(c.joined)}명</b></button>
  {owner&&<><button className="op-line" onClick={()=>go("수수료·손익")}>오늘 포인트전<b>{fmt(s?.rounds)}판</b></button><button className="op-line" onClick={()=>go("포인트")}>오늘 지급 − 차감<b>{points(s?.changed)}</b></button></>}
  <button className="op-line" onClick={()=>go("방")}>게임 점검 현황<b>{games.filter((_,i)=>data.options["pause"+i]==="1").join(", ")||"개별 점검 없음"}</b></button>
- <button className="op-line" onClick={()=>go("보안")}>내 계정 2단계 인증<b>{data.otpEnabled?"사용 중":"설정하기"}</b></button>
+ <button className="op-line" onClick={()=>go("보안")}>관리자 비밀번호<b>변경하기</b></button>
  <p>현재 서버 오류 누계 {fmt(data.errors)}건 · 15초마다 갱신</p></div>
  </>}
  {children}</div></div>
@@ -133,4 +133,5 @@ function MemberDesk({id,close,refresh}:{id:string,close:()=>void,refresh:()=>voi
  {!data.rows.length&&<p>기록이 없습니다.</p>}{data.rows.map((r:any,i:number)=><Entry key={i} r={r}/>)}<Pager page={page} set={n=>{if(!busy&&!review)void load(n)}} more={data.more}/></div></>}
  </>
 }
+
 

@@ -141,7 +141,6 @@ export async function lounge(sql:any,u:any,b:any){
    requireOk(op,"FORBIDDEN");
    if(action==="staff"){
      const search=text(b.query,40),term="%"+text(b.audit,60)+"%",filter="%"+text(b.ticket,60)+"%";
-     const [auth]=await sql`select secret is not null as enabled from arena_security where member=${id}`;
      const [members,tickets,logs,options,history,trials,counts]=await Promise.all([
       sql`select a.id,a.nickname,a.web_login,p.alias,p.last_login,p.quiet,p.restricted,o.role,p.seen>now()-interval '55 seconds' as online from angel_accounts a
        left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
@@ -165,7 +164,7 @@ export async function lounge(sql:any,u:any,b:any){
        (select count(*) from arena_funding_game_rounds where settled_at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul') as rounds,
        (select coalesce(sum(delta),0) from arena_wallet_actions where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul') as changed
        from arena_funding_balances`:[];
-     return {summary,scope:op.scope,otpEnabled:!!auth?.enabled,errors:(globalThis as any).__arenaErrors??0,members:op.role==="owner"?members:members.map(({web_login,last_login,...safe}:any)=>safe).filter(()=>["all","rooms"].includes(op.scope)),tickets:op.role==="owner"||["all","support"].includes(op.scope)?tickets:[],logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
+     return {summary,scope:op.scope,errors:(globalThis as any).__arenaErrors??0,members:op.role==="owner"?members:members.map(({web_login,last_login,...safe}:any)=>safe).filter(()=>["all","rooms"].includes(op.scope)),tickets:op.role==="owner"||["all","support"].includes(op.scope)?tickets:[],logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }
    const key=b.key,other=b.other;
    let value=text(b.value,500);
@@ -228,4 +227,5 @@ export async function lounge(sql:any,u:any,b:any){
  }
  return null;
 }
+
 

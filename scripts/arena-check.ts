@@ -1,6 +1,6 @@
 import postgres from 'postgres';
 import {randomBytes} from "node:crypto";
-import {securityAction,otpValue,webLogin,getRailwaySession,revokeRailwaySession} from "../src/lib/railway/session.server";
+import {securityAction,webLogin,getRailwaySession,revokeRailwaySession} from "../src/lib/railway/session.server";
 import {getOwnRailwayWallet} from "../src/lib/railway/wallet.server";
 import {arena,advanceRoom} from "../src/lib/railway/arena.server";
 import {creditConfirmedDeposit,creditTronGridRequest} from "../src/lib/railway/funding.server";
@@ -265,26 +265,22 @@ try{
    const fresh=await webLogin(request,{login,password:next,action:"login"},db);
    const uid=fresh.account.id;
    await tx`insert into arena_operators(account_id,role) values(${uid},'moderator')`;
-   stage="otp";
-   check(otpValue(Buffer.from("12345678901234567890").toString("hex"),1)==="287082");
-   await securityAction(req(fresh.token),{action:"otpStart",current:next},db);
-   const [seed]=await tx`select enrolling from arena_security where member=${uid}`;
-   const otp=otpValue(seed.enrolling,Math.floor(Date.now()/30000));
-   const backup=await securityAction(req(fresh.token),{action:"otpConfirm",current:next,otp},db);
-   await webLogin(request,{login,password:next,action:"login",otp},db).then(()=>{throw Error("REPLAY")},e=>check(e.message==="OTP"));
-   const final=await webLogin(request,{login,password:next,action:"login",otp:backup.code},db);
+   stage="operator";
+   const final=await webLogin(request,{login,password:next,action:"login",operatorLogin:true},db);
+   check(final.account.verifiedStaff&&final.account.role==="moderator");
    await tx`delete from arena_operators where account_id=${uid}`;
    stage="closure";
    await securityAction(req(final.token),{action:"closeAccount",current:next,confirm:"회원탈퇴"},db);
    check(!await getRailwaySession(final.token,db));
    check(!(await tx`select id from angel_accounts where web_login=${login}`).length);
-   console.log("SECURITY_RECOVERY_OTP_CLOSURE_PAUSE_OK");
+   console.log("SECURITY_RECOVERY_OPERATOR_CLOSURE_PAUSE_OK");
    throw done;
  });
 }catch(e){
  if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e.stack?.split("\n").filter(line=>line.includes("arena-check.ts:")).slice(0,2));process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
+
 
 
 

@@ -1,5 +1,5 @@
 import {attach} from "./referrals.server";
-import { createHmac, createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
 import { findOrCreateRailwayTelegramAccount } from "./accounts.server";
 
@@ -70,7 +70,7 @@ export async function createRailwaySession(initData: string) {
 export async function getRailwaySession(token: string, sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const rows = await sql`
-    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role,s.verified_staff,exists(select from arena_security z where z.member=a.id and z.secret is not null) enrolled, p.portrait, p.photo
+    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role,s.verified_staff, p.portrait, p.photo
     from public.angel_auth_sessions s
     join public.angel_accounts a on a.id=s.account_id
     join public.angel_wallets w on w.account_id=a.id
@@ -82,7 +82,7 @@ export async function getRailwaySession(token: string, sql=db()) {
   `;
   const a = rows[0];
   if (!a) return null;
-  return { verifiedStaff:!!a["verified_staff"],enrolled:!!a["enrolled"],id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
+  return { verifiedStaff:!!a["verified_staff"],id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
     photo:a['photo']??"",role:a['role']??null,login:a['web_login'],portrait:a['portrait']??'♠',nickname:String(a['nickname']), status:String(a['status']),
     balance:String(a['balance']) };
 }
@@ -152,16 +152,8 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
           const [op]=await tx`select account_id from arena_operators where account_id=${id} and role in ('owner','moderator')`;
           if(!op)throw Error("DENIED");
         }
-        const [sec]=await tx`select secret,rescue,last_step from arena_security where member=${id} for update`;
-        if(sec?.secret){
-          if(typeof data.otp==="string"&&data.otp.length===48&&sec.rescue&&timingSafeEqual(Buffer.from(sec.rescue),Buffer.from(hashToken(data.otp)))){
-            await tx`update arena_security set rescue=null,secret=null,last_step=-1 where member=${id}`;
-            await tx`insert into arena_events(actor,action,detail) values(${id},'otp_recovered','백업코드 사용 · 재등록 필요')`;
-          }else{
-            const step=verifiedStep(sec.secret,data.otp,Number(sec.last_step));verified=true;
-            await tx`update arena_security set last_step=${step} where member=${id}`
-          }
-        }
+        // Only an explicit operator sign-in with a verified password and current role grants staff access.
+        verified=data.operatorLogin===true;
         await tx`update arena_security set failed=0,first_fail=null where member=${id} and failed>0`;
         await tx`update angel_auth_sessions set revoked_at=now() where account_id=${id} and revoked_at is null`;
       }
@@ -204,24 +196,6 @@ export async function revokeOthers(id:string,token:string){
 }
 
 
-const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-function base32(raw:Buffer){
- let bits="",s="";
- for(const n of raw)bits+=n.toString(2).padStart(8,"0");
- for(let i=0;i<bits.length;i+=5)s+=alphabet[parseInt(bits.slice(i,i+5).padEnd(5,"0"),2)];
- return s
-}
-export function otpValue(secret:string,step:number){
- const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(step));
- const bytes=createHmac("sha1",Buffer.from(secret,"hex")).update(b).digest();
- return String((bytes.readUInt32BE(bytes[19]!&15)&0x7fffffff)%1000000).padStart(6,"0")
-}
-function verifiedStep(secret:string,v:unknown,last=-1){
- if(typeof v!=="string"||!/^\d{6}$/.test(v))throw Error("OTP");
- const step=Math.floor(Date.now()/30000);
- for(const i of [step,step-1,step+1])if(i>last&&timingSafeEqual(Buffer.from(v),Buffer.from(otpValue(secret,i))))return i;
- throw Error("OTP")
-}
 async function rejectLogin(sql:any,id:string){
  const [r]=await sql`insert into arena_security(member,failed,first_fail) values(${id},1,now())
  on conflict(member) do update set failed=case when arena_security.first_fail>now()-interval '10 minutes' then arena_security.failed+1 else 1 end,
@@ -273,18 +247,6 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
    await tx`update arena_security set rescue=${hashToken(code)} where member=${id}`;
    await audit("recovery_issued");return {code}
   }
-  if(action==="otpStart"&&op&&!s.secret){
-   const secret=randomBytes(20);
-   await tx`update arena_security set enrolling=${secret.toString("hex")},until_at=now()+interval '5 minutes' where member=${id}`;
-   return {secret:base32(secret)}
-  }
-  if(action==="otpConfirm"&&op&&!s.secret&&s.enrolling&&new Date(s.until_at).getTime()>Date.now()){
-   const step=verifiedStep(s.enrolling,data.otp);
-   const code=randomBytes(24).toString("hex");
-   await tx`update arena_security set secret=enrolling,enrolling=null,last_step=${step},rescue=${hashToken(code)} where member=${id}`;
-   await tx`update angel_auth_sessions set revoked_at=now() where account_id=${id} and token_sha256<>${hashToken(token!)} and revoked_at is null`;
-   await tx`update angel_auth_sessions set verified_staff=true where account_id=${id} and token_sha256=${hashToken(token!)}`;await audit("otp_enabled");return {code}
-  }
   if(action==="closeAccount"&&!op&&!s.secret&&data.confirm==="회원탈퇴"){
    const [hold]=await tx`select 1 where exists(select 1 from angel_wallets where account_id=${id} and (balance<>0 or locked_balance<>0))
      or exists(select 1 from arena_web_tables where state->'players' @> ${JSON.stringify([{id}])}::jsonb)
@@ -312,4 +274,5 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
  })
  }finally{pending--}
 }
+
 

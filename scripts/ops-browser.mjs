@@ -17,10 +17,11 @@ try{
    if(url.pathname==="/ops.js"||url.pathname==="/ops.css")return route.fulfill({contentType:url.pathname.endsWith(".js")?"application/javascript":"text/css",body:readFileSync(".qa-ui"+url.pathname)});
    if(url.pathname!=="/api/public/arena")return route.abort();
    const b=route.request().postDataJSON();
+   if(b.action==="overview"&&new URL(page.url()).searchParams.has("login"))return route.fulfill({status:401,json:{}});
    if(b.action==="opsChange"){
     requests++;account={...account,revision:account.revision+1,frozen:b.kind==="freeze",points:account.points+(b.kind==="credit"?b.amount:0)};
    }
-   const data={report:{date:"QA",summary:{},balances:[],alerts:[],pairs:[],broken:0,games:[],ads:[]},overview:{tables:[],summary:{total:1,web:1}},staff:{role:"owner",otpEnabled:true,counts:{online:1,active:0,joined:1},options:{},tickets:[],summary:{balance:account.points,open:0},errors:0},
+   const data={report:{date:"QA",summary:{},balances:[],alerts:[],pairs:[],broken:0,games:[],ads:[]},overview:{tables:[],summary:{total:1,web:1}},staff:{role:"owner",counts:{online:1,active:0,joined:1},options:{},tickets:[],summary:{balance:account.points,open:0},errors:0},
    opsMembers:{rows:[account]},opsWallet:{account,rows:[]},opsChange:{ok:true}};
    return route.fulfill({json:data[b.action]??{}});
   });
@@ -52,7 +53,12 @@ try{
   assert(await page.evaluate(()=>document.documentElement.classList.contains("arena-lite")));
   await fits();assert.deepEqual(errors,[]);
   console.log("PASS replay and animation preferences",width);
+  await page.goto("https://ops.test/?login");
+  await page.getByText("관리자 로그인",{exact:true}).waitFor();
+  assert.equal(await page.locator("form.operator-login input").count(),2);
+  assert.equal(await page.locator("input[name=otp]").count(),0);
   await page.close();
  }
 }finally{await browser.close()}
+
 

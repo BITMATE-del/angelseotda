@@ -4,7 +4,7 @@ import {randomUUID as uuid, randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import postgres from "postgres";
-import {securityAction,webLogin,getRailwaySession,otpValue,ANGEL_SESSION_COOKIE} from "../src/lib/railway/session.server";
+import {webLogin,getRailwaySession} from "../src/lib/railway/session.server";
 import {scryptSync} from "node:crypto";
 import {installInsights,report} from "../src/lib/railway/insights.server";
 import {operations,installOperations} from "../src/lib/railway/operations.server";
@@ -181,17 +181,19 @@ try{
  await db`insert into angel_wallets(account_id) values(${owner})`;
  const payload={login:"owner",password,operatorLogin:true,action:"login"};
  const req=new Request("https://test.invalid");
+ await db`insert into arena_security(member,secret) values(${owner},'legacy-enrollment')`;
+ await assert.rejects(webLogin(req,{...payload,password:password+"!"},db),/DENIED/);
+ const ordinary=await webLogin(req,{...payload,operatorLogin:false},db);
+ assert(!ordinary.account.verifiedStaff);
  const auth=await webLogin(req,payload,db);
- assert(!auth.account.verifiedStaff);
- const signed=new Request(req,{headers:{cookie:ANGEL_SESSION_COOKIE+"="+auth.token}});
- await securityAction(signed,{action:"otpStart",current:password},db);
- const [record]=await db`select enrolling from arena_security where member=${owner}`;
- const otp=otpValue(String(record!.enrolling),Math.floor(Date.now()/30000));
- await securityAction(signed,{action:"otpConfirm",current:password,otp},db);
+ assert.equal(auth.account.role,"owner");
  assert((await getRailwaySession(auth.token,db))?.verifiedStaff);
- await assert.rejects(webLogin(req,{...payload,otp},db),/OTP/);
- console.log("PASS OTP enrollment and reuse denied");
+ assert.equal(await getRailwaySession(ordinary.token,db),null);
+ await db`update angel_accounts set web_login='regular',telegram_id=null,web_digest=${digest} where id=${a}`;
+ await assert.rejects(webLogin(req,{...payload,login:"regular"},db),/DENIED/);
+ console.log("PASS operator password only, legacy enrollment, password rejection, member isolation and session revocation");
  console.log("PASS report, ad deduplication, balance drift detected");
 }finally{await db.end()}
+
 
 
