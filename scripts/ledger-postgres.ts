@@ -254,6 +254,34 @@ try{
    assert(sockets.every(s=>s.readyState===1));sockets.forEach(s=>s.close());times.sort((a,b)=>a-b);
    console.log("PASS BATCH",size,times.length,"p95ms",Math.ceil(times[Math.ceil(.95*times.length)-1]),"maxms",Math.ceil(times.at(-1)!));
  }
+ const startGames=performance.now();
+ const rooms=await Promise.all(Array.from({length:100},async(_,k)=>{
+   const seats=users.slice(k*5,k*5+5);
+   const send=(i:number,action:string,body:any={})=>arena(seats[i],{action,game:0,...body},pool) as Promise<any>;
+   const room=await send(0,"create",{title:"QA "+k,n:k%2?2:3});
+   for(let i=1;i<5;i++)await send(i,"join",{id:room.id});
+   await Promise.all(seats.map((_,i)=>send(i,"ready",{id:room.id})));
+   return room.id
+ }));
+ console.log("PASS 500 seated",Math.round(performance.now()-startGames));
+ const complete=await Promise.all(rooms.map(async id=>{
+   for(let i=0;i<150;i++){
+     const phase=await pool.begin(async tx=>{
+       await tx`update arena_web_tables set state=jsonb_set(state,'{deadline}','1') where id=${id}`;
+       await advanceRoom(tx,id);
+       const [row]=await tx`select state from arena_web_tables where id=${id}`;
+       const t=row.state as any;
+       assert.equal(t.players.length,5);
+       if(!i)assert.equal(t.phase,"play");
+       return t.phase
+     });
+     if(phase==="end")return i
+   }
+   throw Error("timeout in table")
+ }));
+ const [total]=await db`select count(*)::int n,count(distinct turn)::int games from arena_scores where member in ${db(users.map(x=>x.id))}`;
+ assert.equal(total.n,500);assert.equal(total.games,100);
+ console.log("PASS TABLES",total.games,total.n,"maxTicks",Math.max(...complete),"elapsedMs",Math.round(performance.now()-startGames));
  }finally{server.stop(true);await pool.end()}
 
 }finally{await db.end()}
