@@ -50,7 +50,7 @@ export function WebAdmin(){
  }
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
-  <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>{data?"전체 갱신":"다시 확인"}</button></header>
+  <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong>{data?<span className="op-live">운영 계정</span>:<button onClick={refresh}>다시 확인</button>}</header>
   {error?<OperatorLogin/>:!data?<p>조회 중…</p>:<>
   <Staff overview={data} refresh={refresh}/>
   <button className="aa-go operator-exit" onClick={async()=>{

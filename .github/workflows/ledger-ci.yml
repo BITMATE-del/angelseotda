@@ -36,6 +36,6 @@ jobs:
           import {WebAdmin} from "./src/components/telegram/WebTables";
           createRoot(document.getElementById("app")!).render(<WebAdmin/>);
           EOF
-          bun build ops.tsx --outdir .qa-ui --target browser --define 'process.env.NODE_ENV="production"'
+          bun build ops.tsx --outdir .qa-ui --target browser --external '/brand/*' --external '/fonts/*' --external 'https://*' --define 'process.env.NODE_ENV="production"'
           cp scripts/ops-browser.mjs .qa-ui/check.mjs
           node .qa-ui/check.mjs

@@ -26,7 +26,7 @@ export function Desk({data,overview,tab,go,refresh,children}:{data:any,overview:
  {groupsForRole.map(g=><div key={g.label}><small>{g.label}</small>{g.list.map(k=><button type="button" key={k} aria-current={tab===k?"page":undefined} onClick={()=>go(k)}>{title(k)}{k==="신고·문의"&&Number(open)>0?<em>{open}</em>:tab===k?<ChevronRight size={15}/>:null}</button>)}</div>)}</aside>
  <div className="op-main">
  <div className="op-head"><h2>{title(tab)}</h2><select aria-label="운영 메뉴" value={tab} onChange={e=>go(e.target.value)}>{groupsForRole.map(g=><optgroup label={g.label} key={g.label}>{g.list.map(k=><option key={k} value={k}>{title(k)}</option>)}</optgroup>)}</select>
- <button onClick={refresh}><RefreshCw size={15}/> 새로고침</button></div>
+ {tab!=="회원"&&tab!=="포인트"?<button onClick={refresh}><RefreshCw size={15}/> 새로고침</button>:<button onClick={()=>go("홈")}>운영 현황</button>}</div>
  {data.options.emergency==="1"&&<button className="op-warn" onClick={()=>go("방")}>전체 긴급점검 중 · 게임방 관리 열기</button>}
  {tab==="홈"&&<>
  <div className="op-grid">{metrics.map(([Icon,label,num,k,f])=><button key={label} onClick={()=>go(k,f)}><span><Icon size={17}/>{label}</span><b>{fmt(num)}</b></button>)}</div>

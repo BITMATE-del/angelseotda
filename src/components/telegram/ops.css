@@ -75,3 +75,6 @@
 .aa.ar-admin .ops .op-head button{white-space:nowrap}
 .aa.ar-admin .ops .op-main>.aa-row{flex-wrap:wrap}
 }
+.ar-admin .op-live{font-size:12px;font-weight:700;color:#007963;background:#e2f7f1;padding:6px 10px;border-radius:12px}
+.ar-admin .ops *{box-sizing:border-box}
+@media(max-width:410px){.ar-admin .op-live{display:none}.aa.ar.ar-admin header{justify-content:flex-start;gap:12px}}
