@@ -78,6 +78,7 @@ try {
       status text not null default 'pending' check(status in ('pending','confirmed','cancelled')),
       tx_hash text unique,created_at timestamptz not null default now(),
       confirmed_at timestamptz)`;
+   await tx`alter table arena_funding_deposit_requests add column if not exists krw_rate integer, add column if not exists rate_at timestamptz, add column if not exists rate_source text`;
    await tx`create unique index if not exists arena_funding_one_pending_deposit
       on arena_funding_deposit_requests(member) where status='pending'`;
    await tx`create index if not exists arena_funding_pending_deposit_scan
@@ -157,5 +158,6 @@ try {
  });
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}
+
 
 

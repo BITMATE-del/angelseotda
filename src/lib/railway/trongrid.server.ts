@@ -7,14 +7,8 @@ const hash=/^[a-f0-9]{64}$/i;
 const address=/^T[1-9A-HJ-NP-Za-km-z]{33}$/;
 const UNIT=1000000n;
 
-export function pointsPerUsdt():number|null {
- const raw=process.env.TRONGRID_POINTS_PER_USDT;
- if(!raw||!/^[1-9][0-9]*$/.test(raw))return null;
- const rate=Number(raw);
- return Number.isSafeInteger(rate)?rate:null;
-}
 export function tronGridReady():boolean{
- return !!process.env.TRONGRID_API_KEY && !!pointsPerUsdt();
+ return !!process.env.TRONGRID_API_KEY;
 }
 export function usdtMicro(value:string):bigint{
  if(!/^(?:0|[1-9][0-9]{0,16})(?:\.[0-9]{1,6})?$/.test(value))throw Error("INVALID_AMOUNT");
@@ -26,9 +20,8 @@ export function usdtMicro(value:string):bigint{
 export function toUsdt(value:bigint):string{
  return (value/UNIT).toString()+"."+(value%UNIT).toString().padStart(6,"0");
 }
-export function expectedPoints(micro:bigint):number{
- const rate=pointsPerUsdt();
- if(!rate)throw Error("NOT_CONFIGURED");
+export function expectedPoints(micro:bigint,rate:number):number{
+ if(!Number.isSafeInteger(rate)||rate<=0)throw Error("NOT_CONFIGURED");
  const sum=micro*BigInt(rate)/UNIT;
  if(sum<=0n||sum>BigInt(Number.MAX_SAFE_INTEGER))throw Error("INVALID_AMOUNT");
  return Number(sum);
@@ -116,3 +109,4 @@ export function startTronGridMonitor(db:any){
  state.__tronGridMonitor.unref?.();
  poll();
 }
+

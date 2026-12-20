@@ -23,6 +23,10 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
        if(input.action==="overview"&&!u.enrolled)return json({setup:true});
        if(["overview","signals","scheduleNotice","staff","manage","report","opsChange","opsLog","opsMembers","opsWallet","partners","eventQueue","fundingWithdrawalsQueue","fundingDepositQueue","fundingAssignAddress"].includes(input.action))return json({},403);
      }
+     if(input.action==="fundingQuote"){
+       const {currentQuote}=await import("@/lib/railway/usdt-rate.server");
+       return json({quote:await currentQuote()});
+     }
      if(!u&&input.action!=="adSignal"&&input?.action!=="lobby"&&input.action!=="communityRead")return json({},401);
      const data=await arena(u!,input);
      if(["create","ready","join","start","pick","bet","seat","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
@@ -35,7 +39,7 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }catch(e){
      const msg=e instanceof Error?e.message:"";
      if(msg==="FORBIDDEN")return json({},403);
-     if(["WALLET_CHANGED","HELD_POINTS","FROZEN","INVALID_AMOUNT","PENDING_EXISTS","ADDRESS_ALREADY_ASSIGNED","INSUFFICIENT","ALREADY_PLAYING","NOT_CONFIGURED","ADDRESS_NOT_ASSIGNED","SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
+     if(["FX_CHANGED","FX_UNAVAILABLE","WALLET_CHANGED","HELD_POINTS","FROZEN","INVALID_AMOUNT","PENDING_EXISTS","ADDRESS_ALREADY_ASSIGNED","INSUFFICIENT","ALREADY_PLAYING","NOT_CONFIGURED","ADDRESS_NOT_ASSIGNED","SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
      if((e as any)?.code==="23505")return json({error:"TAKEN"},409);
      const state=globalThis as any;
      state.__arenaErrors=(state.__arenaErrors??0)+1;
@@ -43,4 +47,5 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }
  }
 }}});
+
 

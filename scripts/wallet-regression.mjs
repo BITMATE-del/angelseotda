@@ -29,11 +29,21 @@ import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {createHash,randomUUID as uuid} from 'node:crypto'
 process.env.TRONGRID_API_KEY='test'
-process.env.TRONGRID_POINTS_PER_USDT='1000'
+delete process.env.TRONGRID_POINTS_PER_USDT
+const {parseQuote,currentQuote}=await import("@/lib/railway/usdt-rate.server")
+const {expectedPoints,usdtMicro}=await import("@/lib/railway/trongrid.server")
+const sample=(krw,age=0)=>({tether:{krw,last_updated_at:Math.floor(Date.now()/1000)-age}})
+for(const x of [sample(0),sample(1410,301),sample(1450,-35),{},sample("1300")])assert.throws(()=>parseQuote(x))
+assert.equal(expectedPoints(usdtMicro('2.345678'),parseQuote(sample(1400.56)).rate),3286)
+let hits=0
+global.fetch=async()=>{hits++;return {ok:true,json:async()=>sample(1000.04)}}
+await Promise.all(Array.from({length:20},()=>currentQuote()))
+assert.equal(hits,1)
+console.log("PASS USDT/KRW stale, malformed, future, fractional and coalesced requests")
 const db=new DatabaseSync(':memory:')
 db.exec(`create table angel_accounts(id primary key,status);
 create table arena_funding_addresses(member,address);
-create table arena_funding_deposit_requests(id text default (lower(hex(randomblob(16)))),member,address,amount_usdt,expected_points,status default 'pending',created_at default current_timestamp,confirmed_at,tx_hash);
+create table arena_funding_deposit_requests(id text default (lower(hex(randomblob(16)))),member,address,amount_usdt,expected_points,krw_rate,rate_at,rate_source,status default 'pending',created_at default current_timestamp,confirmed_at,tx_hash);
 create table arena_funding_deposits(member,tx_hash primary key,amount_usdt,points);
 create table arena_funding_balances(member primary key,points,reserved,frozen default 0);
 create table arena_funding_game_holds(member primary key,room,units);
@@ -57,7 +67,8 @@ for(const u of users){
  await tx`insert into angel_accounts values(${u.id},'ACTIVE')`
  await tx`insert into arena_funding_addresses values(${u.id},${addr})`
  for(const action of ['fundingWithdrawal','fundingWithdrawalReview'])await assert.rejects(fundingAction(tx,u,{action}),/FORBIDDEN/)
- const req=await fundingAction(tx,u,{action:'fundingDepositRequest',gameOnly:true,amountUsdt:'50000',expectedPoints:50000000})
+ await assert.rejects(fundingAction(tx,u,{action:'fundingDepositRequest',gameOnly:true,rate:999,amountUsdt:'50000',expectedPoints:50000000}),/FX_CHANGED/)
+ const req=await fundingAction(tx,u,{action:'fundingDepositRequest',gameOnly:true,rate:1000,amountUsdt:'50000',expectedPoints:50000000})
  await tx`update arena_funding_deposit_requests set id=${uuid()} where id=${req.id}`
  global.fetch=async url=>({ok:true,json:async()=>({success:true,data:[{to:addr,type:'Transfer',transaction_id:(Number(u.nickname)+1+'').repeat(64),token_info:{address:TRON_USDT,decimals:6},block_timestamp:Date.now(),value:'50000000000'}]})})
  assert.equal(await scanTronGridDeposits(tx),1)
@@ -133,4 +144,5 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
  fees+=t.trial.fee;rounds++;assert.equal(total()+fees-allocated,250000000)
 }
 console.log({rounds,fees,allocated,conserved:true})
+
 
