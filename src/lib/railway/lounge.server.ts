@@ -30,7 +30,7 @@ export async function lounge(sql:any,u:any,b:any){
  if(action==="history"){
    const [matches,stats,sessions,issues,active,results]=await Promise.all([
     sql`select game,at,won,label,details from arena_scores where member=${id} order by at desc limit 30`,
-    sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins, coalesce(sum((details->'trial'->>'fee')::int) filter(where won),0)::int as burden from arena_scores where member=${id} group by game`,
+    sql`select game,count(*)::int as games,count(*) filter(where won)::int as wins, coalesce(sum((details->'trial'->>'fee')::int) filter(where won and exists(select 1 from arena_funding_game_rounds f where f.turn=arena_scores.turn)),0)::text as burden from arena_scores where member=${id} group by game`,
     sql`select at from arena_events where actor=${id} and action='login' order by at desc limit 10`,
     sql`select id,at,body,answer,kind from arena_cases where member=${id} order by at desc limit 20`,
     sql`select count(*)::int as n from angel_auth_sessions where account_id=${id} and revoked_at is null and expires_at>now()`,
@@ -145,8 +145,7 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select key,value from arena_options`,
       op.role==="owner"?sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`:[],
       op.role==="owner"?sql`with rounds as (
-       select distinct on(turn) turn,game,at,details->'trial'->>'version' as model,(details->'trial'->>'pot')::int pot,(details->'trial'->>'fee')::int fee
-       from arena_scores where details->'trial'->>'version' in ('1','2') order by turn,at)
+       select turn,game,settled_at as at,'2'::text as model,pot,fee from arena_funding_game_rounds)
        select game,model,count(*)::int as n,count(*) filter(where fee=0)::int as free,
        sum(pot)::text as pot,sum(fee)::text as fee,
        coalesce(sum(fee) filter(where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),0)::text as today

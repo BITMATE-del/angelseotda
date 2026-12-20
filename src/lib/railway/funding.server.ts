@@ -19,6 +19,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   const [wallet]=await db`select points,reserved from arena_funding_balances where member=${id}`;
   const archived=await db`select game,at,spent,received,remaining from arena_play_log where member=${id} order by at desc limit 30`;
   const gameEntries=await db`select r.game,r.settled_at as at,e.spent,e.received,e.balance_after as remaining,r.fee from arena_funding_game_entries e join arena_funding_game_rounds r on r.turn=e.turn where e.member=${id} order by r.settled_at desc limit 30`;
+  const commissions=await db`select game,at,cut,balance_after from arena_funding_splits where partner=${id} and cut>0 order by at desc limit 30`;
   const deposits=await db`select tx_hash,amount_usdt,points,at from arena_funding_deposits where member=${id} order by at desc limit 30`;
   const withdrawals=await db`select id,points,status,created_at,reviewed_at from arena_funding_withdrawals where member=${id} order by created_at desc limit 30`;
   const [assigned]=await db`select address from arena_funding_addresses where member=${id}`;
@@ -27,7 +28,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   return {available:Number(wallet?.points??0)-Number(wallet?.reserved??0),
     balance:Number(wallet?.points??0),reserved:Number(wallet?.reserved??0),
     address:validTronAddress(assigned?.address)?assigned.address:null,rate:pointsPerUsdt(),depositRequests:requests,
-    archived,gameEntries,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
+    archived,gameEntries,commissions,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
  }
  if(b.action==="fundingWithdrawalsQueue"){
   const [op]=await db`select role from arena_operators where account_id=${id}`;must(op?.role==="owner","FORBIDDEN");

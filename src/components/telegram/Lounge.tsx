@@ -210,7 +210,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  {!recent.length&&<div className="mp-empty"><p>{total?"최근 30판에 이 게임의 기록이 없어요.":"첫 대전을 마치면 여기서 다시 볼 수 있어요."}</p><a href={filter<0?"#games":"#"+slug[filter]+"/rooms"}>게임하러 가기 →</a></div>}
  {recent.length>5&&<button className="mp-more" onClick={()=>expand(!expanded)}>{expanded?"접기":"기록 "+(recent.length-5)+"개 더 보기"}</button>}</section>
  <section className="mp-card"> <details><summary>게임별 족보 기록</summary>{data?.results?.map((r:any,i:number)=><p key={i}>{games[r.game]} · {r.label} · {r.n}회</p>)}{!total&&<p>아직 대전 기록이 없어요.</p>}</details>
- <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
+ <p>포인트전 누적 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 팟 기준</p>
 </section></>)}
  {tab!==""&&<div className="mp-heading"><h2>{current[1]}</h2><a href="#me">내 전적</a></div>}
  {tab==="wallet"&&<FundingPanel/>}
@@ -245,8 +245,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
 }
 
 function Economics({rows:all}:{rows:any[]}){
- const [model,setModel]=useState("2");
- const rows=all.filter(r=>String(r.model??1)===model);
+ const rows=all;
  const [input,set]=useState(["3000000","9900","10","100","25","500"]);
  const [fixed,price,cost,share,rate,count]=input.map(Number) as [number,number,number,number,number,number];
  const valid=input.every((x,i)=>x.trim()!==""&&Number.isFinite(+x)&&+x>=0&&+x<=([1e11,1e7,100,100,100,1e7][i]!)&&(i>=2&&i<=4||Number.isInteger(+x)));
@@ -254,11 +253,10 @@ function Economics({rows:all}:{rows:any[]}){
  const fmt=(x:number)=>Math.round(x).toLocaleString("ko-KR");
  const sum=(k:string)=>fmt(rows.reduce((a,r)=>a+Number(r[k]),0));
  return <section style={{textAlign:"left",lineHeight:1.65,padding:"12px 0"}}>
- <h3>대전 모의 수수료</h3>
- <div className="at-combos"><button aria-pressed={model==="2"} onClick={()=>setModel("2")}>현재 3.3%</button><button aria-pressed={model==="1"} onClick={()=>setModel("1")}>이전 1%</button></div>
+ <h3>포인트전 수수료</h3>
  <p>오늘 {sum("today")}P (한국 시간) · 누적 {sum("fee")}P / {sum("n")}판</p>
- <p>1인 1,000P 기준 · 단독 승리 시 최종 팟에서 {model==="2"?"3.3%":"1% (최대 60P)"}를 한 번 계산합니다. 공동 승리·무승부·취소 시 수수료는 없습니다. 잔액과 매출에 반영되지 않습니다.</p>
- {games.map((name,i)=>{const r=rows.find(x=>Number(x.game)===i);return <div className="aa-row" key={name}><div><b>{name} · {fmt(+r?.n||0)}판</b><p>면제 {r?.free??0}판 · 모의 팟 {fmt(+r?.pot||0)}P · 오늘 {fmt(+r?.today||0)}P</p></div><strong>{fmt(+r?.fee||0)}P</strong></div>})}
+ <p>단독 승리 시 전체 팟에서 3.3%를 한 번 공제합니다. 총판 배분액이 포함된 수수료입니다.</p>
+ {games.map((name,i)=>{const r=rows.find(x=>Number(x.game)===i);return <div className="aa-row" key={name}><div><b>{name} · {fmt(+r?.n||0)}판</b><p>면제 {r?.free??0}판 · 총 팟 {fmt(+r?.pot||0)}P · 오늘 {fmt(+r?.today||0)}P</p></div><strong>{fmt(+r?.fee||0)}P</strong></div>})}
  <hr style={{margin:"20px 0",opacity:.3}}/>
  <h3>월 손익 계산기 · 선택형 상품 (총판 설정과 별도)</h3>
  <p>가정값이며 입력값은 저장되지 않습니다. 추천 매출에서 변동비를 뺀 뒤 총판 몫을 계산합니다. 포인트는 제외합니다.</p>
@@ -272,3 +270,4 @@ function Economics({rows:all}:{rows:any[]}){
  </div>}
  </section>
 }
+

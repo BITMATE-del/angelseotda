@@ -195,7 +195,7 @@ function database(){
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
 export async function arena(u:User,b:any,sql=database()){
- if(sql===pool){startRoomClock();startTronGridMonitor(sql)}
+ if(sql===pool)startArenaWorkers()
  const extra=await lounge(sql,u,b);
  if(extra)return extra;
  if(b.action==="overview"){
@@ -341,6 +341,24 @@ async function settleFunding(tx:any,t:Table,room:string,players:Player[]){
  check(remainder===0&&entries.reduce((a,e)=>a+e.spent,0)===pot);
  const [row]=await tx`insert into arena_funding_game_rounds(turn,room,game,pot,fee) values(${t.turn},${room},${t.game},${pot},${fee}) on conflict do nothing returning turn`;
  check(row);
+ // Resolve only the sole winner's permanent referral, locking its rate through commit.
+ const winner=winners[0]!;
+ const [partner]=fee?await tx`select p.partner,coalesce(p.pot_milli,p.rate*33) as milli
+   from arena_referrals r join arena_partners p on p.partner=r.partner
+   join angel_accounts a on a.id=p.partner left join arena_people m on m.id=p.partner
+   where r.member=${winner.id} and p.enabled and a.status='ACTIVE'
+   and not coalesce(m.restricted,false) for share of p`:[];
+ const milli=Number(partner?.milli??0);
+ check(Number.isInteger(milli)&&milli>=0&&milli<=3300&&partner?.partner!==winner.id);
+ const cut=Math.min(fee,Math.floor(pot*milli/100000));
+ // Acquire player and partner wallet locks in the same order as reservation, even across rooms.
+ const ids=new Set(entries.map(e=>e.id));
+ if(cut)ids.add(partner.partner);
+ for(const id of [...ids].sort((a,b)=>a.localeCompare(b))){
+   if(cut&&id===partner.partner)await tx`insert into arena_funding_balances(member,points,reserved) values(${id},0,0) on conflict do nothing`;
+   const [wallet]=await tx`select member from arena_funding_balances where member=${id} for update`;
+   check(wallet);
+ }
  for(const e of entries.sort((a,b)=>a.id.localeCompare(b.id))){
    const [hold]=await tx`delete from arena_funding_game_holds where member=${e.id} and room=${room} and units=${cap} returning member`;
    check(hold);
@@ -350,6 +368,18 @@ async function settleFunding(tx:any,t:Table,room:string,players:Player[]){
    players.find(p=>p.id===e.id)!.settled={spent:e.spent,received:e.received,after:Number(after.points)};
    await tx`insert into arena_funding_game_entries(turn,member,spent,received,balance_after)
       values(${t.turn},${e.id},${e.spent},${e.received},${after.points})`;
+ }
+ if(fee){
+   let balance=null;
+   if(cut){
+     const [credited]=await tx`update arena_funding_balances set points=points+${cut} where member=${partner.partner} returning points`;
+     check(credited&&Number.isSafeInteger(Number(credited.points)));
+     balance=Number(credited.points);
+     const seatedPartner=players.find(p=>p.id===partner.partner);
+     if(seatedPartner?.settled)seatedPartner.settled.after=balance;
+   }
+   await tx`insert into arena_funding_splits(turn,game,winner_id,partner,fee,pot_milli,cut,balance_after)
+     values(${t.turn},${t.game},${winner.id},${partner?.partner??null},${fee},${milli},${cut},${balance})`;
  }
 }
 // Only rounds started before retirement can settle into the archived ledger.
@@ -472,7 +502,7 @@ export async function advanceRoom(tx:any,id:string){
  if(!t.deadline||t.deadline>Date.now())return;
  if(t.phase==="wait"){
    const [paused]=await tx`select value from arena_options where key in ('emergency',${"pause"+t.game}) and value='1' limit 1`;
-   if(t.points&&!t.wagerVersion||paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
+   if(t.points&&(!t.wagerVersion||Date.now()-t.deadline>120000)||paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
      t.deadline=0;for(const p of t.players)p.ready=false;
      await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;
      return t.game;
@@ -482,6 +512,11 @@ export async function advanceRoom(tx:any,id:string){
  const action=t.phase==="wait"?"start":t.phase==="end"?"reset":"tick";
  await applyChange(tx,t,{id:actor.id,nickname:actor.name},{id,action,turn:t.turn});
  return t.game;
+}
+export function startArenaWorkers(){
+ if(process.env.ARENA_SELFTEST==="1"||!process.env.DATABASE_URL)return;
+ startRoomClock();
+ startTronGridMonitor(database());
 }
 export function startRoomClock(){
  const state=globalThis as any;

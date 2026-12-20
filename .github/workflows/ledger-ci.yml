@@ -1,0 +1,28 @@
+name: Wallet recovery
+on:
+  push:
+    branches: [qa/arena-ledger-recovery]
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_local
+          POSTGRES_DB: wallet_ci
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/ledger-postgres.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/wallet-regression.mjs
+      - run: bun run build

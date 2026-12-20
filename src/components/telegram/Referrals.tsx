@@ -46,19 +46,19 @@ export function Referrals({admin=false}:{admin?:boolean}){
  <p>팟 수수료 3.3% 안에서 나눕니다. 예를 들어 총판에 1%를 지정하면 본사에 2.3%가 남습니다.</p>
  <p>중지하면 신규 가입 코드 사용과 이후 배분이 멈춥니다. 기존 소속과 기록은 유지되며 다른 총판으로 이관되지 않습니다.</p></>}
  {data&&(admin||data.partners.length>0)&&<>
- <p>단독 승자의 추천코드 기준 · 최종 팟 3.3% 안에서 한 번만 배분 · 추가 차감 및 환전 없음</p>
+ <p>단독 승자의 추천코드 기준 · 최종 팟 3.3% 안에서 한 번만 배분 · 1P 미만 버림 · 보유잔액에 적립 · 환전 불가</p>
  <div style={{background:"#0a625b",borderRadius:12,padding:14,color:"white",margin:"14px 0"}}>
- <strong>{admin?"전체 총판":"내 총판"} 누적 {points(+s.cuts/100)} · 오늘 {points(+s.today/100)}</strong>
- <div>배분 기능 도입 후 {s.n}판 · 모의 수수료 {points(+s.fees)}</div>
- {admin&&<div>본사 몫 {points((s.fees*100-s.cuts)/100)}</div>}
+ <strong>{admin?"전체 총판":"내 총판"} 누적 {points(+s.cuts)} · 오늘 {points(+s.today)}</strong>
+ <div>배분 기능 도입 후 {s.n}판 · 포인트전 수수료 {points(+s.fees)}</div>
+ {admin&&<div>본사 몫 {points(s.fees-s.cuts)}</div>}
  </div>
  {data.partners.map((p:any)=>{
   const url=location.origin+"/?ref="+encodeURIComponent(p.code);
   return <details key={p.partner+":"+p.revision} open={!admin}>
-   <summary>{p.code} · {p.login} · {p.enabled?"팟 "+p.milli/1000+"%":"중지"} · {p.members}명 · {points(+p.allocated/100)}</summary>
+   <summary>{p.code} · {p.login} · {p.enabled?"팟 "+p.milli/1000+"%":"중지"} · {p.members}명 · {points(+p.allocated)}</summary>
    <p style={{overflowWrap:"anywhere"}}>{url}</p>
    <button disabled={!p.enabled} onClick={async()=>{try{await navigator.clipboard.writeText(url);show("가입 링크 복사 완료")}catch{prompt("가입 링크",url)}}}>추천 링크 복사</button>
-   <p>모의 팟 4,000P 기준 · 수수료 132P 중 총판 {points(p.enabled?4*p.milli/100:0)}</p>
+   <p>예시 팟 4,000P 기준 · 수수료 132P 중 총판 {points(p.enabled?Math.floor(4*p.milli/100):0)}</p>
    {admin&&<form onSubmit={e=>save(e,p)}><PotRate milli={p.milli}/>
     <label><input type="checkbox" name="enabled" defaultChecked={p.enabled} style={{width:"auto",marginRight:8}}/>가입·배분 활성화</label>
     <button disabled={busy}>변경 저장</button></form>}
@@ -66,7 +66,7 @@ export function Referrals({admin=false}:{admin?:boolean}){
  })}
  {admin&&<details><summary>최근 추천 가입 · 최대 50명</summary>{data.links.map((r:any)=><p key={r.login}>{time(r.joined)} · {r.login} → {r.code} · {r.enabled?"현재 팟 "+r.current_milli/1000+"%":"중지"}</p>)}</details>}
  <details><summary>최근 배분 기록 · 최대 50판</summary>
- {data.entries.map((r:any)=><div className="aa-row" key={r.turn}><div>{time(r.at)} · {["섯다","도리짓고땡","바둑이"][r.game]} · {r.code??"본사 귀속"}<p>수수료 {points(r.fee)} · 팟 기준 {r.milli/1000}% · 총판 {points(r.cut/100)}{admin?" · 본사 "+points((r.fee*100-r.cut)/100):""}</p></div></div>)}
+ {data.entries.map((r:any)=><div className="aa-row" key={r.turn}><div>{time(r.at)} · {["섯다","도리짓고땡","바둑이"][r.game]} · {r.code??"본사 귀속"}<p>수수료 {points(+r.fee)} · 팟 기준 {r.milli/1000}% · 총판 {points(+r.cut)}{admin?" · 본사 "+points(r.fee-r.cut):""}</p></div></div>)}
  {!data.entries.length&&<p>아직 배분 기록이 없습니다.</p>}</details>
  </>}
  </section>

@@ -1,4 +1,18 @@
-// Staging only. All allocations are non-redeemable simulation data, in hundredths of a point.
+// Practice history remains in arena_trial_splits. Funded allocations are whole game points.
+export async function migrateFundingSplits(db:any){
+ await db.begin(async(tx:any)=>{
+  await tx`create table if not exists arena_funding_splits(
+   turn uuid primary key references arena_funding_game_rounds(turn),
+   at timestamptz not null default now(), game int not null, winner_id uuid not null,
+   partner uuid, fee bigint not null check(fee>0), pot_milli int not null check(pot_milli between 0 and 3300),
+   cut bigint not null check(cut between 0 and fee), balance_after bigint,
+   foreign key(turn,winner_id) references arena_funding_game_entries(turn,member),
+   foreign key(winner_id,partner) references arena_referrals(member,partner),
+   check(partner is not null or (pot_milli=0 and cut=0)),
+   check((cut=0 and balance_after is null) or (cut>0 and balance_after is not null and balance_after>=cut)))`;
+  await tx`create index if not exists arena_paid_partner on arena_funding_splits(partner,at desc)`;
+ });
+}
 export async function migrateReferrals(db:any){
  await db.begin(async(t:any)=>{
  await t`create table if not exists arena_partners(
@@ -89,13 +103,13 @@ export async function referrals(sql:any,id:string,b:any){
  }
  const [partners,entries,summary,links]=await Promise.all([
  sql`select p.*,coalesce(p.pot_milli,p.rate*33) as milli,a.web_login as login,(select count(*) from arena_referrals r where r.partner=p.partner)::int as members,
-  (select coalesce(sum(cut),0)::text from arena_trial_splits s where s.partner=p.partner) as allocated
+  (select coalesce(sum(cut),0)::text from arena_funding_splits s where s.partner=p.partner) as allocated
   from arena_partners p join angel_accounts a on a.id=p.partner where (${admin} or p.partner=${id}) order by p.code`,
- sql`select s.turn,s.at,s.game,p.code,s.fee,coalesce(s.pot_milli,s.rate*33) as milli,s.cut from arena_trial_splits s left join arena_partners p on p.partner=s.partner
+ sql`select s.turn,s.at,s.game,p.code,s.fee,s.pot_milli as milli,s.cut from arena_funding_splits s left join arena_partners p on p.partner=s.partner
  where (${admin} or s.partner=${id}) order by s.at desc limit 50`,
  sql`select count(*)::int as n,coalesce(sum(fee),0)::text as fees,coalesce(sum(cut),0)::text as cuts,
  coalesce(sum(cut) filter(where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),0)::text as today
- from arena_trial_splits where (${admin} or partner=${id})`,
+ from arena_funding_splits where (${admin} or partner=${id})`,
  sql`select p.code,r.joined,case when ${admin} then coalesce(p.pot_milli,p.rate*33) end as current_milli,case when ${admin} then p.enabled end as enabled,case when ${admin} then a.web_login end as login from arena_referrals r join arena_partners p on p.partner=r.partner
  join angel_accounts a on a.id=r.member where (${admin} or r.member=${id}) order by r.joined desc limit 50`
  ]);

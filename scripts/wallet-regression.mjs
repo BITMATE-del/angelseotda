@@ -39,9 +39,13 @@ create table arena_funding_balances(member primary key,points,reserved);
 create table arena_funding_game_holds(member primary key,room,units);
 create table arena_funding_game_rounds(turn primary key,room,game,pot,fee);
 create table arena_funding_game_entries(turn,member,spent,received,balance_after,primary key(turn,member));
+create table arena_funding_splits(turn primary key,game,winner_id,partner,fee,pot_milli,cut,balance_after);
+create table arena_partners(partner primary key,pot_milli,rate,enabled);
+create table arena_referrals(member primary key,partner);
+create table arena_people(id,restricted);
 create table arena_scores(turn,member,game,won,label,details);
 create table arena_web_tables(id,state,touched);`)
-const tx=async(parts,...values)=>db.prepare(parts.join('?').replaceAll('public.','').replaceAll('::text::jsonb','').replaceAll('::uuid','').replaceAll(' for update','').replaceAll('now()','current_timestamp')).all(...values.map(v=>typeof v==='boolean'?+v:v))
+const tx=async(parts,...values)=>db.prepare(parts.join('?').replaceAll('public.','').replaceAll('::text::jsonb','').replaceAll('::uuid','').replaceAll(' for update','').replaceAll(' for share of p','').replaceAll('now()','current_timestamp')).all(...values.map(v=>typeof v==='boolean'?+v:v))
 tx.begin=async f=>{db.exec('begin');try{const r=await f(tx);db.exec('commit');return r}catch(e){db.exec('rollback');throw e}}
 const users=Array.from({length:5},(_,i)=>({id:uuid(),nickname:String(i)}))
 for(const u of users){
@@ -60,7 +64,13 @@ for(const u of users){
  assert.equal(await scanTronGridDeposits(tx),0)
 }
 console.log('deposit + duplicate + withdrawal blocks OK')
-let rounds=0,fees=0
+const partners=[uuid(),uuid(),uuid()]
+for(const [i,id] of partners.entries()){
+ await tx`insert into angel_accounts values(${id},'ACTIVE')`
+ await tx`insert into arena_partners values(${id},${[1000,3300,2200][i]},0,${i!==2})`
+ await tx`insert into arena_referrals values(${users[i].id},${id})`
+}
+let rounds=0,fees=0,allocated=0
 const total=()=>db.prepare('select sum(points) as n from arena_funding_balances').get().n
 assert.equal(total(),250000000)
 await tx`update arena_funding_balances set reserved=100 where member=${users[0].id}`
@@ -91,6 +101,14 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
  await assert.rejects(tx.begin(x=>settleFunding(x,t,id,t.players)),/STALE/)
  assert.equal(db.prepare('select count(*) n from arena_funding_game_holds').get().n,0)
  assert.equal(db.prepare('select sum(reserved) n from arena_funding_balances').get().n,100)
- fees+=t.trial.fee;rounds++;assert.equal(total()+fees,250000000)
+ const [allocation]=await tx`select * from arena_funding_splits where turn=${t.turn}`
+ if(t.trial.fee){
+   const idx=t.players.findIndex(p=>p.won)
+   assert.equal(allocation.partner,idx<2?partners[idx]:null)
+   assert.equal(allocation.cut,idx===0?Math.floor(t.trial.pot/100):idx===1?t.trial.fee:0)
+   allocated+=allocation.cut
+ }else assert.equal(allocation,undefined)
+ fees+=t.trial.fee;rounds++;assert.equal(total()+fees-allocated,250000000)
 }
-console.log({rounds,fees,conserved:true})
+console.log({rounds,fees,allocated,conserved:true})
+

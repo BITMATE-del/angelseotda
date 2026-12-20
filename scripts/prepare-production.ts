@@ -1,6 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
-import {migrateReferrals} from "../src/lib/railway/referrals.server";
+import {migrateReferrals,migrateFundingSplits} from "../src/lib/railway/referrals.server";
 import {migrateCommunity} from "../src/lib/railway/community.server";
 import {webLogin} from "../src/lib/railway/session.server";
 import {arena} from "../src/lib/railway/arena.server";
@@ -193,6 +193,7 @@ try {
    }
  });
  await migrateReferrals(db);
+ await migrateFundingSplits(db);
  await migrateCommunity(db);
  if(fresh){
    const rollback=new Error("ROLLBACK_LOGIN");

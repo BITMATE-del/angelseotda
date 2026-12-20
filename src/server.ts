@@ -48,8 +48,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      // Isolated staging liveness probe: no authentication, wallet, or database side effects.
+      // Resume committed turns on cold start, without waiting for a member to sign in.
       if (isRailwayIsolatedStaging(process.env) && new URL(request.url).pathname === "/healthz" && request.method === "GET") {
+        if(process.env.ARENA_WEB_ENABLED==="true"&&process.env.RAILWAY_PROJECT_ID==="6df22d58-8dda-4a90-a7bc-3754c15c7923"){
+          const {startArenaWorkers}=await import("./lib/railway/arena.server");
+          startArenaWorkers();
+        }
         return new Response("ok", { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
       }
       const blocked = enforceRailwayStagingBoundary(request,process.env);

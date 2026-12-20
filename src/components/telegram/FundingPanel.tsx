@@ -133,6 +133,9 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
      </>}
     </section>
     <section><Records data={data}/>
+    {!!data.commissions?.length&&<details><summary>총판 배분 내역</summary><div className="af-list">
+     {data.commissions.map((e:any,i:number)=><div key={i}><div><b>{["섯다","도리짓고땡","바둑이"][e.game]} · +{fmt(e.cut)}P</b><time>{stamp(e.at)}</time></div><span>적립 후 {fmt(e.balance_after)}P</span></div>)}
+    </div></details>}
     {!!data.gameEntries?.length&&<details><summary>포인트전 정산 내역</summary>
       <div className="af-list">{data.gameEntries.map((e:any,i:number)=><div key={i}><div>
         <b>{["섯다","도리짓고땡","바둑이"][e.game]} · {Number(e.received)-Number(e.spent)>=0?"+":""}{fmt(Number(e.received)-Number(e.spent))}P</b>
