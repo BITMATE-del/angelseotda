@@ -281,6 +281,12 @@ export async function arena(u:User,b:any,sql=database()){
    if(b.action==="ready"&&!t.players.find(p=>p.id===u.id)?.ready){
      const [pause]=await tx`select key from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
      if(pause)throw Error("MAINTENANCE");
+     if(t.points&&t.wagerVersion===1){
+       const cap=limitUnits(t)/1000;
+       const [w]=await tx`select points,reserved from arena_funding_balances where member=${u.id}`;
+       const [hold]=await tx`select member from arena_funding_game_holds where member=${u.id}`;
+       if(!w||hold||Number(w.points)-Number(w.reserved)<cap)throw Error("INSUFFICIENT");
+     }
    }
    await applyChange(tx,t,u,b);
    return view(b.id,t,u);
