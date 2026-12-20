@@ -49,7 +49,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  useEffect(()=>{
    const timer=setInterval(async()=>{
     if(document.hidden)return;
-    try{const obj=await request({action:"signals"});if(obj.calls||obj.errors||obj.suspicious)show("로그인 경고 "+obj.suspicious+"건 · 미처리 신고·문의·호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
+    try{const obj=await request({action:"signals"});if(obj.clock)show("게임 진행 서버 오류가 감지됐어요. 진행 중인 방을 확인하세요.");else if(obj.calls||obj.errors||obj.suspicious)show("로그인 경고 "+obj.suspicious+"건 · 미처리 신고·문의·호출 "+obj.calls+"건 · 서버 오류 "+obj.errors+"건 · 새로고침으로 확인하세요.")}
     catch{show("운영 서버와 연결을 확인해 주세요.")}
    },30000);
    return()=>clearInterval(timer)

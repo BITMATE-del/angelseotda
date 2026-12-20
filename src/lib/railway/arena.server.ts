@@ -566,13 +566,13 @@ export function startRoomClock(){
        try{
          const game=await sql.begin(tx=>advanceRoom(tx,row['id'] as string));
          if(typeof game==="number")games.add(game);
-       }catch(e){console.error("ROOM_STEP_FAILED",(e as any)?.code??(e as Error).name)}
+       }catch(e){state.__roomFailure=Date.now();console.error("ROOM_STEP_FAILED",(e as any)?.code??(e as Error).name)}
      }));
      const peers=state.__arenaPeers;
      if(peers&&games.size)for(const [peer,game] of peers)if(games.has(game)){
        try{peer.send("refresh")}catch{peers.delete(peer)}
      }
-   }catch{console.error("ROOM_CLOCK_FAILED")}
+   }catch{state.__roomFailure=Date.now();console.error("ROOM_CLOCK_FAILED")}
    finally{running=false}
  }
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();

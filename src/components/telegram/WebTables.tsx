@@ -46,12 +46,29 @@ function OperatorLogin(){
 export function WebAdmin(){
  const [data,set]=useState<{setup?:boolean;summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
+ const [outage,signal]=useState(""),health=useRef(false);
+ useEffect(()=>{
+ let live=true,running=false,recover=0;
+ async function check(){
+ if(running||!live||!data||data.setup)return;
+ running=true;
+ try{
+ const res=await fetch("/healthz",{cache:"no-store",signal:AbortSignal.timeout(4500)});
+ if(!res.ok)throw Error();
+ if(live&&health.current){health.current=false;signal("운영 서버 연결이 복구됐습니다.");recover=window.setTimeout(()=>{if(live&&!health.current)signal("")},5000)}
+ }catch{if(live){health.current=true;signal(navigator.onLine?"서버 응답 지연 · 자동 재확인 중":"기기 인터넷 연결 끊김")}}
+ finally{running=false}
+ }
+ const t=setInterval(check,7000);window.addEventListener("offline",check);
+ return()=>{live=false;clearInterval(t);clearTimeout(recover);window.removeEventListener("offline",check)}
+ },[!!data,data?.setup]);
  async function refresh(){
-   try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
+   try{set(await request({action:"overview"}));fail("");if(health.current)signal("")}catch(e){const msg=(e as Error).message;if(/로그인|권한/.test(msg)){set(undefined);fail(msg)}else{health.current=true;signal("운영센터 연결 지연 · 자동 재확인 중")}}
  }
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden&&!data?.setup)void refresh()},15000);return()=>clearInterval(timer)},[data?.setup]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong>{data?<span className="op-live">운영 계정</span>:<button onClick={refresh}>다시 확인</button>}</header>
+  {outage&&<p role="alert" className="op-warn">{outage}</p>}
   {error?<OperatorLogin/>:!data?<p>조회 중…</p>:data.setup?<section className="aa-box"><h2>운영센터 보호 설정</h2><p>인증 앱 등록 후 백업 코드를 따로 보관해 주세요.</p><Security staff/><button className="aa-go" onClick={refresh}>등록 후 운영센터 열기</button></section>:<>
   <Staff overview={data} refresh={refresh}/>
   <button className="aa-go operator-exit" onClick={async()=>{

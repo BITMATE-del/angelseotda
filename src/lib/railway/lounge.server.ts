@@ -134,7 +134,7 @@ export async function lounge(sql:any,u:any,b:any){
    const [op]=await sql`select role,scope from arena_operators where account_id=${id}`;
    requireOk(op,"FORBIDDEN");
    const [pending]=await sql`select count(*)::int as calls, (select count(*)::int from arena_events where action='login_alert' and at>now()-interval '10 minutes') as suspicious from arena_cases where answer is null`;
-   return {calls:pending.calls,suspicious:pending.suspicious,errors:(globalThis as any).__arenaErrors??0};
+   return {clock:Date.now()-((globalThis as any).__roomFailure||0)<60000,calls:pending.calls,suspicious:pending.suspicious,errors:(globalThis as any).__arenaErrors??0};
  }
  if(action==="staff"||action==="manage"){
    const [op]=await sql`select role,scope from arena_operators where account_id=${id}`;

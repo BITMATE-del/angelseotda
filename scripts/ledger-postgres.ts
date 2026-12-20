@@ -171,7 +171,7 @@ try{
  for(const event of ["view","view","click"])await call(a,"adSignal",{slot:"sponsor0",brand:"QA",event});
  const daily=await report(db,owner);
  assert.equal(Number(daily.ads[0].views),1);assert.equal(Number(daily.ads[0].clicks),1);
- assert.equal(Number(daily.broken),0);assert.deepEqual(daily.balances,[]);
+ assert.equal(Number(daily.broken),0);assert.equal(daily.balances.length,0);
  await db`update arena_funding_balances set points=points+1 where member=${a}`;
  assert.equal((await report(db,owner)).balances.length,1);
  await db`update arena_funding_balances set points=points-1 where member=${a}`;
