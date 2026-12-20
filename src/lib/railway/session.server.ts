@@ -147,6 +147,10 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
       if(!signup){
         const [same]=await tx`select id from angel_accounts where id=${id} and web_digest=${row!.web_digest} and status='ACTIVE' for update`;
         if(!same)throw Error("DENIED");
+        if(data.operatorLogin===true){
+          const [op]=await tx`select account_id from arena_operators where account_id=${id} and role in ('owner','moderator')`;
+          if(!op)throw Error("DENIED");
+        }
         const [sec]=await tx`select secret,rescue,last_step from arena_security where member=${id} for update`;
         if(sec?.secret){
           if(typeof data.otp==="string"&&data.otp.length===48&&sec.rescue&&timingSafeEqual(Buffer.from(sec.rescue),Buffer.from(hashToken(data.otp)))){

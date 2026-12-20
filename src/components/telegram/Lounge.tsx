@@ -186,7 +186,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  <div className="mp-menu" role="navigation" aria-label="마이페이지 메뉴">
  {memberMenu.map(([key,label,Icon])=><a key={key} href={key?"#me/"+key:"#me"} aria-current={tab===key?"page":undefined}><Icon size={20}/>{label}</a>)}
  </div>
- <div className="mp-access">{user.role&&<a href="/admin">운영 화면</a>}<button type="button" onClick={logout}><LogOut size={15}/>로그아웃</button></div>
+ <div className="mp-access"><button type="button" onClick={logout}><LogOut size={15}/>로그아웃</button></div>
  </aside>
  <div className="mp-body">
  {tab===""&&(!data?<p role="status">{message?"전적을 불러오지 못했어요. 새로고침해 주세요.":"전적을 불러오는 중…"}</p>:<>

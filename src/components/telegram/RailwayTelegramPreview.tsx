@@ -98,7 +98,6 @@ export function RailwayTelegramPreview() {
   const [showAccount,setShowAccount]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
-    if(new URLSearchParams(window.location.search).get("login")==="admin")setShowAccount(true);
     fetch("/api/public/railway-auth",{cache:"no-store",signal:controller.signal})
       .then(async r=>{
         if(r.status===401){setScreen("outside");if(new URLSearchParams(window.location.search).get("ref")){setSignup(true);setShowAccount(true)}return}
@@ -118,12 +117,11 @@ export function RailwayTelegramPreview() {
     setBusy(true);setMessage("");
     try{
       const r=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action:signup?"signup":"login",otp:data.get("otp"),adult:data.has("adult"),terms:data.get("terms"),login:data.get("login"),referral:signup?data.get("referral"):undefined,password:data.get("password")})});
-      if(r.status===428)throw Error("인증 앱의 새 코드 또는 일회용 백업 코드를 입력해 주세요.");
+        body:JSON.stringify({action:signup?"signup":"login",adult:data.has("adult"),terms:data.get("terms"),login:data.get("login"),referral:signup?data.get("referral"):undefined,password:data.get("password")})});
+      if(r.status===428){location.replace("/admin");return}
       if(!r.ok)throw Error(r.status===422?"사용할 수 없는 추천코드예요. 확인하거나 비워 주세요.":r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
       const {account:member}=await r.json();
       setAccount(member);setScreen("ready");setShowAccount(false);
-      if(member.role&&new URLSearchParams(location.search).get("login")==="admin")location.replace("/admin");
     }catch(e){setMessage(e instanceof Error?e.message:"로그인에 실패했습니다.")}
     finally{setBusy(false)}
   }
@@ -309,7 +307,7 @@ export function RailwayTelegramPreview() {
       <div className="af-links">
        <button type="button" onClick={()=>{setShowAccount(false);location.hash="me"}}>마이페이지</button>
        <button type="button" onClick={()=>{setShowAccount(false);location.hash="me/wallet"}}>충전·출금</button>
-       {account.role?<a href="/admin">운영 화면</a>:<button type="button" onClick={()=>{setShowAccount(false);location.hash="me/support"}}>고객센터</button>}
+       <button type="button" onClick={()=>{setShowAccount(false);location.hash="me/support"}}>고객센터</button>
        <button type="button" disabled={busy} onClick={()=>void signOut()}>로그아웃</button>
       </div>
       {message&&<p role="alert">{message}</p>}</>:
@@ -317,7 +315,6 @@ export function RailwayTelegramPreview() {
       <h2>{signup?"회원가입":"로그인"}</h2>
       <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>
       <label>비밀번호<input type="password" name="password" required minLength={8} maxLength={128} placeholder="8자 이상" autoComplete={signup?"new-password":"current-password"}/></label>
-      {!signup&&<details className="ar-sec"><summary>운영자 인증 코드</summary><input name="otp" autoComplete="one-time-code" placeholder="인증 앱 또는 백업 코드" maxLength={48}/></details>}
       {signup&&<label>비밀번호 확인<input type="password" name="confirm" placeholder="한 번 더 입력해 주세요" required autoComplete="new-password"/></label>}
       {signup&&<label>추천코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="없으면 본사 직속" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후 변경 불가 · 모의 수수료 배분용, 추가 부담 없음</small></label>}
       {signup&&<section style={{fontSize:14,lineHeight:1.6,textAlign:"left",marginBlock:12}}>

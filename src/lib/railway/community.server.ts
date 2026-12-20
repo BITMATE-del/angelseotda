@@ -57,11 +57,11 @@ export async function community(sql:any,u:any,b:any){
    and (${!!b.id} or ((${cat}='' or (case when t.kind='board' then t.category when t.cancelled_at is not null then '취소' when t.starts>now() then '예정' when t.ends<=now() then '종료' else '진행 중' end)=${cat})
    and position(lower(${query}) in lower(t.title||' '||t.body))>0))
    order by (t.category='공지') desc,case when t.cancelled_at is not null then 3 when t.kind='events' and t.ends<=now() then 2 when t.starts>now() then 1 else 0 end,t.seq,t.created desc,t.id limit 11 offset ${b.id?0:offset}`;
-  const response:any={rows:rows.slice(0,10),more:rows.length>10,staff};
+  const response:any={rows:rows.slice(0,10),more:rows.length>10,staff:staff&&b.admin===true};
   if(b.id&&rows.length){
    const comments=await sql`select r.id,r.body,r.created,r.author=${uid} as mine,coalesce(nullif(p.alias,a.web_login),'회원 '||left(md5(r.author::text),6)) as name from arena_replies r left join arena_people p on p.id=r.author join angel_accounts a on a.id=r.author where r.topic=${b.id} and not r.deleted order by r.created desc,r.id limit 31 offset ${offset}`;
    response.comments=comments.slice(0,30);response.more=comments.length>30;
-   if(staff&&rows[0].category==="토너먼트"){
+   if(manage&&rows[0].category==="토너먼트"){
     response.qualified=await sql`select a.web_login as login,count(distinct s.turn)::int as games from arena_scores s join angel_accounts a on a.id=s.member join arena_topics t on t.id=${b.id} where s.at>=t.starts and s.at<=now() and (t.ends is null or s.at<t.ends) group by a.id,a.web_login,t.goal having count(distinct s.turn)>=t.goal order by games desc,a.id`;
    }
    if(rows[0].category==="투표")response.poll=await sql`select choice,count(*)::int as n,bool_or(member=${uid}) as mine from arena_votes where topic=${b.id} group by choice`;

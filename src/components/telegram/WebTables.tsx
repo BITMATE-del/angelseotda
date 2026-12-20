@@ -13,6 +13,33 @@ import {low} from "@/lib/game/arenaLow";
 type Player={watching?:boolean;left?:boolean;pos:number;last?:string;idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
 type Table={points?:boolean;limit:number;grade?:string;flow?:any;trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
+function OperatorLogin(){
+ const [busy,lock]=useState(false),[error,fail]=useState("");
+ async function submit(e:React.FormEvent<HTMLFormElement>){
+   e.preventDefault();
+   if(busy)return;
+   const form=new FormData(e.currentTarget);
+   lock(true);fail("");
+   try{
+    const res=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"login",operatorLogin:true,login:form.get("login"),password:form.get("password"),otp:String(form.get("otp")||"").trim()})});
+    if(res.status===428){fail("인증 앱의 새 코드 또는 백업 코드를 입력해 주세요.");return}
+    if(!res.ok){fail(res.status===429?"잠시 후 다시 시도해 주세요.":res.status>=500?"서버에 연결할 수 없어요.":"운영 계정과 비밀번호를 확인해 주세요.");return}
+    if(!(await res.json()).account?.role){fail("접근 권한이 없습니다.");return}
+    location.replace("/admin");
+   }catch{fail("연결을 확인한 후 다시 시도해 주세요.")}
+   finally{lock(false)}
+ }
+ return <form className="aa-box operator-login" onSubmit={submit}>
+   <h2>관리자 로그인</h2>
+   <label>아이디<input required name="login" autoComplete="username" maxLength={20}/></label>
+   <label>비밀번호<input required type="password" name="password" autoComplete="current-password" maxLength={128}/></label>
+   <label>운영자 인증 코드<input type="password" name="otp" autoComplete="one-time-code" maxLength={48} placeholder="인증 앱 또는 백업 코드"/></label>
+   <small>2단계 인증을 설정한 계정만 입력하세요.</small>
+   {error&&<p role="alert">{error}</p>}
+   <button type="submit" className="aa-go" disabled={busy}>{busy?"확인 중…":"로그인"}</button>
+ </form>
+}
 export function WebAdmin(){
  const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
@@ -22,11 +49,13 @@ export function WebAdmin(){
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>새로고침</button></header>
-  {error?<div className="aa-box"><h2>관리자 로그인이 필요합니다</h2>
-   <p role="alert">{error.startsWith("로그인")?"운영 계정으로 로그인하면 회원 수와 방 현황을 확인할 수 있어요.":error}</p>
-   <a className="aa-go block text-center mt-4" href="/?login=admin">로비에서 로그인</a></div>:!data?<p>조회 중…</p>:<>
+  {error?<OperatorLogin/>:!data?<p>조회 중…</p>:<>
   <h2>전체 회원 {data.summary.total}명 · 웹 가입 {data.summary.web}명</h2>
   <Staff overview={data} refresh={refresh}/><Password/>
+  <button className="aa-go operator-exit" onClick={async()=>{
+    try{const r=await fetch("/api/public/railway-auth",{method:"DELETE"});if(r.ok){location.replace("/admin");return}}catch{}
+    alert("로그아웃에 실패했어요. 다시 시도하세요.")
+  }}>로그아웃</button>
   </>}
  </div></main>
 }

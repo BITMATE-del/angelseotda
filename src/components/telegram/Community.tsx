@@ -52,7 +52,7 @@ export function Community({kind,topic="",admin=false,user,login=()=>{}}:{kind:st
    void send(editor.id?"edit":"create",{category:f.get("category")||editor.category||"자유",title:f.get("title"),body:f.get("body"),revision:editor.revision,starts,ends,seq:Number(f.get("seq")||100),goal:Number(f.get("goal")||0)})
  }}>
  <h2>{events?"이벤트":"게시글"} {editor.id?"수정":"등록"}</h2>
- {(events||data.staff)&&<label>{events?"이벤트 유형":"게시 유형"}<select name="category" onChange={e=>change(e.target.value)} defaultValue={editor.category} disabled={!!editor.id&&(events||editor.category==="공지")}>{(events?["일일 달성","누적 달성","토너먼트","댓글","투표"]:["자유","공지"]).map(c=><option key={c}>{c}</option>)}</select></label>}
+ {(events||admin&&data.staff)&&<label>{events?"이벤트 유형":"게시 유형"}<select name="category" onChange={e=>change(e.target.value)} defaultValue={editor.category} disabled={!!editor.id&&(events||editor.category==="공지")}>{(events?["일일 달성","누적 달성","토너먼트","댓글","투표"]:["자유","공지"]).map(c=><option key={c}>{c}</option>)}</select></label>}
  {events&&<>
  <label>배너 순서 (작은 숫자부터 표시)<input name="seq" type="number" min="1" max="999" required defaultValue={editor.seq??Math.min(999,1+Math.max(0,...data.rows.map((x:any)=>x.seq)))}/></label>
  {["일일 달성","누적 달성","토너먼트"].includes(mode)&&<label>목표 대전 횟수<input type="number" name="goal" min="1" max="10000" defaultValue={editor.goal||1} required/></label>}
@@ -84,7 +84,7 @@ export function Community({kind,topic="",admin=false,user,login=()=>{}}:{kind:st
  {item.goal>0&&<><div className={"cm-stair "+(item.category==="토너먼트"?"cm-cup":"")}><Step x={item} index={0} detail/></div>
  <p>혼자 연습과 취소된 판은 집계되지 않아요. {item.category==="일일 달성"?"매일 한국 시간 0시에 초기화됩니다.":"이벤트 시작일부터 누적됩니다."}</p>
  {item.status==="진행 중"&&(user?<a className="cm-play" href="/#games">게임 고르기 <ArrowRight size={16}/></a>:<button className="cm-primary" onClick={login}>로그인하고 내 진행률 확인</button>)}
- {data.qualified&&<details><summary>운영자 전용 · 자격 달성 {data.qualified.length}명</summary>{data.qualified.map((r:any,i:number)=><p key={i}>{r.login} · {r.games}판</p>)}</details>}</>}
+ {admin&&data.staff&&data.qualified&&<details><summary>운영자 전용 · 자격 달성 {data.qualified.length}명</summary>{data.qualified.map((r:any,i:number)=><p key={i}>{r.login} · {r.games}판</p>)}</details>}</>}
  <p className="cm-body">{item.body}</p>
  {data.poll&&<div className="cm-poll">{["섯다","도리짓고땡","바둑이"].map((n,i)=>{
   const r=data.poll.find((p:any)=>p.choice===i),count=r?.n||0;
@@ -92,13 +92,13 @@ export function Community({kind,topic="",admin=false,user,login=()=>{}}:{kind:st
  })}</div>}
  <div className="cm-ops">
  {admin&&events&&data.staff&&controls(item)}
- {!events&&(item.mine||data.staff&&item.category==="공지")&&<button onClick={()=>{change(item.category);edit(item)}}>수정</button>}
- {!events&&(item.mine||data.staff)&&<button disabled={busy} onClick={()=>remove()}>삭제</button>}
+ {!events&&(item.mine&&item.category!=="공지"||admin&&data.staff&&item.category==="공지")&&<button onClick={()=>{change(item.category);edit(item)}}>수정</button>}
+ {!events&&(item.mine&&item.category!=="공지"||admin&&data.staff)&&<button disabled={busy} onClick={()=>remove()}>삭제</button>}
  {!item.mine&&!events&&<button onClick={()=>report("게시글")}><Flag size={14}/>신고</button>}</div>
  {!item.goal&&<><h3>댓글 {item.replies}</h3>
  {events&&item.status!=="진행 중"?<p>진행 중에만 참여할 수 있어요.</p>:user?<form className="cm-reply" onSubmit={e=>{e.preventDefault();void send("reply",{body:draft})}}><textarea value={draft} onChange={e=>type(e.target.value)} placeholder="댓글을 남겨 주세요" maxLength={500} required/><button className="cm-primary" disabled={busy||!draft.trim()}>등록</button></form>:<button className="cm-primary" onClick={login}>로그인하고 {events?"참여하기":"댓글 쓰기"}</button>}
  {data.comments.map((r:any)=><div className="cm-comment" key={r.id}><b>{r.name}</b> <small>{date(r.created)}</small><p className="cm-body">{r.body}</p>
- {r.mine||data.staff?<button disabled={busy} onClick={()=>remove(r.id)}>삭제</button>:<button onClick={()=>report("댓글 "+r.id)}>신고</button>}</div>)}{pager(30)}</>}</article>:data?<p className="cm-empty">삭제되었거나 찾을 수 없는 글이에요.</p>:null}
+ {r.mine||admin&&data.staff?<button disabled={busy} onClick={()=>remove(r.id)}>삭제</button>:<button onClick={()=>report("댓글 "+r.id)}>신고</button>}</div>)}{pager(30)}</>}</article>:data?<p className="cm-empty">삭제되었거나 찾을 수 없는 글이에요.</p>:null}
  {!data&&!error&&<p className="cm-empty">불러오는 중…</p>}
  </div>
 }
@@ -111,3 +111,4 @@ function Step({x,index,detail=false}:{x:any;index:number;detail?:boolean}){
  <div className="cm-count"><span>{x.category==="일일 달성"?"오늘":"누적"} {x.completed} / {x.goal}판</span><strong>{pct===100?(cup?"자격 달성 · ":"달성 · "):""}{pct}% / 100%</strong></div>
  </div></>
 }
+
