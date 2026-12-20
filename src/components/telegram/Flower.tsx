@@ -1,3 +1,4 @@
+import {DealerPortrait} from "./DealerPortrait";
 import {useState,useEffect,useCallback,useRef} from "react";
 import {start,move,automatic,publicRound,month,kind,score,cardName,type Move} from "@/lib/game/flower";
 import {request} from "./requests";
@@ -23,10 +24,7 @@ function Tile({c}:{c:number}){
  <g fontWeight="900"><text x="3" y="22" fontSize="23" fill="#1c282b">{m===13?"★":m}</text>
  <text x="55" y="89" textAnchor="end" fontSize="19" fill={face==="광"?"#ffd058":"white"}>{face==="새"?"새":face==="쌍"?"쌍피":face}</text></g></svg>
 }
-export function FlowerFan({game}:{game:number}){
- return <span aria-hidden="true" className="fw-fan">{(game===3?[1,8,28]:[36,21,0]).map(c=><Tile key={c} c={c}/>)}</span>
-}
-function Field({s,me,act,busy,seconds}:{s:Board;me:number;act:(m:Move)=>void;busy:boolean;seconds?:number}){
+function Field({s,me,act,busy,seconds,dealer}:{dealer?:string;s:Board;me:number;act:(m:Move)=>void;busy:boolean;seconds?:number}){
  const mine=s.seats[me]!,end=s.stage==="end",on=me===s.actor&&!end,can=on&&!busy,play=can&&s.stage==="card";
  const count=(cards:number[],c:number)=>cards.filter(x=>month(x)===month(c)).length;
  const outcome=s.winner<0?"나가리":s.winner===me?"승리":"패배";
@@ -39,7 +37,7 @@ function Field({s,me,act,busy,seconds}:{s:Board;me:number;act:(m:Move)=>void;bus
  }
  return <><div className="fw-felt" data-revision={s.rev}>
  <div className="fw-rivals">{s.seats.map((_,i)=>i===me?null:player(i))}</div>
- <div className="fw-toast" key={s.rev}>{s.notice} {s.bonus>1&&" · ×2"}</div>
+ <div className="fw-host"><DealerPortrait game={s.seats.length===2?3:4} custom={dealer}/><span className="fw-toast" key={s.rev}>{s.notice} {s.bonus>1&&" · ×2"}</span></div>
  <div className="fw-floor"><span className="fw-back">{s.remaining}</span>
  {[...s.floor].sort((a,b)=>a-b).map(c=><button key={c} disabled={!can||!s.choices.includes(c)} onClick={()=>act({op:"target",card:c})}><Tile c={c}/></button>)}</div>
  <div className={'fw-turn '+(on||end?'active':'')} role="status">{title} {seconds!==undefined&&<span>{seconds}초</span>}</div>
@@ -54,7 +52,7 @@ function Field({s,me,act,busy,seconds}:{s:Board;me:number;act:(m:Move)=>void;bus
  {s.seats.map((p,i)=><div key={i}><b>{p.name}</b><div className="fw-pile">{p.pile.map(c=><Tile key={c} c={c}/>)}</div></div>)}
  <ol>{s.events.map((e,i)=><li key={i}>{e}</li>)}</ol></details></>
 }
-function Practice({game}:{game:number}){
+function Practice({game,dealer}:{game:number;dealer?:string}){
  const deal=(bonus=1)=>start(game===3?["나","매화"]:["나","매화","단풍"],n=>Math.floor(Math.random()*n),bonus);
  const [s,set]=useState(()=>deal());
  const recorded=useRef<typeof s|null>(null);
@@ -66,7 +64,7 @@ function Practice({game}:{game:number}){
  sound("deal");
  if(s.actor!==0){const t=setTimeout(()=>act(automatic(s)),850);return ()=>clearTimeout(t)}
  },[s]);
- return <><Field s={publicRound(s,0)} me={0} busy={false} act={act}/>
+ return <><Field dealer={dealer} s={publicRound(s,0)} me={0} busy={false} act={act}/>
  {s.stage==="end"&&<button className="fw-primary" onClick={()=>set(deal(s.winner<0?2:1))}>다음 판 시작</button>}</>
 }
 type Room={id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{name:string;ready:boolean;me:boolean;left:boolean}[]};
@@ -97,7 +95,7 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  {data&&!s&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
  {!data?<p>방 목록을 불러오는 중…</p>:room?<><div className="fw-row"><b>{room.title} · {room.players.length}/{cap}명</b>
  <button disabled={busy} onClick={()=>{if(room.phase!=="play"||window.confirm("나가면 이번 판은 자동 진행됩니다. 나갈까요?"))void send("leave")}}>나가기</button></div>
- {s?<><Field s={s} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
+ {s?<><Field dealer={ads["dealer"+game]} s={s} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
  {room.players.map((p,i)=><div className="fw-row" key={i}>{p.name}{p.me?" (나)":""}<b>{p.ready?"준비 완료":"대기 중"}</b></div>)}
  <p>{room.deadline?seconds+"초 후 시작":cap+"명이 모두 준비하면 자동 시작합니다."}{room.double&&" 나가리 2배"}</p>
  <button className="fw-primary" disabled={busy||paused&&!room.players[me]?.ready} onClick={()=>send("ready")}>{room.players[me]?.ready?"준비 취소":"준비하기"}</button>
@@ -118,5 +116,5 @@ export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:
  <p>광 3장부터 3점(비광 포함 2점), 열끗과 띠는 각각 5장부터 1점, 피는 10장부터 1점입니다. 고도리 5점, 홍단·청단·초단 각 3점입니다.</p>
  <p>목표 점수에 도달하면 스톱으로 승리하거나 고로 이어갑니다. 고를 한 뒤에는 점수를 더 내야 다시 선택할 수 있어요. 나가리 다음 판은 2배입니다.</p>
  <p>화투 48장과 보너스 쌍피 2장을 사용합니다. 처음 나온 보너스는 선이 받습니다. 함께하기는 20초 후 자동 선택되며 회원 잔액 변동이 없는 점수전입니다.</p></details>
- {online?<Online ads={ads} game={game} paused={paused}/>:<Practice game={game}/>}</section>
+ {online?<Online ads={ads} game={game} paused={paused}/>:<Practice game={game} dealer={ads["dealer"+game]}/>}</section>
 }

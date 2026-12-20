@@ -1,5 +1,5 @@
 import {Sponsors} from "./Sponsors";
-import {Flower,FlowerFan} from "./Flower";
+import {Flower} from "./Flower";
 import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {Felt,PracticeSeotda} from "./Felt";
 import {Community} from "./Community";
@@ -186,7 +186,7 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
       <div className="aa-grid">
       {games.map((g,i)=><article key={g.en} className="ar-card">
       <a className="aa-tile" href={"#"+g.en.toLowerCase()} aria-label={g.name+" 연습하기"}>
-        {i>=3&&!opt["dealer"+i]?<FlowerFan game={i}/>:opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" style={{backgroundPositionX:i*50+"%"}} aria-hidden="true"/>}
+        {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" data-host={i} style={{backgroundPositionX:(i>=3?(i-3)*100:i*50)+"%"}} aria-hidden="true"/>}
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="ar-status"><UsersRound size={14}/>{(opt.emergency==="1"||opt["pause"+i]==="1")?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
       </a>

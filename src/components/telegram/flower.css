@@ -7,10 +7,6 @@
  .aa.ar .aa-grid .ar-card:nth-child(n+4){grid-column:span 3}
  .aa.ar .ar-card:nth-child(n+4) .aa-tile{aspect-ratio:2.8}
 }
-.aa.ar .aa-tile .fw-fan{position:absolute;inset:0 0 0 42%;pointer-events:none;display:flex;align-items:end;justify-content:center;transform:translateY(8%)}
-.aa.ar .fw-fan .fw-tile{height:90%;width:auto;max-width:47%;filter:drop-shadow(0 6px 9px #0007);transform-origin:50% 95%;transform:rotate(4deg)}
-.aa.ar .fw-fan .fw-tile:first-child{transform:rotate(-19deg) translateY(8%);margin-right:-19%}
-.aa.ar .fw-fan .fw-tile:last-child{transform:rotate(23deg) translateY(10%);margin-left:-19%}
 .aa.ar.flower-mode .aa-inner{max-width:960px;width:100%}
 .aa.ar .fw{color:#182c39;overflow-wrap:anywhere;font-size:14px;--card:clamp(39px,7vw,69px)}
 .fw details,.fw-row,.fw>form{padding:14px 16px;background:white;border-radius:14px;margin:10px 0;text-align:left}
@@ -50,5 +46,19 @@
  .fw-floor{gap:5px}.fw-hand{max-width:calc(var(--card)*6);gap:7px}
  .fw-rivals{gap:4px;flex-wrap:nowrap}
  .aa.ar .fw .fw-hand button{width:calc(var(--card)*1.04)}
- .aa.ar .aa-tile .fw-fan{inset:0 0 24% 43%}
+}
+.aa.ar .ar-card .aa-tile span.aa-photo:is([data-host="3"],[data-host="4"]),
+.aa.ar .ar-portrait:is([data-host="3"],[data-host="4"]){
+ background-image:url('/brand/flower-hosts.webp');
+ background-size:200% auto;
+ background-position-y:13%;
+}
+.aa.ar .ar-portrait:is([data-host="3"],[data-host="4"]){background-size:344% auto;background-position-y:0}
+.aa.ar .fw-host{display:flex;justify-content:center;align-items:center;gap:10px;margin:8px auto;min-height:44px}
+.aa.ar .fw-host .ar-portrait{width:44px;height:44px;box-shadow:0 0 0 2px #efcf8c,0 3px 7px #001b19}
+.aa.ar .fw-host .fw-toast{margin:0;text-align:left;max-width:75%;line-height:1.45}
+@media(max-width:729px){
+ .aa.ar .fw-host{min-height:32px}
+ .aa.ar .fw-host .ar-portrait{width:32px;height:32px}
+ .aa.ar .ar-card .aa-tile span.aa-photo:is([data-host="3"],[data-host="4"]){background-position-y:8%;width:clamp(158px,51vw,222px)}
 }
