@@ -18,12 +18,12 @@ registerHooks({resolve(spec,ctx,next){
 const {fundingAction}=await import("@/lib/railway/funding.server")
 const {scanTronGridDeposits,TRON_USDT}=await import("@/lib/railway/trongrid.server")
 const source=readFileSync(file("lib/railway/arena.server"),"utf8")
-const names={}, deps=["game/arenaSeotda","game/arenaLow","game/dori/doriRules","game/dori/doriRooms","game/seatOrder","game/sutda2Rules"]
+const names={}, deps=["game/pointTiers","game/arenaSeotda","game/arenaLow","game/dori/doriRules","game/dori/doriRooms","game/seatOrder","game/sutda2Rules"]
 for(const path of deps) Object.assign(names,await import("@/lib/"+path))
 const {randomInt}=await import("node:crypto")
-Object.assign(names,{limits:names.ROOM_LIMITS,randomInt,randomUUID:uuid})
+Object.assign(names,{flowers:await import("@/lib/game/flower"),limits:names.ROOM_LIMITS,randomInt,randomUUID:uuid})
 const script=source.slice(source.indexOf("type Player="),source.indexOf("export function startRoomClock")).replaceAll("export ","")
-const {applyChange,settleFunding,reserveFunding}=new Function(...Object.keys(names),stripTypeScriptTypes(script,{mode:"transform"})+";return {applyChange,settleFunding,reserveFunding} ")(...Object.values(names))
+const {applyChange,settleFunding,reserveFunding,requireTier}=new Function(...Object.keys(names),stripTypeScriptTypes(script,{mode:"transform"})+";return {applyChange,settleFunding,reserveFunding,requireTier} ")(...Object.values(names))
 const {info}=names
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
@@ -70,18 +70,32 @@ for(const [i,id] of partners.entries()){
  await tx`insert into arena_partners values(${id},${[1000,3300,2200][i]},0,${i!==2})`
  await tx`insert into arena_referrals values(${users[i].id},${id})`
 }
+const {pointTier,floors,flowerCosts}=names
+assert.throws(()=>pointTier(5,100000))
+for(const invalid of [0,1,99999,"100000",null,Infinity])assert.throws(()=>pointTier(0,invalid))
+for(const floor of floors){
+ const shadow=async()=>[{points:floor,reserved:1}]
+ await assert.rejects(requireTier(shadow,uuid(),floor),/INSUFFICIENT/)
+ await requireTier(async()=>[{points:floor,reserved:0}],uuid(),floor)
+ assert.deepEqual(flowerCosts(4,floor,[0,0,0],-1),[0,0,0])
+ assert.deepEqual(flowerCosts(4,floor,[200,-200,0],0),[floor*6/1000,floor/10,floor*6/1000])
+}
 let rounds=0,fees=0,allocated=0
 const total=()=>db.prepare('select sum(points) as n from arena_funding_balances').get().n
 assert.equal(total(),250000000)
 await tx`update arena_funding_balances set reserved=100 where member=${users[0].id}`
-for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5],[0,2,2],[1,5,2],[2,4,2]]){
- const id=uuid(),t={game,n,grade:['beginner','normal','expert'][k%3],phase:'wait',points:true,wagerVersion:1,players:[],step:0,turn:uuid()}
+for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5],[0,2,2],[1,5,2],[2,4,2],[3,10,2],[4,7,3]]){
+ const id=uuid(),t={game,n,tier:floors[k%4],grade:['beginner','normal','expert'][k%3],phase:'wait',points:true,wagerVersion:1,players:[],step:0,turn:uuid()}
  const change=(action,u=users[0],extra={})=>tx.begin(x=>applyChange(x,t,u,{id,action,turn:t.turn,...extra}))
  for(const u of users.slice(0,count)){await change('join',u);await change('ready',u)}
  await change('start')
- assert.equal(t.phase,'play')
+ const spec=pointTier(game,t.tier)
+ if(game<3)assert.equal(t.phase,'play')
+ if(t.s)assert.equal(+t.s.sim.pot,spec.ante*count)
+ if(t.phase==='play'){
  assert.equal(await reserveFunding(tx,{...t,players:t.players.map(p=>({...p,ready:true}))},uuid()),false)
  if(!k)await change('leave',users[1])
+ }
  for(let i=0;t.phase==='play'&&i<200;i++){
   if(t.s&&info(t,users[0].id).turnSeat&&k%2){
    const p=t.players.find(x=>x.pos===t.s.sim.turnSeat)
@@ -93,6 +107,9 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
   }else{t.deadline=1;await change('tick')}
  }
  assert.equal(t.phase,'end')
+ if(game===2)assert.equal(t.trial.pot,spec.ante*count)
+ if(game>=3)assert.deepEqual(t.players.map(x=>x.settled.spent),flowerCosts(game,t.tier,t.flower.results,t.flower.winner))
+ assert(t.players.every(p=>p.settled.spent<=spec.limit))
  for(const p of t.players){
    assert.equal(p.settled.after,(await tx`select points from arena_funding_balances where member=${p.id}`)[0].points)
    if(!p.won)assert.equal(p.settled.received,0)
@@ -111,4 +128,3 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
  fees+=t.trial.fee;rounds++;assert.equal(total()+fees-allocated,250000000)
 }
 console.log({rounds,fees,allocated,conserved:true})
-

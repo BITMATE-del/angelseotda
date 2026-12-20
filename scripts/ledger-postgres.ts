@@ -4,7 +4,7 @@ import {randomUUID as uuid, randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import postgres from "postgres";
-import {advanceRoom} from "../src/lib/railway/arena.server";
+import {advanceRoom,arena} from "../src/lib/railway/arena.server";
 import {migrateReferrals,migrateFundingSplits} from "../src/lib/railway/referrals.server";
 import {creditConfirmedDeposit} from "../src/lib/railway/funding.server";
 
@@ -44,15 +44,38 @@ try{
  for(const [i,id] of ids.entries()){
    await db`insert into angel_accounts(id,telegram_id,nickname) values(${id},${i+1},${"test"+i})`;
    if(i>=3)continue;
-   const receipt={accountId:id,txHash:randomBytes(32).toString("hex"),amountUsdt:"20.0",points:20000,confirmed:true};
+   const receipt={accountId:id,txHash:randomBytes(32).toString("hex"),amountUsdt:"20.0",points:100000,confirmed:true};
    const credits=await Promise.all(Array.from({length:8},()=>creditConfirmedDeposit(db,receipt)));
    assert.equal(credits.filter(r=>r.credited).length,1);
  }
  await db`insert into arena_partners(partner,code,rate,pot_milli) values(${p},'AAAA',0,1000),(${q},'BBBB',0,2200)`;
  await db`insert into arena_referrals(member,partner) values(${a},${p}),(${b},${q}),(${c},${q})`;
+ // Exercise the server entry point, including attempts to supply an arbitrary tier or limit.
+ const call=(id:string,action:string,body:object)=>arena({id,nickname:"test"},{action,game:4,...body},db) as Promise<any>;
+ const create={points:true,title:"tier check",tier:100000};
+ await assert.rejects(call(a,"create",{...create,tier:50000}),/STALE/);
+ await assert.rejects(call(a,"create",{...create,tier:300000}),/INSUFFICIENT/);
+ const first=await call(a,"create",create);
+ assert.equal(first.limit,10000);
+ const ref={id:first.id,turn:first.turn};
+ await assert.rejects(call(p,"join",{...ref,tier:0}),/INSUFFICIENT/);
+ await call(b,"join",ref);
+ await call(c,"join",ref);
+ await assert.rejects(call(a,"ready",{...ref,acceptLimit:1}),/STALE/);
+ await db`update arena_funding_balances set reserved=1 where member=${a}`;
+ await assert.rejects(call(a,"ready",{...ref,acceptLimit:10000}),/INSUFFICIENT/);
+ await db`update arena_funding_balances set reserved=0 where member=${a}`;
+ for(const member of [a,b,c])await call(member,"ready",{...ref,acceptLimit:10000});
+ await db`update arena_funding_balances set reserved=1 where member=${b}`;
+ await expire(first.id);await step(first.id);
+ assert.equal((await state(first.id)).phase,"wait");
+ assert.equal((await db`select * from arena_funding_game_holds`).length,0);
+ await db`update arena_funding_balances set reserved=0 where member=${b}`;
+ await db`delete from arena_web_tables where id=${first.id}`;
+ console.log("PASS tier validation at create, join, ready, clock start and stale balance");
  const rooms=[uuid(),uuid()];
  for(const [i,id] of rooms.entries()){
-   const t={game:2,n:4,step:0,turn:uuid(),phase:"wait",deadline:Date.now()-1,points:true,wagerVersion:1,players:[a,i?c:b].map((id,j)=>({id,name:"seat"+j,ready:true,pos:j+1,hand:[],pick:null,won:false,label:""}))};
+   const t={game:2,tier:100000,n:4,step:0,turn:uuid(),phase:"wait",deadline:Date.now()-1,points:true,wagerVersion:1,players:[a,i?c:b].map((id,j)=>({id,name:"seat"+j,ready:true,pos:j+1,hand:[],pick:null,won:false,label:""}))};
    await db`insert into arena_web_tables(id,game,state) values(${id},2,${JSON.stringify(t)}::text::jsonb)`;
  }
  await Promise.all(rooms.map(race));
@@ -61,7 +84,7 @@ try{
  const room=String(playing[0]!.id);
  const checkHeld=async()=>{
    const [r]=await db`select count(*)::int n,sum(reserved)::int held,sum(points)::int points from arena_funding_balances`;
-   assert.equal(r!.n,3);assert.equal(r!.held,2000);assert.equal(r!.points,60000);
+   assert.equal(r!.n,3);assert.equal(r!.held,4000);assert.equal(r!.points,300000);
    assert.equal((await db`select * from arena_funding_game_holds`).length,2);
    assert.equal((await db`select * from arena_funding_game_rounds`).length,0);
  };
@@ -81,15 +104,15 @@ try{
  await race(room);
  assert.equal((await state(room)).phase,"end");
  const [r]=await db`select * from arena_funding_game_rounds`;
- assert.equal(Number(r!.pot),2000);assert.equal(Number(r!.fee),66);
+ assert.equal(Number(r!.pot),4000);assert.equal(Number(r!.fee),132);
  const splits=await db`select * from arena_funding_splits`;
- assert.equal(splits.length,1);assert.equal(splits[0]!.partner,p);assert.equal(Number(splits[0]!.cut),20);
+ assert.equal(splits.length,1);assert.equal(splits[0]!.partner,p);assert.equal(Number(splits[0]!.cut),40);
  const balances=await db`select member,points,reserved from arena_funding_balances`;
  const amount=(id:string)=>Number(balances.find(x=>x.member===id)?.points??0);
- assert.equal(balances.reduce((sum,row)=>sum+Number(row.points),0)+46,60000);
+ assert.equal(balances.reduce((sum,row)=>sum+Number(row.points),0)+92,300000);
  assert.equal((await db`select * from arena_scores`).length,2);
- assert.equal(amount(a),20934);assert.equal(amount(t.players[1].id),19000);assert.equal(amount(p),20);assert.equal(amount(q),0);
+ assert.equal(amount(a),101868);assert.equal(amount(t.players[1].id),98000);assert.equal(amount(p),40);assert.equal(amount(q),0);
  assert(balances.every(x=>Number(x.reserved)===0));assert.equal((await db`select * from arena_funding_game_holds`).length,0);
  assert.equal((await db`select * from arena_funding_game_entries`).length,2);
- console.log("PASS SIGKILL rollback, fresh process replay, winner 20934 loser 19000 partner 20 other partner 0 house 46");
+ console.log("PASS SIGKILL rollback, fresh process replay, winner 101868 loser 98000 partner 40 other partner 0 house 92");
 }finally{await db.end()}

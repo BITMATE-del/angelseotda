@@ -1,3 +1,4 @@
+import {pointTier} from "./pointTiers";
 import {doriBestMake,doriWinners,validateDoriMake,DORI_HWANG,resolveDoriBet} from "./dori/doriRules";
 import {doriGrade} from "./dori/doriRooms";
 // Shared by offline practice and authoritative web rooms. No wallet or storage access.
@@ -156,7 +157,7 @@ export function simPublicView(state:SimState,mySeat:number) {
 export const names={die:"다이",check:"체크",call:"콜",ping:"삥",ttadang:"따당",quarter:"쿼터",half:"하프",all_in:"올인"};
 export const stages={gusa:"94 재경기 안내",second:"2차 베팅",make:"짓기 선택",open:"공개패 선택",first:"1차 베팅",squeeze:"두 번째 패 쪼기",final:"최종 베팅",pair:"승부패 선택",end:"결과"};
 type Player={pos:number,id:string,name:string,hand:string[],pick:string[]|null,won:boolean,label:string,open?:string,shown?:boolean,last?:string};
-type Room={wagerVersion?:1,grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,originalN?:number,foldWin?:boolean},trial?:any};
+type Room={tier?:number,wagerVersion?:1,grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,originalN?:number,foldWin?:boolean},trial?:any};
 function must(ok:unknown):asserts ok{if(!ok)throw Error("STALE")}
 const active=(t:Room)=>t.players.filter(p=>!t.s!.sim.players.find(x=>x.seat===p.pos)!.folded);
 const note=(t:Room,msg:string)=>{t.log.push(msg);if(t.log.length>120)t.log.shift()};
@@ -175,13 +176,14 @@ export function begin(t:Room,deck:string[],again=false,shuffle?:()=>string[]){
  const seats=t.players.map(p=>p.pos);
  if(!again)t.dealer=nextDealerSeat(t.dealer??null,seats);
  const preset=t.n===5?doriGrade(t.grade??"beginner"):null;
- const base=preset?.ante??1000;
+ const tier=t.tier!=null?pointTier(t.n===5?1:0,t.tier):null;
+ const base=tier?.ante??preset?.ante??1000;
  const sim=newSimState(seats,String(base));sim.dori=t.n===5;sim.whole=t.wagerVersion===1;
  let pot=again?toMilli(t.s!.sim.pot):0n;
  for(const p of sim.players){
    const old=again?t.s!.sim.players.find(y=>y.seat===p.seat):null;
    if(old?.folded){p.folded=true;p.credit=old.credit;continue}
-   const credit=old?toMilli(old.credit):BigInt(preset?.minPoints??11000)*1000n;
+   const credit=old?toMilli(old.credit):BigInt(tier?.limit??preset?.minPoints??11000)*1000n;
    const paid=min(credit,BigInt(base)*1000n);
    pot+=paid;p.credit=fromMilli(credit-paid);p.allIn=credit===paid;
  }

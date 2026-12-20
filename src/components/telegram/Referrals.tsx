@@ -66,7 +66,7 @@ export function Referrals({admin=false}:{admin?:boolean}){
  })}
  {admin&&<details><summary>최근 추천 가입 · 최대 50명</summary>{data.links.map((r:any)=><p key={r.login}>{time(r.joined)} · {r.login} → {r.code} · {r.enabled?"현재 팟 "+r.current_milli/1000+"%":"중지"}</p>)}</details>}
  <details><summary>최근 배분 기록 · 최대 50판</summary>
- {data.entries.map((r:any)=><div className="aa-row" key={r.turn}><div>{time(r.at)} · {["섯다","도리짓고땡","바둑이"][r.game]} · {r.code??"본사 귀속"}<p>수수료 {points(+r.fee)} · 팟 기준 {r.milli/1000}% · 총판 {points(+r.cut)}{admin?" · 본사 "+points(r.fee-r.cut):""}</p></div></div>)}
+ {data.entries.map((r:any)=><div className="aa-row" key={r.turn}><div>{time(r.at)} · {["섯다","도리짓고땡","바둑이","맞고","고스톱"][r.game]} · {r.code??"본사 귀속"}<p>수수료 {points(+r.fee)} · 팟 기준 {r.milli/1000}% · 총판 {points(+r.cut)}{admin?" · 본사 "+points(r.fee-r.cut):""}</p></div></div>)}
  {!data.entries.length&&<p>아직 배분 기록이 없습니다.</p>}</details>
  </>}
  </section>

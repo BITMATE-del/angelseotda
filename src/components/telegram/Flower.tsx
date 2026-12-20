@@ -1,3 +1,4 @@
+import {TierPicker,tierTitle} from "./TierPicker";
 import {YutBoard,YutPractice,YutRules} from "./Yut";
 import type {State as YutState} from "@/lib/game/yut";
 import {DealerPortrait} from "./DealerPortrait";
@@ -69,15 +70,16 @@ function Practice({game,dealer}:{game:number;dealer?:string}){
  return <><Field dealer={dealer} s={publicRound(s,0)} me={0} busy={false} act={act}/>
  {s.stage==="end"&&<button className="fw-primary" onClick={()=>set(deal(s.winner<0?2:1))}>다음 판 시작</button>}</>
 }
-type Room={yut?:YutState;id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{name:string;ready:boolean;me:boolean;left:boolean}[]};
+type Room={points?:boolean;tier?:number;limit:number;trial?:{pot:number;fee:number;net:number};yut?:YutState;id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{settled?:{after:number;spent:number;received:number};name:string;ready:boolean;me:boolean;left:boolean}[]};
 import {Sponsors} from "./Sponsors";
 function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:boolean}){
  const cap=game===5?4:game===3?2:3,slug=game===5?"yut":game===3?"matgo":"gostop";
- const [data,set]=useState<{rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
+ const [points,wager]=useState(false),[tier,choose]=useState(100000);
+ const [data,set]=useState<{credits:{balance:number;available:number};rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
  const seq=useRef(0),pending=useRef(false);
  const refresh=useCallback(async()=>{
  const id=++seq.current;
- try{const d=await request({action:"list",game,invite:location.hash.split("/")[2]});if(seq.current===id){time(Date.now());set({...d,offset:d.now-Date.now()})}}
+ try{const d=await request({action:"list",game,invite:location.hash.split("/")[2]});if(seq.current===id){time(Date.now());window.dispatchEvent(new CustomEvent("fundingBalance",{detail:d.credits?.balance}));set({...d,offset:d.now-Date.now()})}}
  catch(e){if(seq.current===id)report((e as Error).message)}
  },[game]);
  const live=useLive(game,refresh);
@@ -89,7 +91,7 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  async function send(action:string,props:object={}){
  if(pending.current)return;
  pending.current=true;lock(true);report("");copy("");
- try{await request({game,action,id:room?.id,turn:room?.turn,rev:s?.rev,...props})}
+ try{await request({game,action,id:room?.id,turn:room?.turn,acceptLimit:action==="ready"&&room?.tier&&!room.players[me]?.ready?room.limit:undefined,rev:s?.rev,...props})}
  catch(e){report((e as Error).message)}
  finally{await refresh();pending.current=false;lock(false)}
  }
@@ -97,18 +99,23 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  {data&&!s&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
  {!data?<p>방 목록을 불러오는 중…</p>:room?<><div className="fw-row"><b>{room.title} · {room.players.length}/{cap}명</b>
  <button disabled={busy} onClick={()=>{if(room.phase!=="play"||window.confirm("나가면 이번 판은 자동 진행됩니다. 나갈까요?"))void send("leave")}}>나가기</button></div>
+ {room.tier&&<div><b>{tierTitle(game,room.tier)}</b> · 1점당 {(room.tier/1000).toLocaleString()}P
+ {room.phase==="wait"&&<p>최대 {room.limit.toLocaleString()}P 예약 · 기본 판돈에 패점만큼 추가 부담 · 퇴장 시 자동 진행 · 팟 수수료 3.3%</p>}
+ {room.trial&&<p>{room.trial.pot?"총 팟 "+room.trial.pot.toLocaleString()+"P · 수수료 "+room.trial.fee.toLocaleString()+"P · 승자 지급 "+room.trial.net.toLocaleString()+"P":"나가리 · 예약 전액 해제"}<br/>내 정산 후 잔액 {room.players[me]?.settled?.after.toLocaleString()}P</p>}</div>}
  {s?<>{room.yut?<YutBoard dealer={ads.dealer5} state={room.yut} me={me} seconds={seconds} busy={busy} act={m=>void send("pick",m)}/>:<Field dealer={ads["dealer"+game]} s={room.flower!} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>}{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
  {room.players.map((p,i)=><div className="fw-row" key={i}>{p.name}{p.me?" (나)":""}<b>{p.ready?"준비 완료":"대기 중"}</b></div>)}
  <p>{room.deadline?seconds+"초 후 시작":game===5?"2~4명으로 입장한 전원이 준비하면 시작합니다.":cap+"명이 모두 준비하면 자동 시작합니다."}{room.double&&" 나가리 2배"}</p>
- <button className="fw-primary" disabled={busy||paused&&!room.players[me]?.ready} onClick={()=>send("ready")}>{room.players[me]?.ready?"준비 취소":"준비하기"}</button>
+ <button className="fw-primary" disabled={busy||(paused||!!room.tier&&data.credits.available<room.tier)&&!room.players[me]?.ready} onClick={()=>send("ready")}>{room.players[me]?.ready?"준비 취소":room.tier&&data.credits.available<room.tier?"등급 잔액 부족":"준비하기"}</button>
  <button onClick={async()=>{const link=location.origin+"/#"+slug+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);copy("복사했어요")}catch{copy(link)}}}>초대 링크 복사</button> {copied}</>}
  <TableChat key={room.id} roomId={room.id} game={game} messages={data.messages} refresh={refresh} muted={muted} toggle={()=>mute(!muted)}/></>:<>
- <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send("create",{title:f.get("title"),privateRoom:f.has("private")})}}>
+ {game<5&&<><p>이용 가능 {data.credits.available.toLocaleString()}P</p><div className="aa-tabs"><button aria-pressed={!points} onClick={()=>wager(false)}>연습방</button><button aria-pressed={points} onClick={()=>wager(true)}>포인트전</button></div>
+ {points&&<TierPicker game={game} value={tier} choose={choose} available={data.credits.available}/>}</>}
+ <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send("create",{points,tier:points?tier:undefined,title:f.get("title"),privateRoom:f.has("private")})}}>
  <input name="title" maxLength={30} aria-label="방 이름" defaultValue={game===5?"윷놀이 한 판":game===3?"맞고 한 판":"고스톱 한 판"} required/>
  <label><input type="checkbox" name="private"/> 초대 전용</label>
- <button className="fw-primary" disabled={paused||busy}>방 만들기</button></form>
+ <button className="fw-primary" disabled={paused||busy||points&&data.credits.available<tier}>{points?"포인트전":"일반"} 방 만들기</button></form>
  {!data.rooms.length&&<p>열린 방이 없어요. 방을 만들고 친구를 초대해 보세요.</p>}
- {data.rooms.map(r=><div className="fw-row" key={r.id}><b>{r.title} · {r.players.length}/{cap}명</b><button disabled={busy||paused||r.phase!=="wait"||r.players.length>=cap} onClick={()=>send("join",{id:r.id,password:r.locked?prompt("방 비밀번호"):""})}>{r.phase==="wait"?"입장":"진행 중"}</button></div>)}</>}
+ {data.rooms.map(r=><div className="fw-row" key={r.id}><b>{r.tier?tierTitle(game,r.tier)+" · ":game<5?"연습 · ":""}{r.title} · {r.players.length}/{cap}명</b><button disabled={busy||paused||!!r.tier&&data.credits.available<r.tier||r.phase!=="wait"||r.players.length>=cap} onClick={()=>send("join",{id:r.id,password:r.locked?prompt("방 비밀번호"):""})}>{r.phase==="wait"?r.tier&&data.credits.available<r.tier?"잔액 부족":"입장":"진행 중"}</button></div>)}</>}
  </>
 }
 export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:number;online:boolean;paused:boolean}){
@@ -118,6 +125,6 @@ export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:
  <p>같은 월의 패를 맞추세요. 금색 테두리는 바로 맞출 수 있는 패입니다. 바닥에 같은 월이 두 장이면 원하는 패를 선택하세요.</p>
  <p>광 3장부터 3점(비광 포함 2점), 열끗과 띠는 각각 5장부터 1점, 피는 10장부터 1점입니다. 고도리 5점, 홍단·청단·초단 각 3점입니다.</p>
  <p>목표 점수에 도달하면 스톱으로 승리하거나 고로 이어갑니다. 고를 한 뒤에는 점수를 더 내야 다시 선택할 수 있어요. 나가리 다음 판은 2배입니다.</p>
- <p>화투 48장과 보너스 쌍피 2장을 사용합니다. 처음 나온 보너스는 선이 받습니다. 함께하기는 20초 후 자동 선택되며 회원 잔액 변동이 없는 점수전입니다.</p></details>
+ <p>화투 48장과 보너스 쌍피 2장을 사용합니다. 처음 나온 보너스는 선이 받습니다. 20초가 지나면 자동 선택합니다. 연습방은 잔액이 변하지 않습니다. 포인트전은 모두 기본 판돈을 내고 패자가 잃은 점수만큼 추가 부담합니다. 나가리는 차감 없이 종료됩니다.</p></details>
  {online?<Online ads={ads} game={game} paused={paused}/>:<Practice game={game} dealer={ads["dealer"+game]}/>}</section>
 }

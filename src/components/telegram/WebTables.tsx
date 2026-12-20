@@ -1,3 +1,4 @@
+import {TierPicker,tierTitle} from "./TierPicker";
 import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
 import {TableChat,type TableMessage} from "./TableChat";
@@ -12,7 +13,7 @@ import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low} from "@/lib/game/arenaLow";
 
 type Player={settled?:{spent:number;received:number;after:number};watching?:boolean;left?:boolean;pos:number;last?:string;idle?:boolean;id:string;ready:boolean;away:boolean;draws:number[];portrait:string;name:string;me:boolean;done:boolean;hand:string[];label:string;won:boolean};
-type Table={wagerVersion?:1;points?:boolean;limit:number;grade?:string;flow?:any;trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
+type Table={tier?:number;wagerVersion?:1;points?:boolean;limit:number;grade?:string;flow?:any;trial?:{version:number;fee:number;pot:number;net:number};log:string[];locked:boolean;privateRoom:boolean;deadline:number;id:string;title:string;mine:boolean;phase:string;turn:string;step:number;max:number;n:number;players:Player[]};
 const phase=(s:string)=>s==="wait"?"대기 중":s==="play"?"진행 중":"결과";
 function OperatorLogin(){
  const [busy,lock]=useState(false),[error,fail]=useState("");
@@ -73,6 +74,7 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
  const [credits,showCredits]=useState<any>(null),[points,wager]=useState(false);
  const fmt=(v:number)=>v.toLocaleString("ko-KR")+"P";
  const [title,name]=useState("엔젤 연습방");
+ const [tier,setTier]=useState(100000);
  const [grade,choose]=useState("beginner");
  const [n,mode]=useState(3);
  const [picked,pick]=useState<string[]>([]);
@@ -139,7 +141,7 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
    if(!navigator.onLine){warn("오프라인 상태예요. 다시 연결한 뒤 시도해 주세요.");return}
    sending.current=true;serial.current++;lock(true);fail("");
    try{
-     const r:Table=await request({action,game,id,title,n,grade,points,password:action==="create"?password:undefined,privateRoom:hidden,turn:room?.turn,acceptLimit:action==="ready"&&room?.points&&!me?.ready?room.limit:undefined,pick:dori&&!dori.made?[]:picked,...extra});
+     const r:Table=await request({action,game,id,title,n,grade,points,tier:points?tier:undefined,password:action==="create"?password:undefined,privateRoom:hidden,turn:room?.turn,acceptLimit:action==="ready"&&room?.points&&!me?.ready?room.limit:undefined,pick:dori&&!dori.made?[]:picked,...extra});
      if(action==="pick"||action==="bet")acted.current=true;
      set(old=>[...(r.mine?[r]:[]),...(old??[]).filter(x=>x.id!==r.id)]);
      observe("");if(action==="create")pw("");if(action==="leave")receive([]);if(!["ready","away","transfer"].includes(action))pick([]);
@@ -173,17 +175,17 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
     <details className="aa-box" open={!rooms.length}><summary>새 방 만들기 · 최대 {limits[game]}명</summary>
     <label>방 이름<input value={title} onChange={e=>name(e.target.value)} maxLength={30}/></label>
     <div className="aa-tabs"><button aria-pressed={!points} onClick={()=>{wager(false);name("엔젤 연습방")}}>연습방</button><button aria-pressed={points} onClick={()=>{wager(true);name("엔젤 포인트전")}}>포인트전</button></div>
-    {points&&<p>충전한 게임 전용 포인트를 사용합니다. 출금·환전은 불가능합니다. 참가 시 최대 {fmt(game===2?1000:game===1?doriGrade(grade)?.minPoints??100000:11000)}를 예약하고 단독 승리 시 전체 팟의 3.3%를 한 번 공제합니다.</p>}
+    {points&&<TierPicker game={game} value={tier} choose={setTier} available={credits?.available}/>}
     {game===0&&<div className="aa-tabs">{[2,3].map(x=><button key={x} aria-pressed={n===x} onClick={()=>mode(x)}>{x}장 섯다</button>)}</div>}
-    {game===1&&<div className="aa-tabs">{DORI_GRADES.map(g=><button key={g.id} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {g.ante.toLocaleString()}P</button>)}</div>}
+    {game===1&&!points&&<div className="aa-tabs">{DORI_GRADES.map(g=><button key={g.id} aria-pressed={grade===g.id} onClick={()=>choose(g.id)}>{g.name} · {g.ante.toLocaleString()}P</button>)}</div>}
     <label>방 비밀번호 (선택)<input type="password" autoComplete="new-password" value={password} placeholder="비워두거나 4~32자 입력" onChange={e=>pw(e.target.value)} maxLength={32}/></label>
     <label><input style={{width:18,display:"inline",marginRight:10}} type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/>초대 링크로만 표시</label>
-    <button className="aa-go" disabled={busy||!title.trim()||!!password&&password.length<4} onClick={()=>act("create")}>{points?"포인트전":"연습방"} 만들기</button>
+    <button className="aa-go" disabled={busy||points&&(credits?.available??0)<tier||!title.trim()||!!password&&password.length<4} onClick={()=>act("create")}>{points?"포인트전":"연습방"} 만들기</button>
     </details>
     <h3 className="ar-roomtitle">대기방 <span>{rooms.length}</span></h3>
     {!rooms.length&&<p>열린 방이 없어요. 첫 방을 만들어 보세요.</p>}
-    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.points?"[포인트전] ":"[연습] "}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {game===1?doriGrade(t.grade)?.name:t.n+"장"} · {t.players.length}/{t.max}명</p></div>
-      {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max} onClick={()=>observe(watch===t.id?"":t.id)}>{t.players.length>=t.max?"만석":"자리 선택"}</button>}</div>)}</>:
+    {[...rooms].sort((a,b)=>Number(b.id===invite)-Number(a.id===invite)).map(t=><div key={t.id} className="aa-row ar-room"><div><b>{t.id===invite?"초대 · ":""}{t.points?"[포인트전] ":"[연습] "}{t.title}{t.locked?" · 비공개":""}</b><p>{phase(t.phase)} · {t.tier?tierTitle(game,t.tier)+(game===0?" · "+t.n+"장":""):game===1?doriGrade(t.grade)?.name:t.n+"장"} · {t.players.length}/{t.max}명</p></div>
+      {!t.locked&&!t.privateRoom&&<button onClick={()=>observe(t.id)}>관전</button>}{t.phase==="wait"&&<button disabled={busy||t.players.length>=t.max||!!t.tier&&credits?.available<t.tier} onClick={()=>observe(watch===t.id?"":t.id)}>{t.players.length>=t.max?"만석":t.tier&&credits?.available<t.tier?"잔액 부족":"자리 선택"}</button>}</div>)}</>:
     <div className="aa-box at-table seat-table">
       <div className="at-tools"><button className="chat-jump" aria-label="테이블 채팅으로 이동" onClick={e=>{
         const panel=e.currentTarget.closest(".seat-table")?.querySelector(".table-chat");
@@ -191,11 +193,11 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
       }}>채팅</button>
       <b className="room-caption">{!muted&&preview&&latest?<span key={latest.id}>{latest.name} · {latest.body}</span>:(room.points?"포인트전 · ":"")+room.title+" · "+room.n+"장"}</b><span>{phase(room.phase)} · {room.players.length}/{room.max}명</span></div>
       <Felt room={room} game={game} seconds={seconds} dealer={dealer} busy={busy} move={(pos:number)=>act("seat",room.id,{pos})}/>
-      {waiting&&<p>{room.points?(room.wagerVersion===1?"포인트전 · 시작 시 최대 "+fmt(room.limit)+" 예약 · 퇴장해도 자동 진행됩니다. 단독 승리 시 전체 팟의 3.3%를 한 번 공제합니다.":"이전 포인트 사용이 종료됐어요. 이 방에서 연습 대전으로 전환하면 모두 다시 준비해야 해요."):"연습 대전 · 회원 잔액에 영향을 주지 않습니다."}</p>}
+      {waiting&&<p>{room.points?(room.wagerVersion===1?""+tierTitle(game,room.tier!)+" · 시작 시 최대 "+fmt(room.limit)+" 예약 · 퇴장해도 자동 진행됩니다. 단독 승리 시 전체 팟의 3.3%를 한 번 공제합니다.":"이전 포인트 사용이 종료됐어요. 이 방에서 연습 대전으로 전환하면 모두 다시 준비해야 해요."):"연습 대전 · 회원 잔액에 영향을 주지 않습니다."}</p>}
       {waiting&&(!room.points||room.wagerVersion===1)&&<div className="at-tools"><button onClick={async()=>{const link=location.origin+"/#"+["seotda","dori","badugi"][game]+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);info("초대 링크를 복사했어요.")}catch{prompt("초대 링크",link)}}}>초대 링크 복사</button><button disabled={busy} onClick={()=>act("away")}>{me?.away?"복귀":"자리 비우기"}</button></div>}
       {waiting?room.points&&!room.wagerVersion?<button className="aa-go" disabled={busy} onClick={()=>act("practice")}>연습 대전으로 전환</button>:<div className="ready-strip">
        <b>{room.deadline?"자동 시작 · "+seconds+"초":"2명 이상 준비하면 자동 시작"}</b>
-       <button className="aa-go" disabled={busy||!!paused&&!me?.ready} onClick={()=>void act("ready")}>{me?.ready?"준비 취소":"준비 완료"}</button>
+       <button className="aa-go" disabled={busy||!me?.ready&&(!!paused||!!room.tier&&credits?.available<room.tier)} onClick={()=>void act("ready")}>{me?.ready?"준비 취소":room.tier&&credits?.available<room.tier?"등급 잔액 부족":"준비 완료"}</button>
       </div>:
       over?<><h3 className="at-result">{me?.watching?"관전 종료":!me?.won?"패배":room.players.filter(p=>!p.watching).every(p=>p.won)?"무승부":room.players.filter(p=>p.won).length>1?"공동 승리":"승리"}</h3>
       {room.trial&&<p>{room.points?"총 팟":"모의 팟"} {room.trial.pot.toLocaleString()}P · 수수료 {room.trial.fee===0?"면제":room.trial.version===2?"3.3%":"1%"} · {room.trial.fee}P · {room.players.filter(p=>p.won).length===1?"승자 지급":"공동 정산 총액"} {room.trial.net.toLocaleString()}P {room.points?(room.wagerVersion===1?"(통합 포인트 정산 완료)":"(이전 게임 포인트 정산)"):"(모의 포인트)"}</p>}

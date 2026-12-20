@@ -1,3 +1,4 @@
+import {TierPicker} from "./TierPicker";
 import {Sponsors} from "./Sponsors";
 import {Flower} from "./Flower";
 import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
@@ -198,13 +199,10 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       {game<3&&<Tools game={game}/>}
       {rooms&&(opt.emergency==="1"||opt["pause"+game]==="1")&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
+      {rooms&&!signedIn&&game<5&&<div className="aa-box"><TierPicker game={game}/></div>}
       {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>{game<3||game===5?"2~":""}{limits[game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
       {game>=3?(!rooms||signedIn?<Flower ads={opt} key={game+":"+rooms} game={game} online={rooms} paused={opt.emergency==="1"||opt["pause"+game]==="1"}/>:null):rooms?signedIn?<><WebTables ads={opt} paused={opt.emergency==="1"||opt["pause"+game]==="1"} key={game} game={game} dealer={opt["dealer"+game]}/></>:null:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     {["board","events","rank"].includes(page)&&<>{page!=="rank"&&<Sponsors options={opt} compact main/>}<Sponsors options={opt} compact/></>}
     <footer><Sections active={active}/></footer>
     </div></main>
 }
-
-
-
-

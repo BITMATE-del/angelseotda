@@ -1,3 +1,4 @@
+import {pointTier} from "@/lib/game/pointTiers";
 import {useTableMotion} from "./useTableMotion";
 import {useState,useEffect,useRef} from "react";
 import {names,stages,begin,play,info,visible} from "@/lib/game/arenaSeotda";
@@ -20,7 +21,7 @@ export function Felt({room:r,game,dealer,seconds,move,busy,solo=false}:any){
  const mine=me&&turn===me;
  const title=game===0?r.n+"장 섯다":game===1?"도리짓고땡":"바둑이";
  const stage=wait?"대기 중":end?"게임 결과":f?stages[f.stage as keyof typeof stages]:game===2?["아침","점심","저녁"][r.step]:"패 선택";
- const pot=f?.pot??r.trial?.pot??r.players.filter((x:any)=>!x.watching).length*1000;
+ const pot=f?.pot??r.trial?.pot??r.players.filter((x:any)=>!x.watching).length*(r.tier?pointTier(game,r.tier).ante:1000);
  const feed=r.log?.length?r.log:r.players.filter((x:any)=>x.last).map((x:any)=>(x.me?"나":x.name)+" · "+x.last);
  const winner=r.players.filter((x:any)=>x.won).map((x:any)=>x.me?"나":x.name).join(", ");
  const winners=r.players.filter((p:any)=>p.won);
@@ -169,4 +170,3 @@ export function PracticeSeotda({guest,dealer,game}:{guest:boolean;dealer?:string
  {previous.current&&<details><summary>직전 판 다시보기</summary><Replay players={previous.current.players.map((p:any)=>({...p,...visible(previous.current,p,"0",true)}))} log={previous.current.log}/></details>}
  </div>
 }
-
