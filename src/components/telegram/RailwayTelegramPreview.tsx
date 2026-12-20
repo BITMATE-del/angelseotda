@@ -117,9 +117,13 @@ export function RailwayTelegramPreview() {
     setBusy(true);setMessage("");
     try{
       const r=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action:signup?"signup":"login",adult:data.has("adult"),terms:data.get("terms"),login:data.get("login"),referral:signup?data.get("referral"):undefined,password:data.get("password")})});
+        body:JSON.stringify({action:signup?"signup":"login",adult:data.has("adult"),terms:data.get("terms"),login:data.get("login"),...(signup?{confirm:data.get("confirm"),wallet:data.get("wallet"),telegram:data.get("telegram"),referral:data.get("referral")}:{} ),password:data.get("password")})});
       if(r.status===428){location.replace("/admin");return}
-      if(!r.ok)throw Error(r.status===422?"사용할 수 없는 추천코드예요. 확인하거나 비워 주세요.":r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
+      if(signup&&r.status===400){
+        const error=(await r.json()).error;
+        throw Error(error==="WALLET"?"TRON 지갑주소를 다시 확인해 주세요.":error==="TELEGRAM"?"텔레그램 아이디를 다시 확인해 주세요.":"아이디와 비밀번호, 필수 동의 항목을 확인해 주세요.");
+      }
+      if(!r.ok)throw Error(r.status===422?"사용할 수 없는 가입코드예요. 확인하거나 비워 주세요.":r.status===409?"이미 사용 중인 아이디입니다.":r.status===429?"잠시 후 다시 시도해 주세요.":r.status===401?"아이디와 비밀번호를 확인해 주세요.":r.status===400?"아이디와 비밀번호 형식을 확인해 주세요.":"서버 연결에 실패했어요. 다시 시도해 주세요.");
       const {account:member}=await r.json();
       setAccount(member);setScreen("ready");setShowAccount(false);
     }catch(e){setMessage(e instanceof Error?e.message:"로그인에 실패했습니다.")}
@@ -313,11 +317,14 @@ export function RailwayTelegramPreview() {
       {message&&<p role="alert">{message}</p>}</>:
     <form onSubmit={submit} key={String(signup)} onInput={e=>{const f=e.currentTarget;const confirm=f.elements.namedItem("confirm") as HTMLInputElement|null;if(confirm)confirm.setCustomValidity(confirm.value&&confirm.value!==(f.elements.namedItem("password") as HTMLInputElement).value?"비밀번호가 일치하지 않습니다.":"")}}>
       <h2>{signup?"회원가입":"로그인"}</h2>
-      <label>아이디<input name="login" required pattern="[a-zA-Z0-9_]{4,20}" placeholder="영문, 숫자, 밑줄 4~20자" autoComplete="username" maxLength={20}/></label>
+      <label>아이디<input name="login" required minLength={signup?6:4} pattern={signup?"[a-zA-Z0-9_]{6,20}":"[a-zA-Z0-9_]{4,20}"} placeholder={signup?"영문, 숫자, 밑줄 6~20자":"아이디 입력"} autoCapitalize="none" autoComplete="username" maxLength={20}/></label>
       <label>비밀번호<input type="password" name="password" required minLength={8} maxLength={128} placeholder="8자 이상" autoComplete={signup?"new-password":"current-password"}/></label>
-      {signup&&<label>비밀번호 확인<input type="password" name="confirm" placeholder="한 번 더 입력해 주세요" required autoComplete="new-password"/></label>}
-      {signup&&<label>추천코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="없으면 본사 직속" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후 변경 불가 · 모의 수수료 배분용, 추가 부담 없음</small></label>}
+      {signup&&<label>비밀번호 확인<input type="password" name="confirm" maxLength={128} placeholder="한 번 더 입력해 주세요" required autoComplete="new-password"/></label>}
+      {signup&&<label>지갑주소<input name="wallet" required autoComplete="off" spellCheck={false} autoCapitalize="none" pattern="T[1-9A-HJ-NP-Za-km-z]{33}" title="T로 시작하는 34자 TRON 주소" placeholder="본인 TRON 주소 (TRC20)"/></label>}
+      {signup&&<label>텔레그램 아이디<input name="telegram" required autoComplete="off" spellCheck={false} autoCapitalize="none" pattern="@?[a-zA-Z][a-zA-Z0-9_]{4,31}" title="영문으로 시작하는 영문, 숫자, 밑줄 5~32자" placeholder="@username"/></label>}
+      {signup&&<label>가입코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="받은 코드가 있다면 입력해 주세요" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후에는 코드를 변경할 수 없어요.</small></label>}
       {signup&&<section style={{fontSize:14,lineHeight:1.6,textAlign:"left",marginBlock:12}}>
+        <p>지갑주소와 텔레그램 아이디는 회원 정보로 저장되며 탈퇴 시 삭제됩니다.</p>
         <details><summary>이용약관 · 2026.12.19</summary>
           <p>엔젤아레나는 만 19세 이상을 대상으로 하는 게임 서비스입니다. 점검 중에는 접속이 제한될 수 있습니다.</p>
           <p>타인 사칭, 계정 공유, 부정 플레이, 욕설과 개인정보 게시를 금지합니다. 위반 시 채팅 또는 계정 이용이 제한될 수 있습니다. 신고와 이의 신청은 마이페이지 고객센터에서 접수합니다.</p>

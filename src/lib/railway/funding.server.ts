@@ -1,7 +1,7 @@
 import {currentQuote} from "./usdt-rate.server";
 import {TRON_USDT,expectedPoints,depositAvailable,usdtMicro,toUsdt} from "./trongrid.server";
 import {createHash} from "node:crypto";
-function validTronAddress(address:unknown){
+export function validTronAddress(address:unknown){
  if(address===TRON_USDT||typeof address!=="string"||!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address))return false;
  const alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
  let n=0n;

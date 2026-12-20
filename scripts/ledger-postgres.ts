@@ -40,7 +40,7 @@ try{
    assert(statement&&!statement.includes("$"));
    await db.unsafe(statement);
  }
- await db`alter table angel_accounts add column web_login text,add column web_digest text,alter column telegram_id drop not null`;
+ await db`alter table angel_accounts add column web_login text unique,add column web_wallet_address text,add column web_telegram_username text,add column web_digest text,alter column telegram_id drop not null`;
  await db`create table arena_operators(account_id uuid primary key,role text not null)`;
  await installOperations(db);
  await installInsights(db);await installInsights(db);
@@ -183,6 +183,21 @@ try{
  const req=new Request("https://test.invalid");
  await db`insert into arena_security(member,secret) values(${owner},'legacy-enrollment')`;
  await assert.rejects(webLogin(req,{...payload,password:password+"!"},db),/DENIED/);
+ const signup={action:"signup",login:"join01",password,confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true,terms:"web-20261219",referral:"AAAA"};
+ for(const change of [{login:"short"},{confirm:"different"},{password:"1234567",confirm:"1234567"},{wallet:signup.wallet.slice(0,-1)+"a"},{telegram:"@"},{referral:"INVALID"}]){
+   await assert.rejects(webLogin(req,{...signup,...change},db),/^(Error: )?(INPUT|WALLET|TELEGRAM|REFERRAL)$/);
+ }
+ const joined=await webLogin(req,signup,db);
+ const [registered]=await db`select web_wallet_address,web_telegram_username,partner,w.balance from angel_accounts a join arena_referrals r on r.member=a.id join angel_wallets w on w.account_id=a.id where a.id=${joined.account.id}`;
+ assert.equal(registered.web_wallet_address,signup.wallet);
+ assert.equal(registered.web_telegram_username,"arena_qa");
+ assert.equal(Number(registered.balance),0);
+ assert.equal(registered.partner,p);
+ assert(!JSON.stringify(joined.account).includes(signup.wallet));
+ assert(!JSON.stringify(joined.account).includes("arena_qa"));
+ await assert.rejects(webLogin(req,signup,db),/TAKEN/);
+ await webLogin(req,{...signup,login:"join02",referral:""},db);
+ console.log("PASS signup validation, private contacts, referral and direct signup");
  const ordinary=await webLogin(req,{...payload,operatorLogin:false},db);
  assert(!ordinary.account.verifiedStaff);
  const auth=await webLogin(req,payload,db);

@@ -1,3 +1,4 @@
+import {validTronAddress} from "./funding.server";
 import {attach} from "./referrals.server";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
@@ -120,7 +121,13 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
   if(!/^[a-z0-9_]{4,20}$/.test(login)||typeof password!=="string"||
     password.length<8||password.length>128||(!signup&&data.action!=="login"))throw Error("INPUT");
   if(signup&&(data.adult!==true||data.terms!=="web-20261219"))throw Error("INPUT");
-  if(signup&&login==="admin")throw Error("TAKEN");
+  const wallet=typeof data.wallet==="string"?data.wallet.trim():"";
+  const telegram=typeof data.telegram==="string"?data.telegram.trim().replace(/^@/,"").toLowerCase():"";
+  if(signup){
+    if(login.length<6||password!==data.confirm)throw Error("INPUT");
+    if(!validTronAddress(wallet))throw Error("WALLET");
+    if(!/^[a-z][a-z0-9_]{4,31}$/.test(telegram))throw Error("TELEGRAM");
+  }
   const peer=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
   if(pending>=3||!allow("ip:"+peer,30)||!allow("id:"+login,10)||!allow("total",180))throw Error("LIMIT");
   pending++;
@@ -135,8 +142,8 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
     await sql.begin(async tx=>{
       let id=row?.id;
       if(signup){
-        const [created]=await tx`insert into public.angel_accounts(nickname,web_login,web_digest)
-          values (${login},${login},${random+":"+key.toString("hex")})
+        const [created]=await tx`insert into public.angel_accounts(nickname,web_login,web_digest,web_wallet_address,web_telegram_username)
+          values (${login},${login},${random+":"+key.toString("hex")},${wallet},${telegram})
           on conflict(web_login) do nothing returning id`;
         if(!created)throw Error("TAKEN");
         id=created.id;
@@ -259,7 +266,7 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
      or exists(select 1 from arena_event_requests where member=${id} and status='pending')`;
    if(hold)throw Error("PENDING");
    const alias="x"+randomBytes(7).toString("hex");
-   await tx`update angel_accounts set web_login=${alias},nickname=${alias},web_digest=${salt+":"+randomBytes(64).toString("hex")} where id=${id}`;
+   await tx`update angel_accounts set web_wallet_address=null,web_telegram_username=null,web_login=${alias},nickname=${alias},web_digest=${salt+":"+randomBytes(64).toString("hex")} where id=${id}`;
    await tx`update arena_people set photo='',portrait='♠',alias=null,restricted=true,quiet=true,seen=null,title='' where id=${id}`;
    await tx`delete from arena_links where a=${id} or b=${id}`;
    await tx`delete from arena_messages where actor=${id}`;

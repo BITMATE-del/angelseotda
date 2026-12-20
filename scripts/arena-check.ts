@@ -26,16 +26,16 @@ try{
    for(let i=0;i<2;i++){
      const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");
      stage="signup";
-     await webLogin(request,{login,password,action:"signup",adult:false,terms:"preview-20261219"},db).then(()=>{throw Error("AGE")},e=>check(e.message==="INPUT"));
-     await webLogin(request,{login,password,action:"signup",adult:true},db).then(()=>{throw Error("TERMS")},e=>check(e.message==="INPUT"));
-     const first=await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db);
+     await webLogin(request,{login,password,action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:false,terms:"web-20261219"},db).then(()=>{throw Error("AGE")},e=>check(e.message==="INPUT"));
+     await webLogin(request,{login,password,action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true},db).then(()=>{throw Error("TERMS")},e=>check(e.message==="INPUT"));
+     const first=await webLogin(request,{login,password,action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true,terms:"web-20261219"},db);
      stage="logout";
      await revokeRailwaySession(first.token,db);
      check(!await getRailwaySession(first.token,db));
      stage="login";
      const next=await webLogin(request,{login,password,action:"login"},db);
      check(next.account.id===first.account.id);
-     await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db).then(()=>{throw Error("DUPLICATE")},e=>check(e.message==="TAKEN"));
+     await webLogin(request,{login,password,action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true,terms:"web-20261219"},db).then(()=>{throw Error("DUPLICATE")},e=>check(e.message==="TAKEN"));
      await webLogin(request,{login,password:password+"X",action:"login"},db).then(()=>{throw Error("PASSWORD")},e=>check(e.message==="DENIED"));
      members.push(next.account);
      stage="wallet";
@@ -250,7 +250,7 @@ try{
    check((await arena(a,{action:"staff"},db)).members.every(x=>x.web_login===undefined));
    stage="auth scenarios";
    const login="qa"+randomBytes(6).toString("hex"),password=randomBytes(16).toString("hex");
-   const first=await webLogin(request,{login,password,action:"signup",adult:true,terms:"preview-20261219"},db);
+   const first=await webLogin(request,{login,password,action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true,terms:"web-20261219"},db);
    for(let i=0;i<5;i++)await webLogin(request,{login,password:password+"-",action:"login"},db)
      .then(()=>{throw Error("BAD")},e=>check(e.message==="DENIED"));
    check((await tx`select id from arena_events where actor=${first.account.id} and action='login_alert'`).length===1);
