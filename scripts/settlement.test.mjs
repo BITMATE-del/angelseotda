@@ -24,3 +24,20 @@ test('unsafe inputs are rejected',()=> {
   assert.throws(()=>calculateSettlement([{member:'A',contributed:-1,winner:true},{member:'B',contributed:1,winner:false}]));
   assert.throws(()=>calculateSettlement([{member:'A',contributed:1,winner:false},{member:'B',contributed:1,winner:false}]));
 });
+
+test('large sample conserves points and charges no more than the whole-pot fee', () => {
+  for (let n = 2; n <= 5; n++) {
+    for (let j = 0; j < 5000; j++) {
+      const contributions = Array.from({length:n},(_,i)=>((i+17)*(j+31)*137)%100001);
+      const winner = j % n;
+      const sample = contributions.map((contributed,i)=>({member:'member-'+i,contributed,winner:i===winner}));
+      const result = calculateSettlement(sample);
+      assert.equal(result.pot,contributions.reduce((sum,value)=>sum+value,0));
+      assert.equal(result.fee,Math.floor(result.pot*330/10000));
+      assert.equal(result.distributable,result.pot-result.fee);
+      assert.equal(result.entries.reduce((sum,e)=>sum+e.spent,0),result.pot);
+      assert.equal(result.entries.reduce((sum,e)=>sum+e.received,0),result.distributable);
+      assert.equal(result.entries.reduce((sum,e)=>sum+e.net,0),-result.fee);
+    }
+  }
+});
