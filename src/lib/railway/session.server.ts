@@ -147,6 +147,12 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
           on conflict(web_login) do nothing returning id`;
         if(!created)throw Error("TAKEN");
         id=created.id;
+        // Serialize each key independently. Existing accounts are never merged.
+        await tx`select pg_advisory_xact_lock(51211,hashtext(${wallet}))`;
+        await tx`select pg_advisory_xact_lock(51212,hashtext(${telegram}))`;
+        const [duplicate]=await tx`select 1 from public.angel_accounts where id<>${id}
+          and (web_wallet_address=${wallet} or web_telegram_username=${telegram}) limit 1`;
+        if(duplicate)throw Error("CONTACT_USED");
         await attach(tx,id,data.referral);
         await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입 · 약관 web-20261219 동의 · 만 19세 이상 자가확인')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;

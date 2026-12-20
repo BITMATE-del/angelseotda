@@ -1,3 +1,4 @@
+import {testWallet} from "./test-contact";
 import {community,migrateCommunity} from "../src/lib/railway/community.server";
 import {webLogin} from "../src/lib/railway/session.server";
 import {migrateReferrals,attach,split,referrals} from "../src/lib/railway/referrals.server";
@@ -15,7 +16,7 @@ export async function verifyPartners(){
    async function account(referral?:string){
     const login="qa"+randomUUID().slice(0,8);
     const password=randomUUID();
-    const result=await webLogin(new Request("https://example.invalid"),{action:"signup",confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA",adult:true,terms:"web-20261219",login,password,referral},sql as any);
+    const result=await webLogin(new Request("https://example.invalid"),{action:"signup",confirm:password,wallet:testWallet(login),telegram:"qa"+login,adult:true,terms:"web-20261219",login,password,referral},sql as any);
     return {id:result.account.id,web_login:login};
    }
    const [owner]=await t`select account_id as id from arena_operators where role='owner' limit 1`;

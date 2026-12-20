@@ -119,6 +119,7 @@ export function RailwayTelegramPreview() {
       const r=await fetch("/api/public/railway-auth",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action:signup?"signup":"login",adult:data.has("adult"),terms:data.get("terms"),login:data.get("login"),...(signup?{confirm:data.get("confirm"),wallet:data.get("wallet"),telegram:data.get("telegram"),referral:data.get("referral")}:{} ),password:data.get("password")})});
       if(r.status===428){location.replace("/admin");return}
+      if(signup&&r.status===409&&(await r.json()).error==="CONTACT_USED")throw Error("이미 등록된 지갑주소 또는 텔레그램 아이디입니다. 기존 계정으로 로그인하거나 고객센터에 문의해 주세요.");
       if(signup&&r.status===400){
         const error=(await r.json()).error;
         throw Error(error==="WALLET"?"TRON 지갑주소를 다시 확인해 주세요.":error==="TELEGRAM"?"텔레그램 아이디를 다시 확인해 주세요.":"아이디와 비밀번호, 필수 동의 항목을 확인해 주세요.");
@@ -324,7 +325,7 @@ export function RailwayTelegramPreview() {
       {signup&&<label>텔레그램 아이디<input name="telegram" required autoComplete="off" spellCheck={false} autoCapitalize="none" pattern="@?[a-zA-Z][a-zA-Z0-9_]{4,31}" title="영문으로 시작하는 영문, 숫자, 밑줄 5~32자" placeholder="@username"/></label>}
       {signup&&<label>가입코드 (선택)<input name="referral" pattern="[A-Za-z0-9_]{4,20}" maxLength={20} placeholder="받은 코드가 있다면 입력해 주세요" defaultValue={typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("ref")??""}/><small>가입 후에는 코드를 변경할 수 없어요.</small></label>}
       {signup&&<section style={{fontSize:14,lineHeight:1.6,textAlign:"left",marginBlock:12}}>
-        <p>지갑주소와 텔레그램 아이디는 회원 정보로 저장되며 탈퇴 시 삭제됩니다.</p>
+        <p>지갑주소와 텔레그램 아이디는 각각 한 계정에만 등록할 수 있습니다. 두 항목은 회원 정보로 저장되며 탈퇴 시 삭제됩니다.</p>
         <details><summary>이용약관 · 2026.12.19</summary>
           <p>엔젤아레나는 만 19세 이상을 대상으로 하는 게임 서비스입니다. 점검 중에는 접속이 제한될 수 있습니다.</p>
           <p>타인 사칭, 계정 공유, 부정 플레이, 욕설과 개인정보 게시를 금지합니다. 위반 시 채팅 또는 계정 이용이 제한될 수 있습니다. 신고와 이의 신청은 마이페이지 고객센터에서 접수합니다.</p>

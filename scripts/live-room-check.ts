@@ -1,3 +1,4 @@
+import {testWallet} from "./test-contact";
 import postgres from 'postgres';
 import {randomBytes} from 'node:crypto';
 import {doriBestMake} from '../src/lib/game/dori/doriRules';
@@ -111,7 +112,7 @@ try{
  for(let i=0;i<6;i++){
   const u={login:tag+i};users.push(u);
   const password=randomBytes(18).toString('hex');
-  await api(u,'signup',{adult:true,terms:'web-20261219',login:u.login,password,confirm:password,wallet:"TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm",telegram:"@Arena_QA"});
+  await api(u,'signup',{adult:true,terms:'web-20261219',login:u.login,password,confirm:password,wallet:testWallet(u.login),telegram:"qa"+u.login});
  }
  ensure(new Set(users.map(u=>u.id)).size===6,'sessions');
  console.log('ROOM_QA sessions',users.length);

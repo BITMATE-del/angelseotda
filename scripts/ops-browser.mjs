@@ -8,7 +8,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:840}});
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
-  let account={id:"member",web_login:"tester",nickname:"테스트회원",points:50000,reserved:13000,revision:0,status:"ACTIVE",sessions:1,cases:0,frozen:false};
+  let account={id:"member",web_login:"tester",web_wallet_address:"T"+"A".repeat(33),web_telegram_username:"qa_member",nickname:"테스트회원",points:50000,reserved:13000,revision:0,status:"ACTIVE",sessions:1,cases:0,frozen:false};
   let requests=0;
   await page.route("**/*",async route=>{
    const url=new URL(route.request().url());
@@ -32,6 +32,9 @@ try{
   await page.getByText("전체 회원 보유잔액").waitFor();await fits();
   await click("회원 포인트 관리");
   await page.getByText("테스트회원").click();
+  await page.getByText("가입 정보 · 지갑주소와 텔레그램").click();
+  await page.getByText("@qa_member",{exact:true}).waitFor();await page.getByText("T"+"A".repeat(33)).waitFor();await fits();
+  console.log("PASS private profile",width);
   await click("차감");await page.getByPlaceholder("정수로 입력").fill('37001');
   await page.locator("textarea").fill("테스트");
   assert(await page.getByRole("button",{name:"내용 확인"}).isDisabled());await fits();

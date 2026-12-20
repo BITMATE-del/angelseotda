@@ -108,6 +108,11 @@ function MemberDesk({id,close,refresh}:{id:string,close:()=>void,refresh:()=>voi
  {message&&<p role="status">{message}</p>}
  {a&&<><div className="op-box">
  <h3>{a.alias||a.nickname} <small>{a.web_login} · {a.code||"본사 직속"}</small> {a.frozen&&<em>포인트 동결</em>}</h3>
+ <details style={{marginBlock:12}}><summary>가입 정보 · 지갑주소와 텔레그램</summary>
+ <div style={{display:"grid",gap:6,padding:"12px 0",overflowWrap:"anywhere",userSelect:"text"}}>
+ <strong>지갑주소 (TRC20)</strong><span>{a.web_wallet_address||"미등록"}</span>
+ <strong>텔레그램 아이디</strong><span>{a.web_telegram_username?"@"+a.web_telegram_username:"미등록"}</span>
+ <small>회원이 입력한 정보입니다. 소유 인증은 거치지 않았습니다.</small></div></details>
  <p>가입 {time(a.created_at)} · 최근 로그인 {time(a.last_login)} · 로그인 세션 {a.sessions}개 · 미답변 {a.cases}건</p>
  <div className="op-money">{[["보유잔액",a.points],["이용 가능",available],["예약 중",a.reserved]].map(([label,v])=><div key={label}>{label}<strong>{points(v)}</strong></div>)}</div>
  {editable?<><div className="op-tools">{["credit","debit",a.frozen?"thaw":"freeze","note"].map(k=><button type="button" key={k} disabled={busy||a.frozen&&(k==="credit"||k==="debit")} aria-pressed={kind===k} onClick={()=>reset(k)}>{kinds[k]}</button>)}</div>

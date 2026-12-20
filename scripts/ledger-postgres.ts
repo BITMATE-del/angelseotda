@@ -1,3 +1,4 @@
+import {testWallet} from "./test-contact";
 // Isolated CI only. No user-configured database URL or live transfers.
 import assert from "node:assert/strict";
 import {randomUUID as uuid, randomBytes} from "node:crypto";
@@ -196,7 +197,19 @@ try{
  assert(!JSON.stringify(joined.account).includes(signup.wallet));
  assert(!JSON.stringify(joined.account).includes("arena_qa"));
  await assert.rejects(webLogin(req,signup,db),/TAKEN/);
- await webLogin(req,{...signup,login:"join02",referral:""},db);
+ const contact:any=await run({action:"opsWallet",member:joined.account.id});
+ assert.equal(contact.account.web_wallet_address,signup.wallet);
+ assert.equal(contact.account.web_telegram_username,"arena_qa");
+ await assert.rejects(operations(db,moderator,{action:"opsWallet",member:joined.account.id}),/FORBIDDEN/);
+ await assert.rejects(webLogin(req,{...signup,login:"join03",telegram:"unique03"},db),/CONTACT_USED/);
+ await assert.rejects(webLogin(req,{...signup,login:"join04",wallet:testWallet("other"),telegram:"arena_QA"},db),/CONTACT_USED/);
+ await webLogin(req,{...signup,login:"join02",wallet:testWallet("join02"),telegram:"second02",referral:""},db);
+ for(const key of ["wallet","telegram"]){
+   const pair=await Promise.allSettled([1,2].map(i=>webLogin(req,{...signup,login:key+"x"+i,wallet:testWallet(key==="wallet"?"shared":key+i),telegram:key==="telegram"?"sharedit":key+i},db)));
+   assert.equal(pair.filter(r=>r.status==="fulfilled").length,1);
+   assert(pair.some(r=>r.status==="rejected"&&r.reason.message==="CONTACT_USED"));
+ }
+ console.log("PASS owner profile, moderator denied, concurrent wallet and Telegram duplicates");
  console.log("PASS signup validation, private contacts, referral and direct signup");
  const ordinary=await webLogin(req,{...payload,operatorLogin:false},db);
  assert(!ordinary.account.verifiedStaff);

@@ -42,6 +42,8 @@ try {
        )`;
    } else if(state.n!==2) throw Error('INCOMPLETE_WEB_SCHEMA');
    await tx`alter table public.angel_accounts add column if not exists web_wallet_address text, add column if not exists web_telegram_username text`;
+   await tx`create index if not exists arena_contact_wallet on public.angel_accounts(web_wallet_address)`;
+   await tx`create index if not exists arena_contact_telegram on public.angel_accounts(web_telegram_username)`;
    await tx`create table if not exists public.arena_web_tables(
      id uuid primary key default gen_random_uuid(), game int not null check(game between 0 and 5),
      state jsonb not null, touched timestamptz not null default now())`;

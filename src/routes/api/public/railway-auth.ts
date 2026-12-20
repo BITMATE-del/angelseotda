@@ -46,6 +46,7 @@ export const Route = createFileRoute("/api/public/railway-auth")({
           return json({ok:true,account},200,{"Set-Cookie":cookieHeader(token)});
         }catch(error){
           const reason=error instanceof Error?error.message:"";
+          if(reason==="CONTACT_USED")return json({error:reason},409);
           if(reason==="PENDING")return json({error:"PENDING"},409);
           if(reason==="WALLET"||reason==="TELEGRAM")return json({error:reason},400);
           if(reason==="REFERRAL")return json({error:"REFERRAL"},422);
