@@ -1,5 +1,13 @@
 export async function request(body:object){
- const res=await fetch("/api/public/arena",{method:"POST",signal:AbortSignal.timeout(12000),cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const read=["inbox","list","lobby","history","people","report","overview"].includes((body as any).action);
+ let res:Response;
+ for(let attempt=0;;attempt++){
+ try{
+ res=await fetch("/api/public/arena",{method:"POST",signal:AbortSignal.timeout(read?5000:12000),cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(res.status<502||attempt||!read)break;
+ }catch{if(!read||attempt||!navigator.onLine)throw Error(read?"연결이 지연되고 있어요. 잠시 후 다시 확인해 주세요.":"처리 결과를 확인하지 못했어요. 내역을 먼저 확인해 주세요.")}
+ await new Promise(done=>setTimeout(done,350+Math.random()*300))
+ }
  if(res.status===401)throw Error("로그인이 만료됐어요. 새로고침 후 다시 로그인하세요.");
  if(res.status===403)throw Error("접근 권한이 없습니다.");
  if(res.status===409){
@@ -10,3 +18,4 @@ export async function request(body:object){
  if(!res.ok)throw Error("서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.");
  return res.json();
 }
+

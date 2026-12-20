@@ -20,7 +20,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - run: bun scripts/engine-audit.ts
       - run: bun scripts/ledger-postgres.ts
+      - name: Verify isolated database backup and restore
+        env:
+          CID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$CID" pg_dump -U postgres -Fc -f /tmp/test.dump wallet_ci
+          docker exec "$CID" createdb -U postgres recovery_ci
+          docker exec "$CID" pg_restore -U postgres --exit-on-error -d recovery_ci /tmp/test.dump
+          for db in wallet_ci recovery_ci; do
+            docker exec "$CID" pg_dump -U postgres --data-only --inserts "$db" | grep -E '^(INSERT INTO|SELECT pg_catalog.setval)' | LC_ALL=C sort | sha256sum > "$db.sha"
+          done
+          cmp wallet_ci.sha recovery_ci.sha
+          echo "PASS restore data and sequences"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -39,3 +53,4 @@ jobs:
           bun build ops.tsx --outdir .qa-ui --target browser --external '/brand/*' --external '/fonts/*' --external 'https://*' --define 'process.env.NODE_ENV="production"'
           cp scripts/ops-browser.mjs .qa-ui/check.mjs
           node .qa-ui/check.mjs
+

@@ -1,3 +1,4 @@
+import {installInsights} from "../src/lib/railway/insights.server";
 import {installOperations} from "../src/lib/railway/operations.server";
 import {randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
@@ -133,6 +134,7 @@ try {
    await tx`create table if not exists arena_scores(
      turn uuid,member uuid references angel_accounts(id),game smallint,at timestamptz default now(),
      won boolean,label text,details jsonb, primary key(turn,member))`;
+   await installInsights(tx);
    await tx`create index if not exists arena_history on arena_scores(member,at desc)`;
    await tx`create index if not exists arena_period on arena_scores(at desc)`;
    await tx`create table if not exists arena_cases(
@@ -215,3 +217,4 @@ try {
  }
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}
+

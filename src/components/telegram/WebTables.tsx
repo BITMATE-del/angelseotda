@@ -1,3 +1,4 @@
+import {Security} from "./Security";
 import {TierPicker,tierTitle} from "./TierPicker";
 import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
@@ -43,15 +44,15 @@ function OperatorLogin(){
  </form>
 }
 export function WebAdmin(){
- const [data,set]=useState<{summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
+ const [data,set]=useState<{setup?:boolean;summary:{total:number;web:number};tables:{game:number;title:string;phase:string;seats:number}[]}>();
  const [error,fail]=useState("");
  async function refresh(){
    try{set(await request({action:"overview"}));fail("")}catch(e){set(undefined);fail((e as Error).message)}
  }
- useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
+ useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden&&!data?.setup)void refresh()},15000);return()=>clearInterval(timer)},[data?.setup]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
   <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong>{data?<span className="op-live">운영 계정</span>:<button onClick={refresh}>다시 확인</button>}</header>
-  {error?<OperatorLogin/>:!data?<p>조회 중…</p>:<>
+  {error?<OperatorLogin/>:!data?<p>조회 중…</p>:data.setup?<section className="aa-box"><h2>운영센터 보호 설정</h2><p>인증 앱 등록 후 백업 코드를 따로 보관해 주세요.</p><Security staff/><button className="aa-go" onClick={refresh}>등록 후 운영센터 열기</button></section>:<>
   <Staff overview={data} refresh={refresh}/>
   <button className="aa-go operator-exit" onClick={async()=>{
     try{const r=await fetch("/api/public/railway-auth",{method:"DELETE"});if(r.ok){location.replace("/admin");return}}catch{}
@@ -231,3 +232,4 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
     <p>{room?.points?(room.wagerVersion===1?"보유잔액으로 정산됩니다. 출금·환전 불가":"기존 판 종료 후 추가 이용이 중단됩니다."):"연습 대전은 보유잔액이 변동되지 않습니다."} 2시간 동안 진행이 없으면 자동 종료됩니다.</p>
   </section>
 }
+

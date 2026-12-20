@@ -48,7 +48,7 @@ export async function operations(db:any,actor:string,b:any){
  }
  ensure(valid(member));
  if(b.action==="opsWallet"){
-   const [account]=await db`select a.id,a.nickname,a.web_login,a.created_at,a.status,p.alias,p.last_login,p.restricted,p.quiet,o.role,
+   const [account]=await db`select a.id,a.nickname,a.web_login,a.created_at,a.status,p.alias,p.last_login,p.restricted,p.quiet,o.role,o.scope,
      coalesce(w.points,0) points,coalesce(w.reserved,0) reserved,coalesce(w.frozen,false) frozen,
      coalesce(w.ops_version,0) revision,c.code,
      (select count(*) from angel_auth_sessions s where s.account_id=a.id and s.revoked_at is null and s.expires_at>now()) as sessions,
@@ -100,3 +100,4 @@ export async function operations(db:any,actor:string,b:any){
    return {ok:true};
  });
 }
+

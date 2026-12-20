@@ -20,7 +20,7 @@ try{
    if(b.action==="opsChange"){
     requests++;account={...account,revision:account.revision+1,frozen:b.kind==="freeze",points:account.points+(b.kind==="credit"?b.amount:0)};
    }
-   const data={overview:{tables:[],summary:{total:1,web:1}},staff:{role:"owner",otpEnabled:true,counts:{online:1,active:0,joined:1},options:{},tickets:[],summary:{balance:account.points,open:0},errors:0},
+   const data={report:{date:"QA",summary:{},balances:[],alerts:[],pairs:[],broken:0,games:[],ads:[]},overview:{tables:[],summary:{total:1,web:1}},staff:{role:"owner",otpEnabled:true,counts:{online:1,active:0,joined:1},options:{},tickets:[],summary:{balance:account.points,open:0},errors:0},
    opsMembers:{rows:[account]},opsWallet:{account,rows:[]},opsChange:{ok:true}};
    return route.fulfill({json:data[b.action]??{}});
   });
@@ -42,6 +42,10 @@ try{
   assert(await page.getByRole("button",{name:"차감",exact:true}).isDisabled());
   await fits();assert.deepEqual(errors,[]);assert.equal(requests,2);
   console.log("PASS admin browser",width,"overview, member, debit guard, credit, freeze, no overflow");
+  await page.locator("select[aria-label='운영 메뉴']").evaluate(el=>{el.value="일일 보고서";el.dispatchEvent(new Event("change",{bubbles:true}))});
+  await page.getByText("현재 원장 대조").waitFor();await fits();
+  await page.setViewportSize({width:844,height:390});await fits();
   await page.close();
  }
 }finally{await browser.close()}
+

@@ -86,9 +86,10 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {t.answered_at&&<small> · 답변 {date(t.answered_at)}</small>}{t.target_login&&<p>신고 대상 · {t.target_login}</p>}<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
  {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
- {owner&&tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {owner&&tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P {x.funded||x.details.funded?"":"(모의)"}</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&<form onSubmit={e=>{e.preventDefault();void load()}}><input value={audit} onChange={e=>logTerm(e.target.value)} placeholder="담당자 · 작업 · 변경 내용"/><button>기록 검색</button></form>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
+ {owner&&tab==="일일 보고서"&&<Daily/>}
  {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={async(k,v)=>{await save(k,v);await load()}}/>}
  {owner&&tab==="디자인·공지"&&<>
  <form className="ar-sec" key={data.options.notice+"|"+data.options.starts} onSubmit={async e=>{
@@ -145,7 +146,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  async function load(){
   try{set(await request({action:page==="friends"?"people":page==="rank"?"rank":"history",query,period,game}))}catch(e){show((e as Error).message)}
  }
- useEffect(()=>{void load();const id=setInterval(()=>{if(page==="friends"&&!document.hidden)void load()},20000);return()=>clearInterval(id)},[page,period,game]);
+ useEffect(()=>{void load();const id=setInterval(()=>{if((page==="friends"||tab==="support")&&!document.hidden)void load()},10000);return()=>clearInterval(id)},[page,period,game,tab]);
  async function send(payload:any){
    try{await request(payload);show("저장됐어요.");if(payload.action==="profile")location.reload();else await load()}
    catch(e){show((e as Error).message)}
@@ -207,7 +208,8 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  </section>
  <section className="mp-card"><h3>최근 대전 <small>최대 30판</small></h3>
  <div className="mp-filter">{["전체",...games].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{pickGame(i-1);expand(false)}}>{name}</button>)}</div>
- {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.label==="나가리"?"무":x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
+ {filter>=0&&recent.length>0&&<p>최근 {recent.length}판 중 {recent.filter((r:any)=>r.won).length}승 · {recent.filter((r:any)=>r.label==="나가리").length}회 나가리 · {recent.filter((r:any)=>r.funded).length}판 포인트전</p>}
+ {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.label==="나가리"?"무":x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P {x.funded||x.details.funded?"":"(모의)"}</p>}<Replay {...x.details}/></details>)}
 
  {!recent.length&&<div className="mp-empty"><p>{total?"최근 30판에 이 게임의 기록이 없어요.":"첫 대전을 마치면 여기서 다시 볼 수 있어요."}</p><a href={filter<0?"#games":"#"+slug[filter]+"/rooms"}>게임하러 가기 →</a></div>}
  {recent.length>5&&<button className="mp-more" onClick={()=>expand(!expanded)}>{expanded?"접기":"기록 "+(recent.length-5)+"개 더 보기"}</button>}</section>
@@ -274,3 +276,33 @@ function Economics({rows:all}:{rows:any[]}){
 }
 
 
+
+
+function Daily(){
+ const [yesterday,day]=useState(false),[data,set]=useState<any>(),[error,fail]=useState("");
+ useEffect(()=>{
+ let active=true,t=0;
+ set(undefined);fail("");
+ async function load(){
+ try{const r=await request({action:"report",yesterday});if(active){set(r);fail("")}}
+ catch{if(active)fail("집계 지연 · 자동으로 다시 확인합니다.")}
+ if(active)t=window.setTimeout(load,60000)
+ }
+ void load();return()=>{active=false;clearTimeout(t)}
+ },[yesterday]);
+ const fmt=(v:any)=>Number(v).toLocaleString("ko-KR");
+ const s=data?.summary;
+ return <><div className="op-tools">{["오늘","어제"].map((v,i)=><button key={v} aria-pressed={yesterday===!!i} onClick={()=>day(!!i)}>{v}</button>)}<small>{data?.date} · 한국 시간 · 1분마다 갱신</small></div>
+ {error&&<p role="alert">{error}</p>}
+ {s?<><div className="op-box"><h3>회원과 운영</h3><p>가입 {fmt(s.joined)}명 · 로그인 {fmt(s.logins)}명 · 답변 {fmt(s.resolved)}건</p><p>충전 {fmt(s.deposits)}P · 총판 배분 {fmt(s.shares)}P</p>
+ {data.games.map((g:any)=><p key={g.game}>{games[g.game]} · {fmt(g.rounds)}판 · 총 팟 {fmt(g.pot)}P · 수수료 {fmt(g.fee)}P</p>)}</div>
+ <div className="op-box"><h3>현재 원장 대조</h3><p role="status">정산 불일치 {data.broken}건 · 잔액 차이 {data.balances.length}{data.balances.length===50?"+":""}명</p>
+ {data.balances.map((r:any,i:number)=><p key={i}>{r.nickname} · 잔액 차이 {r.diff}P · 예약 차이 {r.gap}P</p>)}</div>
+ <div className="op-box"><h3>확인이 필요한 활동</h3><small>공유 기기나 가족 이용도 포함될 수 있습니다. 자동 제재하지 않습니다.</small>
+ {!data.pairs.length&&!data.alerts.length&&<p>감지된 항목 없음</p>}
+ {data.pairs.map((r:any,i:number)=><p key={i}>{r.a} · {r.b} 함께 {r.n}판 중 각각 {r.wins}승 · {r.other}승</p>)}
+ {data.alerts.map((r:any,i:number)=><p key={i}>{r.nickname} · {r.reason} ({r.n}건)</p>)}</div>
+ <div className="op-box"><h3>배너 성과</h3><small>화면 50% 이상 1초 노출 기준 · 동일 슬롯에서 1분 내 반복 집계 제외</small>
+ {!data.ads.length&&<p>집계된 광고가 없습니다.</p>}
+ {data.ads.map((r:any,i:number)=><p key={i}>{r.brand} · {Number(r.slot.slice(7))<6?"메인 "+(Number(r.slot.slice(7))+1):"서브 "+(Number(r.slot.slice(7))-5)} · 노출 {fmt(r.views)} · 클릭 {fmt(r.clicks)} · 클릭률 {+r.views?(100*r.clicks/r.views).toFixed(1)+"%":"—"}</p>)}</div></>:!error&&<p>집계 중…</p>}</>
+}

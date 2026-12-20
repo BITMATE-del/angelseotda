@@ -38,14 +38,14 @@ function Field({s,me,act,busy,seconds,dealer}:{dealer?:string;s:Board;me:number;
  <strong>{p.name} {p.go>0&&p.go+"고"}</strong> <b>{a.total}점</b> {end?<b>{s.results[i]!>0?"+":""}{s.results[i]}점</b>:<span>손패 {p.count}장</span>}
  <div>광 {a.lights}　열 {a.animals}　띠 {a.strips}　피 {a.junk} {a.birds?"고도리":""} {a.sets.join(" ")}</div></div>
  }
- return <><div className="fw-felt" data-revision={s.rev}>
+ return <><div className="fw-felt" data-ended={end} data-revision={s.rev}>
  <div className="fw-rivals">{s.seats.map((_,i)=>i===me?null:player(i))}</div>
  <div className="fw-host"><DealerPortrait game={s.seats.length===2?3:4} custom={dealer}/><span className="fw-toast" key={s.rev}>{s.notice} {s.bonus>1&&" · ×2"}</span></div>
  <div className="fw-floor"><span className="fw-back">{s.remaining}</span>
  {[...s.floor].sort((a,b)=>a-b).map(c=><button key={c} disabled={!can||!s.choices.includes(c)} onClick={()=>act({op:"target",card:c})}><Tile c={c}/></button>)}</div>
  <div className={'fw-turn '+(on||end?'active':'')} role="status">{title} {seconds!==undefined&&<span>{seconds}초</span>}</div>
  {player(me)}
- <div className="fw-hand">{mine.hand.map(c=><button key={c} disabled={!play} className={play&&count(s.floor,c)?"match":""} onClick={()=>act({op:"play",card:c})}><Tile c={c}/></button>)}</div>
+ <div className="fw-hand">{mine.hand.map((c,i)=><button style={{animationDelay:(i*34)+"ms"}} key={c} disabled={!play} className={play&&count(s.floor,c)?"match":""} onClick={()=>act({op:"play",card:c})}><Tile c={c}/></button>)}</div>
  <div className="fw-actions">
  {can&&s.stage==="go"&&<><button onClick={()=>act({op:"go"})}>고</button><button onClick={()=>act({op:"stop"})}>스톱</button></>}
  {play&&mine.skip>0&&<button onClick={()=>act({op:"skip"})}>추가 뒤집기 ×{mine.skip}</button>}
@@ -128,3 +128,4 @@ export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:
  <p>화투 48장과 보너스 쌍피 2장을 사용합니다. 처음 나온 보너스는 선이 받습니다. 20초가 지나면 자동 선택합니다. 연습방은 잔액이 변하지 않습니다. 포인트전은 모두 기본 판돈을 내고 패자가 잃은 점수만큼 추가 부담합니다. 나가리는 차감 없이 종료됩니다.</p></details>
  {online?<Online ads={ads} game={game} paused={paused}/>:<Practice game={game} dealer={ads["dealer"+game]}/>}</section>
 }
+

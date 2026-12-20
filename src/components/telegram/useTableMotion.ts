@@ -46,13 +46,16 @@ export function useTableMotion(room:any,pot:number){
     const chair=node.querySelector('[data-pos="'+p.pos+'"]');
     if(!chair||p.watching)continue;
     const dest=point(chair.querySelector(".bust")||chair);
+    if(room.phase==="end"&&old?.room.phase==="play"){
+      chair.querySelector(".bust")?.animate(p.won?[{filter:"brightness(1)"},{filter:"brightness(1.5) drop-shadow(0 0 16px #ffcf63)",transform:"translateY(-5px)"},{filter:"brightness(1)"}]:[{opacity:1},{opacity:.48,filter:"grayscale(1)"},{opacity:1}],{duration:920,delay:order*40});
+    }
     const before=old?.room.players.find((x:any)=>x.pos===p.pos);
     const count=p.count??(p.hand.length||room.n);
     if(room.phase==="play"){
       const extra=deal?count:exchange?(p.draws?.at(-1)??1):count-(before?.count??count);
       for(let j=0;j<extra;j++)fly([frame.width*.5,frame.height*.2],dest,"card",j*(compact?90:135)+order*34,j);
       if(!deal&&pot>old?.pot&&old.room.flow?.turnSeat===p.pos){
-        for(let j=0;j<5;j++)fly(dest,origin,"chip",j*46,j);
+        bank.animate([{scale:1},{scale:1.1,color:"#fff8cf"},{scale:1}],{duration:420,delay:240});for(let j=0;j<5;j++)fly(dest,origin,"chip",j*46,j);
       }
       if(!deal&&before&&before.last!==p.last&&p.last?.startsWith("올인")){
         bank.animate([{filter:"brightness(1)"},{filter:"brightness(1.7) drop-shadow(0 0 12px #ffa121)"},{filter:"brightness(1)"}],{duration:670});
@@ -74,4 +77,5 @@ export function useTableMotion(room:any,pot:number){
  },[token]);
  return root;
 }
+
 

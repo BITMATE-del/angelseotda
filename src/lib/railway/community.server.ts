@@ -34,8 +34,8 @@ const uuid=(x:any)=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]
 export async function community(sql:any,u:any,b:any){
  const uid=u?.id??null,kind=b.kind,op=b.op;
  check(kind==="events"||kind==="board");
- const [actor]=uid?await sql`select o.role,p.quiet,p.restricted from angel_accounts a left join arena_operators o on a.id=o.account_id left join arena_people p on p.id=a.id where a.id=${uid} and a.status='ACTIVE'`:[];
- const staff=actor?.role==="owner"||actor?.role==="moderator";
+ const [actor]=uid?await sql`select o.role,o.scope,p.quiet,p.restricted from angel_accounts a left join arena_operators o on a.id=o.account_id left join arena_people p on p.id=a.id where a.id=${uid} and a.status='ACTIVE'`:[];
+ const staff=!!u?.verifiedStaff&&(actor?.role==="owner"||actor?.role==="moderator"&&["all","content"].includes(actor.scope));
  if(b.action==="communityRead"){
   check(!b.id||uuid(b.id));
   const offset=Number.isSafeInteger(b.offset)&&b.offset>=0&&b.offset<=100000?b.offset:0;
@@ -118,3 +118,4 @@ export async function community(sql:any,u:any,b:any){
   return {id}
  });
 }
+

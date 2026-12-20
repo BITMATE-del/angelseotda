@@ -70,7 +70,7 @@ export async function createRailwaySession(initData: string) {
 export async function getRailwaySession(token: string, sql=db()) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const rows = await sql`
-    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role, p.portrait, p.photo
+    select a.id, a.telegram_id, coalesce(p.alias,a.nickname) nickname, a.status, w.balance, a.web_login, o.role,s.verified_staff,exists(select from arena_security z where z.member=a.id and z.secret is not null) enrolled, p.portrait, p.photo
     from public.angel_auth_sessions s
     join public.angel_accounts a on a.id=s.account_id
     join public.angel_wallets w on w.account_id=a.id
@@ -82,7 +82,7 @@ export async function getRailwaySession(token: string, sql=db()) {
   `;
   const a = rows[0];
   if (!a) return null;
-  return { id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
+  return { verifiedStaff:!!a["verified_staff"],enrolled:!!a["enrolled"],id:String(a['id']), telegramId:a['telegram_id']==null?null:String(a['telegram_id']),
     photo:a['photo']??"",role:a['role']??null,login:a['web_login'],portrait:a['portrait']??'♠',nickname:String(a['nickname']), status:String(a['status']),
     balance:String(a['balance']) };
 }
@@ -144,6 +144,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
         await tx`insert into arena_events(actor,action,detail) values(${id},'signup','웹 가입 · 약관 web-20261219 동의 · 만 19세 이상 자가확인')`;
         await tx`insert into public.angel_wallets(account_id,balance) values(${id},0)`;
       }
+      let verified=false;
       if(!signup){
         const [same]=await tx`select id from angel_accounts where id=${id} and web_digest=${row!.web_digest} and status='ACTIVE' for update`;
         if(!same)throw Error("DENIED");
@@ -157,7 +158,7 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
             await tx`update arena_security set rescue=null,secret=null,last_step=-1 where member=${id}`;
             await tx`insert into arena_events(actor,action,detail) values(${id},'otp_recovered','백업코드 사용 · 재등록 필요')`;
           }else{
-            const step=verifiedStep(sec.secret,data.otp,Number(sec.last_step));
+            const step=verifiedStep(sec.secret,data.otp,Number(sec.last_step));verified=true;
             await tx`update arena_security set last_step=${step} where member=${id}`
           }
         }
@@ -168,8 +169,8 @@ export async function webLogin(request:Request, data:Record<string,unknown>,sql=
         on conflict(id) do update set last_login=now(),seen=now() returning restricted`;
       if(permitted?.['restricted'])throw Error("DENIED");
       await tx`insert into arena_events(actor,action,detail) values(${id},'login','웹 로그인')`;
-      await tx`insert into public.angel_auth_sessions(account_id,token_sha256,expires_at)
-        values(${id},${hashToken(token)},now()+interval '12 hours')`;
+      await tx`insert into public.angel_auth_sessions(account_id,token_sha256,expires_at,verified_staff,login_group)
+        values(${id},${hashToken(token)},now()+interval '12 hours',${verified},${peer==="shared"?null:hashToken(process.env['DATABASE_URL']+"|"+new Date().toISOString().slice(0,10)+"|"+peer+"|"+request.headers.get("user-agent"))})`;
     });
     const account=await getRailwaySession(token,sql);
     if(!account)throw Error("DENIED");
@@ -282,7 +283,7 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
    const code=randomBytes(24).toString("hex");
    await tx`update arena_security set secret=enrolling,enrolling=null,last_step=${step},rescue=${hashToken(code)} where member=${id}`;
    await tx`update angel_auth_sessions set revoked_at=now() where account_id=${id} and token_sha256<>${hashToken(token!)} and revoked_at is null`;
-   await audit("otp_enabled");return {code}
+   await tx`update angel_auth_sessions set verified_staff=true where account_id=${id} and token_sha256=${hashToken(token!)}`;await audit("otp_enabled");return {code}
   }
   if(action==="closeAccount"&&!op&&!s.secret&&data.confirm==="회원탈퇴"){
    const [hold]=await tx`select 1 where exists(select 1 from angel_wallets where account_id=${id} and (balance<>0 or locked_balance<>0))
@@ -311,3 +312,4 @@ export async function securityAction(request:Request,data:any,sql:any=db()){
  })
  }finally{pending--}
 }
+

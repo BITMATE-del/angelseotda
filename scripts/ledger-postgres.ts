@@ -4,6 +4,7 @@ import {randomUUID as uuid, randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import postgres from "postgres";
+import {installInsights,report} from "../src/lib/railway/insights.server";
 import {operations,installOperations} from "../src/lib/railway/operations.server";
 import {advanceRoom,arena} from "../src/lib/railway/arena.server";
 import {migrateReferrals,migrateFundingSplits} from "../src/lib/railway/referrals.server";
@@ -32,7 +33,7 @@ if(mode==="recover"){
 }
 try{
  const ddl=readFileSync("scripts/prepare-production.ts","utf8");
- for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores","arena_events","angel_auth_sessions","arena_people","arena_cases"]){
+ for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores","arena_events","angel_auth_sessions","arena_people","arena_cases","arena_links","arena_funding_withdrawals"]){
    const statement=ddl.split("\x60").find(s=>s.startsWith("create table if not exists "+(name==="arena_web_tables"?"public.":"")+name+"("));
    assert(statement&&!statement.includes("$"));
    await db.unsafe(statement);
@@ -40,6 +41,8 @@ try{
  await db`alter table angel_accounts add column web_login text`;
  await db`create table arena_operators(account_id uuid primary key,role text not null)`;
  await installOperations(db);
+ await installInsights(db);await installInsights(db);
+ await db`alter table arena_cases add column answered_at timestamptz, add column answered_by uuid`;
  await db`create table arena_options(key text,value text)`;
  await migrateReferrals(db);await migrateFundingSplits(db);
  const ids=Array.from({length:5},()=>uuid());
@@ -55,7 +58,7 @@ try{
  await db`insert into arena_referrals(member,partner) values(${a},${p}),(${b},${q}),(${c},${q})`;
  const owner=uuid(),moderator=uuid();
  await db`insert into angel_accounts(id,telegram_id,nickname) values(${owner},91,'owner'),(${moderator},92,'support')`;
- await db`insert into arena_operators values(${owner},'owner'),(${moderator},'moderator')`;
+ await db`insert into arena_operators(account_id,role) values(${owner},'owner'),(${moderator},'moderator')`;
  const change=(kind:string,amount:number,revision:number,before=100000,reserved=0,frozen=false)=>({
    action:"opsChange",member:a,kind,amount,revision,before,reserved,frozen,token:uuid(),reason:"QA check"
  });
@@ -88,6 +91,15 @@ try{
  await assert.rejects(call(a,"create",{...create,tier:300000}),/INSUFFICIENT/);
  const first=await call(a,"create",create);
  assert.equal(first.limit,10000);
+ await db`insert into arena_links values(${a},${b},'friend'),(${b},${a},'friend')`;
+ await call(a,"inviteFriend",{other:b,room:first.id});
+ assert.equal((await call(b,"inbox",{})).friends[0].room,first.id);
+ await assert.rejects(call(c,"inviteFriend",{other:b,room:first.id}));
+ await assert.rejects(call(moderator,"report",{}),/FORBIDDEN/);
+ await call(owner,"manage",{key:"scope",value:"support",other:moderator});
+ await assert.rejects(call(moderator,"manage",{key:"quiet",other:c,value:"1"}),/FORBIDDEN/);
+ console.log("PASS invitation isolation and scoped staff");
+
  const ref={id:first.id,turn:first.turn};
  await assert.rejects(call(p,"join",{...ref,tier:0}),/INSUFFICIENT/);
  await call(b,"join",ref);
@@ -152,5 +164,16 @@ try{
  await run(change("thaw",0,6,101868,0,true));
  console.log("PASS reserved funds protected, settlement preserved under freeze");
  console.log("PASS SIGKILL rollback, fresh process replay, winner 101868 loser 98000 partner 40 other partner 0 house 92");
+ const ad={name:"QA",copy:"QA",link:"https://example.com",tone:0,logo:"",active:true};
+ await db`insert into arena_options values('sponsor0',${JSON.stringify(ad)})`;
+ for(const event of ["view","view","click"])await call(a,"adSignal",{slot:"sponsor0",brand:"QA",event});
+ const daily=await report(db,owner);
+ assert.equal(Number(daily.ads[0].views),1);assert.equal(Number(daily.ads[0].clicks),1);
+ assert.equal(Number(daily.broken),0);assert.deepEqual(daily.balances,[]);
+ await db`update arena_funding_balances set points=points+1 where member=${a}`;
+ assert.equal((await report(db,owner)).balances.length,1);
+ await db`update arena_funding_balances set points=points-1 where member=${a}`;
+ console.log("PASS report, ad deduplication, balance drift detected");
 }finally{await db.end()}
+
 

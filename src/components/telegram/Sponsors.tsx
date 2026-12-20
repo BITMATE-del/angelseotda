@@ -1,4 +1,4 @@
-import {useState,useEffect} from "react";
+import {useState,useEffect,useRef} from "react";
 import {slots,readSponsor,type Sponsor} from "@/lib/game/sponsor";
 import "./sponsors.css";
 
@@ -6,10 +6,25 @@ function Mark({ad}:{ad:Sponsor}){
  const [bad,fail]=useState(false);
  return ad.logo&&!bad?<img src={ad.logo} onError={()=>fail(true)} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span aria-hidden="true">{ad.name.slice(0,1).toUpperCase()}</span>
 }
-function Unit({ad,main,preview}:{ad:Sponsor;main:boolean;preview:boolean}){
+let visit="";
+function Unit({ad,main,preview,slot}:{slot?:string;ad:Sponsor;main:boolean;preview:boolean}){
+ const ref=useRef<HTMLAnchorElement>(null);
+ function record(event:string){
+ if(preview||!slot||!ad.active)return;
+ visit||=crypto.randomUUID();
+ void fetch("/api/public/arena",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"adSignal",visit,slot,brand:ad.name,event})}).catch(()=>{})
+ }
+ useEffect(()=>{
+ if(!ref.current||preview||!slot||!window.IntersectionObserver)return;
+ let timer=0,visible=false;
+ const arm=()=>{clearTimeout(timer);if(visible&&!document.hidden)timer=window.setTimeout(()=>record("view"),1000)};
+ const observer=new IntersectionObserver(([entry])=>{visible=!!entry&&entry.intersectionRatio>=.5;arm()},{threshold:.5});
+ observer.observe(ref.current);document.addEventListener("visibilitychange",arm);
+ return()=>{observer.disconnect();clearTimeout(timer);document.removeEventListener("visibilitychange",arm)}
+ },[slot,ad.name,preview]);
  const content=<><i key={ad.logo}><Mark ad={ad}/></i><span><strong>{ad.name}</strong>{main&&<b>{ad.copy}</b>}</span>{main&&<em>광고</em>}</>;
  const style="sp-unit "+(main?"sp-main":"sp-logo");
- return preview?<div className={style} data-tone={ad.tone}>{content}</div>:<a className={style} data-tone={ad.tone} href={ad.link} aria-label={"광고 · "+ad.name+" "+ad.copy+" 새 창"} rel="noopener noreferrer sponsored" target="_blank">{content}</a>
+ return preview?<div className={style} data-tone={ad.tone}>{content}</div>:<a ref={ref} onClick={()=>record("click")} className={style} data-tone={ad.tone} href={ad.link} aria-label={"광고 · "+ad.name+" "+ad.copy+" 새 창"} rel="noopener noreferrer sponsored" target="_blank">{content}</a>
 }
 export function Sponsors({options,main=false,compact=false,preview=false}:{options:Record<string,string>;main?:boolean;compact?:boolean;preview?:boolean}){
  const [mobile,size]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(max-width:729px)").matches);
@@ -34,7 +49,7 @@ export function Sponsors({options,main=false,compact=false,preview=false}:{optio
  {n>count&&<div className="sp-controls">
  <button type="button" aria-label={paused?"광고 자동 전환 시작":"광고 자동 전환 정지"} onClick={()=>pause(!paused)}>{paused?"▶":"Ⅱ"}</button>
  <button type="button" aria-label="다음 광고" onClick={()=>step(x=>(x+count)%n)}>›</button></div>}</div>
- <div className="sp-items">{Array.from({length:count},(_,i)=>{const {ad,key}=items[(i+index)%n]!;return <Unit key={key} ad={ad} main={main} preview={preview}/>})}</div>
+ <div className="sp-items">{Array.from({length:count},(_,i)=>{const {ad,key}=items[(i+index)%n]!;return <Unit slot={key} key={key} ad={ad} main={main} preview={preview}/>})}</div>
  </section>
 }
 const blank:Sponsor={name:"",copy:"",link:"",logo:"",tone:0,active:true};
@@ -66,3 +81,4 @@ export function SponsorEditor({options,save}:{options:Record<string,string>;save
  {demo?<><Sponsors options={display} main preview/><Sponsors options={display} preview/></>:<Unit ad={{...ad,name:ad.name||"업체명",copy:ad.copy||"메인 문구"}} main={main} preview/>}</div>
  </section>
 }
+

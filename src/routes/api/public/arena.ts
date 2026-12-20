@@ -19,7 +19,11 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
        const {revokeOthers}=await import("@/lib/railway/session.server");
        return json({count:await revokeOthers(u.id,token)});
      }
-     if(!u&&input?.action!=="lobby"&&input.action!=="communityRead")return json({},401);
+     if(u?.role&&!u.verifiedStaff){
+       if(input.action==="overview"&&!u.enrolled)return json({setup:true});
+       if(["overview","signals","scheduleNotice","staff","manage","report","opsChange","opsLog","opsMembers","opsWallet","partners","eventQueue","fundingWithdrawalsQueue","fundingDepositQueue","fundingAssignAddress"].includes(input.action))return json({},403);
+     }
+     if(!u&&input.action!=="adSignal"&&input?.action!=="lobby"&&input.action!=="communityRead")return json({},401);
      const data=await arena(u!,input);
      if(["create","ready","join","start","pick","bet","seat","leave","say","reset","away","tick","transfer","idle","manage"].includes(input.action)){
        const peers=(globalThis as any).__arenaPeers;
@@ -39,3 +43,4 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }
  }
 }}});
+

@@ -8,11 +8,12 @@ const time=(x:any)=>x?new Date(x).toLocaleString("ko-KR",{year:"2-digit",month:"
 const games=["섯다","도리짓고땡","바둑이","맞고","고스톱","윷놀이"];
 const kinds:Record<string,string>={credit:"지급",debit:"차감",freeze:"포인트 동결",thaw:"동결 해제",note:"운영 메모",logout:"전체 로그아웃",match:"대전",share:"총판 배분",deposit:"충전"};
 const labels:Record<string,string>={"홈":"운영 현황","회원":"회원 관리","방":"게임방 · 점검","포인트":"포인트 처리 기록","충전신청":"충전 관리","디자인·공지":"공지 · 사이트 설정","보안":"관리자 보안"};
-const groups=[["운영",["홈","회원","신고·문의","방"]],["포인트",["충전신청","포인트","총판 관리","수수료·손익"]],["콘텐츠",["이벤트","자유게시판","배너 관리","디자인·공지"]],["기록과 보안",["게임 기록","운영 기록","보안"]]] as const;
+const groups=[["운영",["홈","일일 보고서","회원","신고·문의","방"]],["포인트",["충전신청","포인트","총판 관리","수수료·손익"]],["콘텐츠",["이벤트","자유게시판","배너 관리","디자인·공지"]],["기록과 보안",["게임 기록","운영 기록","보안"]]] as const;
 type Navigate=(tab:string,filter?:string)=>void;
 export function Desk({data,overview,tab,go,refresh,children}:{data:any,overview:any,tab:string,go:Navigate,refresh:()=>void,children:React.ReactNode}){
  const owner=data.role==="owner",s=data.summary,c=data.counts;
- const groupsForRole=groups.map(([label,list])=>({label,list:list.filter(k=>owner||["홈","회원","신고·문의","방","이벤트","자유게시판","운영 기록","보안"].includes(k))})).filter(g=>g.list.length);
+ const allowed=(k:string)=>owner||["홈","보안","운영 기록"].includes(k)||(["회원","방"].includes(k)&&["all","rooms"].includes(data.scope||"all"))||(k==="신고·문의"&&["all","support"].includes(data.scope||"all"))||(["이벤트","자유게시판"].includes(k)&&["all","content"].includes(data.scope||"all"));
+ const groupsForRole=groups.map(([label,list])=>({label,list:list.filter(allowed)})).filter(g=>g.list.length);
  const title=(k:string)=>labels[k]??k;
  const open=s?.open??data.tickets.filter((x:any)=>!x.answer).length;
  const metrics=[
@@ -29,7 +30,7 @@ export function Desk({data,overview,tab,go,refresh,children}:{data:any,overview:
  {tab!=="회원"&&tab!=="포인트"?<button onClick={refresh}><RefreshCw size={15}/> 새로고침</button>:<button onClick={()=>go("홈")}>운영 현황</button>}</div>
  {data.options.emergency==="1"&&<button className="op-warn" onClick={()=>go("방")}>전체 긴급점검 중 · 게임방 관리 열기</button>}
  {tab==="홈"&&<>
- <div className="op-grid">{metrics.map(([Icon,label,num,k,f])=><button key={label} onClick={()=>go(k,f)}><span><Icon size={17}/>{label}</span><b>{fmt(num)}</b></button>)}</div>
+ <div className="op-grid">{metrics.filter(m=>allowed(m[3])).map(([Icon,label,num,k,f])=><button key={label} onClick={()=>go(k,f)}><span><Icon size={17}/>{label}</span><b>{fmt(num)}</b></button>)}</div>
  {owner&&s&&<div className="op-split">
  <div className="op-total"><span><Wallet size={19}/> 전체 회원 보유잔액</span><strong>{points(s.balance)}</strong>
  <div>예약 중 {points(s.reserved)} · 동결 잔액 {points(s.blocked)}</div>
@@ -125,9 +126,11 @@ function MemberDesk({id,close,refresh}:{id:string,close:()=>void,refresh:()=>voi
  <details><summary>접속 · 이용 제한 · 운영자 권한</summary>
  <div className="op-tools"><button disabled={busy} onClick={()=>reset("logout")}>전체 로그아웃</button>
  {([["quiet",a.quiet,"채팅 허용","채팅 제한"],["restricted",a.restricted,"이용 허용","이용 제한"],["moderator",a.role,"운영자 해제","운영자 지정"]] as const).map(([key,on,undo,apply])=>key==="moderator"&&!a.web_login?null:<button key={key} disabled={busy} onClick={()=>{if(confirm(title+" 회원에게 "+(on?undo:apply)+"을 적용할까요?"))void execute({action:"manage",key,value:on?"0":"1",other:id})}}>{on?undo:apply}</button>)}</div>
+ {a.role==="moderator"&&<label>운영 범위<select disabled={busy} value={a.scope??"all"} onChange={e=>void execute({action:"manage",key:"scope",other:id,value:e.target.value})}><option value="support">문의 답변</option><option value="rooms">게임방 · 채팅</option><option value="content">이벤트 · 게시판</option><option value="all">일반 운영 전체</option></select></label>}
  <p>이용 제한은 로그인과 서비스 이용을 차단합니다. 운영자는 회원 잔액을 변경할 수 없습니다.</p></details></>:<p>보호 계정 또는 비활성 계정입니다. 조회만 가능합니다.</p>}
  </div>
  <div className="op-box"><h3>거래 및 처리 이력 <small>최신순 · 한국 시간</small></h3>
  {!data.rows.length&&<p>기록이 없습니다.</p>}{data.rows.map((r:any,i:number)=><Entry key={i} r={r}/>)}<Pager page={page} set={n=>{if(!busy&&!review)void load(n)}} more={data.more}/></div></>}
  </>
 }
+

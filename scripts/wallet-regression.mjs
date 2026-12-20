@@ -23,7 +23,7 @@ for(const path of deps) Object.assign(names,await import("@/lib/"+path))
 const {randomInt}=await import("node:crypto")
 Object.assign(names,{flowers:await import("@/lib/game/flower"),limits:names.ROOM_LIMITS,randomInt,randomUUID:uuid})
 const script=source.slice(source.indexOf("type Player="),source.indexOf("export function startRoomClock")).replaceAll("export ","")
-const {applyChange,settleFunding,reserveFunding,requireTier}=new Function(...Object.keys(names),stripTypeScriptTypes(script,{mode:"transform"})+";return {applyChange,settleFunding,reserveFunding,requireTier} ")(...Object.values(names))
+const {view,applyChange,settleFunding,reserveFunding,requireTier}=new Function(...Object.keys(names),stripTypeScriptTypes(script,{mode:"transform"})+";return {view,applyChange,settleFunding,reserveFunding,requireTier} ")(...Object.values(names))
 const {info}=names
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
@@ -97,7 +97,12 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
  if(!k)await change('leave',users[1])
  }
  for(let i=0;t.phase==='play'&&i<200;i++){
-  if(t.s&&info(t,users[0].id).turnSeat&&k%2){
+  for(const observer of [users[0],{id:'outsider'}]){
+   const panel=view(id,t,observer)
+   for(const p of panel.players)if(!p.me)assert.equal(p.hand.length,0)
+   if(panel.flower){assert(!('deck' in panel.flower));for(const [idx,p] of panel.flower.seats.entries())if(idx)assert.equal(p.hand.length,0)}
+ }
+ if(t.s&&info(t,users[0].id).turnSeat&&k%2){
    const p=t.players.find(x=>x.pos===t.s.sim.turnSeat)
    const acts=info(t,p.id).actions
    const move=(i<8?acts.find(x=>x.move==='quarter'):null)??acts.find(x=>['check','call'].includes(x.move))??acts[0]
@@ -106,7 +111,7 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
    await change('bet',p,{move:move.move})
   }else{t.deadline=1;await change('tick')}
  }
- assert.equal(t.phase,'end')
+ assert.equal(t.phase,'end');assert(view(id,t,{id:'outside'}).players.every(p=>!p.hand.length))
  if(game===2)assert.equal(t.trial.pot,spec.ante*count)
  if(game>=3)assert.deepEqual(t.players.map(x=>x.settled.spent),flowerCosts(game,t.tier,t.flower.results,t.flower.winner))
  assert(t.players.every(p=>p.settled.spent<=spec.limit))
@@ -128,3 +133,4 @@ for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5
  fees+=t.trial.fee;rounds++;assert.equal(total()+fees-allocated,250000000)
 }
 console.log({rounds,fees,allocated,conserved:true})
+

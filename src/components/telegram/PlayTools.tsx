@@ -5,10 +5,14 @@ import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
 import {low,rank,suit} from "@/lib/game/arenaLow";
 import {Face} from "./Face";
 
+let profile="guest";
+export function bindProfile(id:string){profile=id||"guest";document.documentElement.classList.toggle("arena-lite",pref("aaSound-lite")==="off")}
+function pref(k:string){try{return localStorage.getItem(k+":"+profile)??localStorage.getItem(k)}catch{return null}}
+function savePref(k:string,v:string){try{localStorage.setItem(k+":"+profile,v)}catch{}}
 let context:AudioContext|undefined;
 export function sound(kind="tap"){
  try{
-   if(localStorage.getItem("aaSound")!=="yes"||localStorage.getItem("aaSound-"+kind)==="off")return;
+   if(pref("aaSound")!=="yes"||pref("aaSound-"+kind)==="off")return;
    const ctx=context??=new AudioContext();
    if(ctx.state==="suspended")void ctx.resume().catch(()=>{});
    const len=kind==="win"?.48:kind==="deal"?.19:.055;
@@ -29,19 +33,19 @@ export function Tools({game}:{game:number}){
  const [on,set]=useState(false),[rules,toggle]=useState(false);
  const [full,wide]=useState(false),[settings,open]=useState(false);
  const [choice,change]=useState<Record<string,boolean>>({});
- useEffect(()=>{change(Object.fromEntries(["tap","deal","win","lite"].map(k=>[k,localStorage.getItem("aaSound-"+k)!=="off"])))},[]);
- useEffect(()=>{set(localStorage.getItem("aaSound")==="yes");const sync=()=>wide(!!document.fullscreenElement);
+ useEffect(()=>{change(Object.fromEntries(["tap","deal","win","lite"].map(k=>[k,pref("aaSound-"+k)!=="off"])))},[]);
+ useEffect(()=>{set(pref("aaSound")==="yes");const sync=()=>wide(!!document.fullscreenElement);
    document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[]);
  return <><div className="at-tools">
-  <button onClick={()=>toggle(!rules)} aria-expanded={rules}>족보 · 규칙</button>
-  <button aria-pressed={on} onClick={()=>{localStorage.setItem("aaSound",on?"no":"yes");set(!on);if(!on)sound("deal")}}>효과음 {on?"켜짐":"꺼짐"}</button>
+  {game<3&&<button onClick={()=>toggle(!rules)} aria-expanded={rules}>족보 · 규칙</button>}
+  <button aria-pressed={on} onClick={()=>{savePref("aaSound",on?"no":"yes");set(!on);if(!on)sound("deal")}}>효과음 {on?"켜짐":"꺼짐"}</button>
   <button aria-expanded={settings} onClick={()=>open(!settings)}>소리·화면</button>
   <button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.fullscreenEnabled)await document.documentElement.requestFullscreen();else wide(!full)}catch{wide(!full)}}}>{full?"축소":"전체화면"}</button>
  </div>
  {settings&&<section className="aa-box aa-rules"><div className="at-combos">{[["tap","버튼"],["deal","패 분배"],["win","승리"],["lite","애니메이션"]].map(([k,label])=><button key={k} aria-pressed={choice[k]} onClick={()=>{
- const next=!choice[k];localStorage.setItem("aaSound-"+k,next?"on":"off");change({...choice,[k]:next});
+ const next=!choice[k];savePref("aaSound-"+k,next?"on":"off");change({...choice,[k]:next});
  if(k==="lite")document.documentElement.classList.toggle("arena-lite",!next);
- else if(next){localStorage.setItem("aaSound","yes");set(true);sound(k)}
+ else if(next){savePref("aaSound","yes");set(true);sound(k)}
  }}>{label} {choice[k]?"켜짐":"꺼짐"}</button>)}</div><p>전체 효과음을 끄면 개별 소리도 재생되지 않아요.</p></section>}
  {full&&<style>{".aa header,.aa footer{display:none}.aa-inner{padding-top:10px}"}</style>}
  {rules&&<section className="aa-box aa-rules">
@@ -73,7 +77,13 @@ export function ordered(cards:string[],sort:boolean){
  return sort?[...cards].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b)):cards;
 }
 export function Replay({players,log=[],flower}:{players:any[];flower?:number[][];log?:string[]}){
- return <div className="at-replay">{players.map((p,i)=><div key={i}><b>{p.name} · {p.won?"승리 · ":""}{p.label}</b>{flower?.[i]&&<p>{flower[i]!.map(cardName).join(" · ")}</p>}
+ const [cursor,seek]=useState(log.length),[running,run]=useState(false);
+ useEffect(()=>{if(!running)return;if(cursor>=log.length){run(false);return}const timer=setTimeout(()=>seek(cursor+1),1300);return()=>clearTimeout(timer)},[cursor,running,log.length]);
+ return <div className="at-replay">{!!log.length&&<section className="aa-timeline">
+ <div><button onClick={()=>{if(cursor===log.length)seek(0);run(!running)}}>{running?"일시정지":cursor===log.length?"처음부터 재생":"이어보기"}</button><span>{cursor} / {log.length}</span><button onClick={()=>{run(false);seek(log.length)}}>결과 보기</button></div>
+ <input type="range" aria-label="경기 진행 순서" min="0" max={log.length} value={cursor} onChange={e=>{run(false);seek(+e.target.value)}}/>
+ <strong key={cursor}>{cursor?log[cursor-1]:"대전 시작"}</strong></section>}
+ {cursor===log.length&&players.map((p,i)=><div key={i}><b>{p.name} · {p.won?"승리 · ":""}{p.label}</b>{flower?.[i]&&<p>{flower[i]!.map(cardName).join(" · ")}</p>}
    <div className="aa-hand">{p.hand.map((id:string)=><div key={id} className={(p.chosen??p.selected)?.includes(id)?"at-chosen":""}><Face id={id}/></div>)}</div>
    {!!p.draws?.length&&<p>교환 {p.draws.join(" → ")}장</p>}</div>)}
  {log.length>0&&<details><summary>진행 순서</summary>{log.map((x,i)=><p key={i}>{x}</p>)}</details>}</div>
@@ -126,5 +136,6 @@ export function useLive(game:number,refresh:()=>void){
  },[game]);
  return live;
 }
+
 
 

@@ -7,7 +7,7 @@ import {Community} from "./Community";
 
 import {ArenaArt,Sections} from "./ArenaArt";
 import {ArrowRight,ChevronRight,UsersRound,Volume2,History,LogIn,UserRound} from "lucide-react";
-import {Hint,ordered,sound,Tools,Replay} from "./PlayTools";
+import {Hint,ordered,sound,bindProfile,Tools,Replay} from "./PlayTools";
 import {Member} from "./Lounge";
 import {request} from "./requests";
 import {Face} from "./Face";
@@ -102,7 +102,7 @@ function Practice({game,guest,dealer}:{game:number;guest:boolean;dealer?:string}
 }
 
 export function Arena({logout,user,children,choose,identity,busy,accountPanel,toggleAccount,signup,signedIn}:{logout:()=>void;user:any;signedIn:boolean;accountPanel:ReactNode;toggleAccount:()=>void;signup:()=>void;children:ReactNode;choose:(dori:boolean)=>void;identity:string;busy:boolean}){
-  useEffect(()=>{document.documentElement.classList.toggle("arena-lite",localStorage.getItem("aaSound-lite")==="off")},[]);
+  useEffect(()=>{bindProfile(user?.id)},[user?.id]);
   const [game,select]=useState<number|null>(null);
   const [rooms,open]=useState(false);
   const [hashGames,setGames]=useState(false);
@@ -173,6 +173,7 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
   const current=game===null?null:games[game];
   return <main className={game!==null&&game>=3?"aa ar flower-mode":"aa ar"} data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&(!page||page==="me")?"aa-inner aa-lobby":"aa-inner"}>
     <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{lobby.fundingBalance==null?"—":Number(lobby.fundingBalance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
+    {signedIn&&user?.id&&<Inbox key={user.id} uid={user.id} active={rooms?game:null}/>}
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
     {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.fundingBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
@@ -197,7 +198,7 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
       {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div><Sponsors options={opt}/></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
-      {game<3&&<Tools game={game}/>}
+      <Tools key={user?.id||"guest"} game={game}/>
       {rooms&&(opt.emergency==="1"||opt["pause"+game]==="1")&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
       {rooms&&!signedIn&&game<5&&<div className="aa-box"><TierPicker game={game}/></div>}
       {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>{game<3||game===5?"2~":""}{limits[game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
@@ -205,4 +206,45 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
     {["board","events","rank"].includes(page)&&<>{page!=="rank"&&<Sponsors options={opt} compact main/>}<Sponsors options={opt} compact/></>}
     <footer><Sections active={active}/></footer>
     </div></main>
+}
+
+
+function Inbox({uid,active}:{uid:string;active:number|null}){
+ const [data,set]=useState<any>(),[note,show]=useState(""),[dismiss,hide]=useState("");
+ const storage="arena-notice-"+uid;
+ useEffect(()=>{
+ let alive=true,loading=false,previous:Set<string>|undefined,t=0;
+ try{hide(localStorage.getItem(storage)||"")}catch{}
+ async function read(){
+ if(!alive||loading||document.hidden)return;
+ loading=true;clearTimeout(t);
+ try{
+ const next=await request({action:"inbox"});
+ if(!alive)return;
+ const online=next.friends.filter((p:any)=>p.online);
+ const arrived=online.find((p:any)=>previous&&!previous.has(p.id));
+ if(arrived)show(arrived.name+"님이 접속했어요");
+ previous=new Set(online.map((p:any)=>p.id));set(next)
+ }catch{}finally{loading=false;if(alive)t=window.setTimeout(read,8000)}
+ }
+ void read();window.addEventListener("online",read);document.addEventListener("visibilitychange",read);
+ return()=>{alive=false;clearTimeout(t);window.removeEventListener("online",read);document.removeEventListener("visibilitychange",read)}
+ },[uid,active]);
+ useEffect(()=>{if(note){const t=setTimeout(()=>show(""),5000);return()=>clearTimeout(t)}},[note]);
+ if(!data)return null;
+ const path=(r:any)=>"#"+games[r.game]!.en.toLowerCase()+"/rooms/"+(r.room||r.id);
+ const room=data.rooms.find((r:any)=>r.game===active),waiting=room?.phase==="wait";
+ const invites=data.friends.filter((p:any)=>p.room&&p.room!==room?.id&&p.at>dismiss);
+ const reply=data.answer>dismiss&&!location.hash.startsWith("#me/support");
+ const resume=active===null?data.rooms:[];
+ if(!note&&!invites.length&&!reply&&!resume.length&&(!waiting||!data.friends.length))return null;
+ function clear(){const now=[dismiss,...invites.map((x:any)=>x.at),reply?data.answer:""].sort().at(-1);hide(now);try{localStorage.setItem(storage,now)}catch{}}
+ return <aside className="aa-inbox" aria-live="polite">
+ {resume.map((r:any)=><a key={r.id} href={path(r)}>{games[r.game]!.name} · {r.phase==="play"?"진행 중인 판으로 복귀":"내 방으로"}</a>)}
+ {note&&<span>{note}</span>}
+ {reply&&<a href="#me/support" onClick={clear}>고객센터 답변 도착 →</a>}
+ {invites.map((p:any)=><a key={p.id} href={path(p)}>{p.name}님의 {games[p.game]!.name} 초대 →</a>)}
+ {(reply||invites.length>0)&&<button onClick={clear}>읽음</button>}
+ {waiting&&data.friends.length>0&&<details><summary>친구 초대</summary>{data.friends.map((p:any)=><button key={p.id} onClick={async()=>{try{await request({action:"inviteFriend",other:p.id,room:room.id});show("초대를 보냈어요")}catch(e){show((e as Error).message)}}}>{p.name} · {p.online?"접속 중":"오프라인"}</button>)}</details>}
+ </aside>
 }

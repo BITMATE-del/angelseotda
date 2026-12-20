@@ -185,10 +185,10 @@ function reset(t:Table){
 export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id&&!x.left);
  const viewer=mine?u.id:"";
- const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {yut:mine?t.yut:undefined,flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,tier:t.tier,wagerVersion:t.tier!=null||t.phase==="play"?t.wagerVersion:undefined,limit:t.game>=3&&!t.points?0:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+ const reveal=t.phase==="end"&&mine&&t.players.some(p=>p.id===viewer&&!p.watching);
+ return {yut:mine?t.yut:undefined,flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,tier:t.tier,wagerVersion:t.tier!=null||t.phase==="play"?t.wagerVersion:undefined,limit:t.game>=3&&!t.points?0:limitUnits(t)/1000,grade:t.grade,flow:mine&&t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
    max:capacity(t),players:t.players.map((p,i)=>({settled:reveal&&p.id===viewer?p.settled:undefined,payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
-    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
+    label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(mine&&t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
 function database(){
@@ -517,7 +517,7 @@ async function applyChange(tx:any,t:Table,u:User,b:any){
      const playing=t.players.filter(p=>!p.watching);
      if(t.points) {if(t.wagerVersion===1)await settleFunding(tx,t,b.id,playing);else await settlePlay(tx,t,b.id,playing);}
      else if(t.game<3)await split(tx,{...t,players:playing});
-     const details={tier:t.tier,flower:t.flower?.seats.map(p=>p.pile),points:t.points,trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
+     const details={funded:t.wagerVersion===1,tier:t.tier,flower:t.flower?.seats.map(p=>p.pile),points:t.points,trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of playing)await tx`insert into arena_scores(turn,member,game,won,label,details)
        values(${t.turn},${x.id},${t.game},${x.won},${x.label},${JSON.stringify(details)}::text::jsonb) on conflict do nothing`;
    }
@@ -578,3 +578,4 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
+
