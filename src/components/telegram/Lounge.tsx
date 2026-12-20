@@ -12,8 +12,8 @@ import {useEffect,useState} from "react";
 import {request} from "./requests";
 import {Replay} from "./PlayTools";
 
-const games=["섯다","도리짓고땡","바둑이"];
-const slug=["seotda","dori","badugi"];
+const games=["섯다","도리짓고땡","바둑이","맞고","고스톱"];
+const slug=["seotda","dori","badugi","matgo","gostop"];
 const date=(v:any)=>v?new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
 const level=(xp:number)=>["BRONZE","SILVER","GOLD","PLATINUM","DIAMOND","MASTER","ANGEL"][[0,100,300,700,1500,3000,6000].filter(x=>xp>=x).length-1];
 const pct=(x:any)=>x.games?Math.round(x.wins*100/x.games)+"%":"—";
@@ -151,7 +151,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  const xp=total*10+wins*5;
  const [bestTitle,mark]=useState(()=>localStorage.getItem("arenaBadge-"+user.id)||"");
  const [frame,setFrame]=useState(()=>localStorage.getItem("arenaFrame-"+user.id)||"#d8b56e");
- const badges=["연습생",...(total?["첫 대전"]:[]),...(wins?["첫 승"]:[]),...(stats.length===3?["올라운더"]:[]),...(wins>=10?["10승 달성"]:[])];
+ const badges=["연습생",...(total?["첫 대전"]:[]),...(wins?["첫 승"]:[]),...(stats.length>=3?["올라운더"]:[]),...(wins>=10?["10승 달성"]:[])];
  const matches=data?.matches??[];
  let streak=0,best=0;
  for(const m of matches){streak=m.won?streak+1:0;best=Math.max(streak,best)}
@@ -203,7 +203,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  </section>
  <section className="mp-card"><h3>최근 대전 <small>최대 30판</small></h3>
  <div className="mp-filter">{["전체",...games].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{pickGame(i-1);expand(false)}}>{name}</button>)}</div>
- {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
+ {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.label==="나가리"?"무":x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
 
  {!recent.length&&<div className="mp-empty"><p>{total?"최근 30판에 이 게임의 기록이 없어요.":"첫 대전을 마치면 여기서 다시 볼 수 있어요."}</p><a href={filter<0?"#games":"#"+slug[filter]+"/rooms"}>게임하러 가기 →</a></div>}
  {recent.length>5&&<button className="mp-more" onClick={()=>expand(!expanded)}>{expanded?"접기":"기록 "+(recent.length-5)+"개 더 보기"}</button>}</section>
@@ -270,4 +270,5 @@ function Economics({rows:all}:{rows:any[]}){
  </div>}
  </section>
 }
+
 

@@ -40,8 +40,11 @@ try {
        )`;
    } else if(state.n!==2) throw Error('INCOMPLETE_WEB_SCHEMA');
    await tx`create table if not exists public.arena_web_tables(
-     id uuid primary key default gen_random_uuid(), game int not null check(game between 0 and 2),
+     id uuid primary key default gen_random_uuid(), game int not null check(game between 0 and 4),
      state jsonb not null, touched timestamptz not null default now())`;
+   if(!install?.verified || !(await tx`select 1 from pg_constraint where conrelid='public.arena_web_tables'::regclass and conname='arena_game_range_v2'`).length){
+     await tx`alter table public.arena_web_tables drop constraint if exists arena_web_tables_game_check, drop constraint if exists arena_game_range_v2, add constraint arena_game_range_v2 check(game between 0 and 4)`;
+   }
    // Non-transferable play credits in thousandths of a point, isolated from payment wallets.
    await tx`create table if not exists arena_play_credits(
      member uuid primary key references angel_accounts(id), units bigint not null default 0 check(units>=0), claimed date)`;
@@ -193,5 +196,6 @@ try {
  }
  console.log("ARENA_WEB_READY");
 } finally {await db.end({timeout:5})}
+
 
 

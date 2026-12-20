@@ -1,0 +1,54 @@
+.aa.ar .ar-card:nth-child(4){--shade:#732440;--t:#ffc5a0}
+.aa.ar .ar-card:nth-child(5){--shade:#145456;--t:#8df3cd}
+.aa.ar .ar-card:nth-child(n+4) .aa-tile{background:radial-gradient(ellipse at 76% 85%,#eab86944,transparent 54%),linear-gradient(115deg,var(--shade),#121827);overflow:hidden;position:relative}
+@media(min-width:730px){
+ .aa.ar .aa-lobby .aa-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .aa.ar .aa-grid .ar-card{grid-column:span 2}
+ .aa.ar .aa-grid .ar-card:nth-child(n+4){grid-column:span 3}
+ .aa.ar .ar-card:nth-child(n+4) .aa-tile{aspect-ratio:2.8}
+}
+.aa.ar .aa-tile .fw-fan{position:absolute;inset:0 0 0 42%;pointer-events:none;display:flex;align-items:end;justify-content:center;transform:translateY(8%)}
+.aa.ar .fw-fan .fw-tile{height:90%;width:auto;max-width:47%;filter:drop-shadow(0 6px 9px #0007);transform-origin:50% 95%;transform:rotate(4deg)}
+.aa.ar .fw-fan .fw-tile:first-child{transform:rotate(-19deg) translateY(8%);margin-right:-19%}
+.aa.ar .fw-fan .fw-tile:last-child{transform:rotate(23deg) translateY(10%);margin-left:-19%}
+.aa.ar.flower-mode .aa-inner{max-width:960px;width:100%}
+.aa.ar .fw{color:#182c39;overflow-wrap:anywhere;font-size:14px;--card:clamp(39px,7vw,69px)}
+.fw details,.fw-row,.fw>form{padding:14px 16px;background:white;border-radius:14px;margin:10px 0;text-align:left}
+.fw summary{cursor:pointer;font-weight:750}
+.fw details p{line-height:1.65;margin:10px 0}
+.fw-row,.fw>form,.fw-actions,.fw-rivals,.fw-floor,.fw-hand,.fw-pile{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.fw-row{justify-content:space-between}
+.aa.ar .fw button{background:#e3f6ef;color:#075c52;padding:10px 14px;border-radius:11px;font-weight:750;min-height:42px}
+.aa.ar .fw button.fw-primary{color:white;background:#007967;width:100%;margin:10px 0}
+.aa.ar .fw>form input[name=title]{min-width:0;flex:1;padding:12px;background:#f3f6fa;border-radius:10px}
+.fw-felt{padding:16px;border-radius:24px;border:5px solid #35251f;box-shadow:inset 0 0 0 2px #c89a56,inset 0 0 65px #07181999;background:radial-gradient(ellipse,#226256,#0b3935 68%,#102e2d);color:#fffbef;text-align:center}
+.fw-player{flex:1;min-width:0;background:#041d21aa;border:1px solid #cbe3d02b;padding:9px;border-radius:12px;line-height:1.6}
+.fw-player.active{border-color:#ffd583}
+.fw-player b{color:#ffda82;padding:0 3px}
+.fw-player div,.fw-player span{font-size:12px;color:#c6e3da}
+.fw-toast{margin:10px 0;color:#ffe5a2;font-weight:800;animation:fw-land .3s ease-out}
+.fw-floor{min-height:calc(var(--card)*3.35);max-width:calc(var(--card)*7.2);margin:auto;align-content:center}
+.fw-back,.aa.ar .fw .fw-floor button,.aa.ar .fw .fw-hand button{padding:0;min-height:0;width:var(--card);aspect-ratio:60/94;border-radius:6px;opacity:1;box-shadow:0 3px 6px #06171399;background:#fff5de;transition:transform .16s}
+.aa.ar .fw .fw-floor button{animation:fw-land .22s ease-out}
+.fw-back{display:grid;place-items:center;border:3px solid #ffd198;background:repeating-linear-gradient(45deg,#962235 0 3px,#801628 3px 6px);box-shadow:0 4px #ffe9ca,0 7px #491620;font-weight:900}
+.fw-tile{display:block;width:100%;height:auto}
+.fw-turn{background:#0e2327;color:#c5ddde;padding:9px;margin:12px 0;border-radius:10px;font-weight:800}
+.fw-turn.active,.aa.ar .fw-actions button{background:linear-gradient(#ffe4a1,#e2ae57);color:#402313}
+.fw-hand{margin:18px auto 4px;gap:7px}
+.aa.ar .fw .fw-hand button.match,.aa.ar .fw .fw-floor button:enabled{outline:2px solid #ffcc53;transform:translateY(-4px);box-shadow:0 0 14px #ffdc6977}
+.aa.ar .fw .fw-hand button:enabled:hover{transform:translateY(-9px)}
+.fw-actions:not(:empty){margin-top:14px}
+.aa.ar .fw-actions button{min-width:100px}
+.fw-pile{justify-content:start;gap:3px;margin:6px 0 14px}
+.fw-pile .fw-tile{width:42px}
+.aa.ar .fw .table-chat{position:static;width:100%;margin-top:12px;padding:15px;border-radius:14px;background:#122c30;color:white}
+@keyframes fw-land{from{opacity:.15;transform:translateY(-11px) rotate(-6deg)}}
+@media(max-width:729px){
+ .aa.ar .fw{--card:clamp(33px,11.6vw,54px);font-size:13px}
+ .fw-felt{padding:10px;border-width:3px;border-radius:17px}
+ .fw-player{padding:5px 2px}.fw-player div,.fw-player span{font-size:11px}
+ .fw-floor{gap:5px}.fw-hand{max-width:calc(var(--card)*6);gap:7px}
+ .fw-rivals{gap:4px;flex-wrap:nowrap}
+ .aa.ar .fw .fw-hand button{width:calc(var(--card)*1.04)}
+ .aa.ar .aa-tile .fw-fan{inset:0 0 24% 43%}
+}

@@ -1,3 +1,4 @@
+import {cardName} from "@/lib/game/flower";
 import {useEffect,useState} from "react";
 import {SUTDA2_TABLE,evaluateSutda2} from "@/lib/game/sutda2Rules";
 import {doriBestMake,doriMonthOf} from "@/lib/game/dori/doriRules";
@@ -71,8 +72,8 @@ export function Hint({game,cards,picked,pick,sort}:{game:number;cards:string[];p
 export function ordered(cards:string[],sort:boolean){
  return sort?[...cards].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b)):cards;
 }
-export function Replay({players,log=[]}:{players:any[];log?:string[]}){
- return <div className="at-replay">{players.map((p,i)=><div key={i}><b>{p.name} · {p.won?"승리 · ":""}{p.label}</b>
+export function Replay({players,log=[],flower}:{players:any[];flower?:number[][];log?:string[]}){
+ return <div className="at-replay">{players.map((p,i)=><div key={i}><b>{p.name} · {p.won?"승리 · ":""}{p.label}</b>{flower?.[i]&&<p>{flower[i]!.map(cardName).join(" · ")}</p>}
    <div className="aa-hand">{p.hand.map((id:string)=><div key={id} className={(p.chosen??p.selected)?.includes(id)?"at-chosen":""}><Face id={id}/></div>)}</div>
    {!!p.draws?.length&&<p>교환 {p.draws.join(" → ")}장</p>}</div>)}
  {log.length>0&&<details><summary>진행 순서</summary>{log.map((x,i)=><p key={i}>{x}</p>)}</details>}</div>
@@ -125,4 +126,5 @@ export function useLive(game:number,refresh:()=>void){
  },[game]);
  return live;
 }
+
 

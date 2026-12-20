@@ -5,7 +5,7 @@ import {ArrowUpRight,Check,ChevronRight,Gamepad2,Link2,Send,UsersRound,Trophy,Ch
 import {ArenaArt} from "./ArenaArt";
 import "./guest.css";
 
-const names=["섯다","도리짓고땡","바둑이"],slugs=["seotda","dori","badugi"];
+const names=["섯다","도리짓고땡","바둑이","맞고","고스톱"],slugs=["seotda","dori","badugi","matgo","gostop"];
 type Round={game:number,result:number,label:string};
 function records():Round[]{
  try{const list=JSON.parse(sessionStorage.getItem("arenaPracticeLog")||"[]");return Array.isArray(list)?list.filter(x=>x&&names[x.game]&&typeof x.label==="string").slice(0,30):[]}catch{return []}
@@ -65,8 +65,8 @@ export function GuestHub({page,login,signup,last,options,signed=false}:{page:str
  <label>승리 {wins}판<input type="range" min={0} max={games} value={wins} onChange={e=>won(Number(e.target.value))}/></label><p>예상 등급이며 실제 순위에는 반영되지 않아요.</p></>:<>
  {!friends&&<><div className="gh-log">{rounds.length?rounds.slice(0,5).map((r,i)=><div key={i}><b>{names[r.game]}</b><span>{r.label}</span><b>{r.result===0?"무승부":r.result>0?"승리":"패배"}</b></div>):<p>아직 연습 기록이 없어요. 아래에서 첫 게임을 골라 보세요.</p>}</div></>}
  <div className="gh-games">{names.map((n,i)=><button key={n} aria-pressed={i===pick} onClick={()=>{select(i);set("")}}>
- <DealerPortrait game={i} custom={options["dealer"+i]}/>
- <b>{n}</b><span><UsersRound size={13}/>2~{limits[i]}명</span>{pick===i&&<Check size={18}/>}</button>)}</div>
+ <DealerPortrait game={i%3} custom={options["dealer"+i]}/>
+ <b>{n}</b><span><UsersRound size={13}/>{i<3?"2~":""}{limits[i]}명</span>{pick===i&&<Check size={18}/>}</button>)}</div>
  {friends&&<><div className="gh-copy"><button onClick={()=>invite(false)}>{state==="copied"?<Check/>:<Link2/>}{state==="copied"?"대기방 링크 복사 완료":name+" 대기방 링크 복사"}</button>
  {typeof navigator.share==="function"&&<button onClick={()=>invite(true)}><Send/>공유</button>}</div>
  <div role="status">{state==="manual"&&<input aria-label="복사할 링크" readOnly value={url} onFocus={e=>e.target.select()}/>}</div>
@@ -76,4 +76,5 @@ export function GuestHub({page,login,signup,last,options,signed=false}:{page:str
  {guide.map(([Icon,title,body]:any)=><div className="gh-step" key={title}><i><Icon size={21}/></i><div><b>{title}</b><p>{body}</p></div></div>)}
  </section></div></div>
 }
+
 
