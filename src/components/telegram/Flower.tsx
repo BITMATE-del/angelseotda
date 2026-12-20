@@ -70,7 +70,8 @@ function Practice({game}:{game:number}){
  {s.stage==="end"&&<button className="fw-primary" onClick={()=>set(deal(s.winner<0?2:1))}>다음 판 시작</button>}</>
 }
 type Room={id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{name:string;ready:boolean;me:boolean;left:boolean}[]};
-function Online({game,paused}:{game:number;paused:boolean}){
+import {Sponsors} from "./Sponsors";
+function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:boolean}){
  const cap=game===3?2:3,slug=game===3?"matgo":"gostop";
  const [data,set]=useState<{rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
  const seq=useRef(0),pending=useRef(false);
@@ -93,6 +94,7 @@ function Online({game,paused}:{game:number;paused:boolean}){
  finally{await refresh();pending.current=false;lock(false)}
  }
  return <>{error&&<p role="alert">{error}</p>}
+ {data&&!s&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
  {!data?<p>방 목록을 불러오는 중…</p>:room?<><div className="fw-row"><b>{room.title} · {room.players.length}/{cap}명</b>
  <button disabled={busy} onClick={()=>{if(room.phase!=="play"||window.confirm("나가면 이번 판은 자동 진행됩니다. 나갈까요?"))void send("leave")}}>나가기</button></div>
  {s?<><Field s={s} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
@@ -109,12 +111,12 @@ function Online({game,paused}:{game:number;paused:boolean}){
  {data.rooms.map(r=><div className="fw-row" key={r.id}><b>{r.title} · {r.players.length}/{cap}명</b><button disabled={busy||paused||r.phase!=="wait"||r.players.length>=cap} onClick={()=>send("join",{id:r.id,password:r.locked?prompt("방 비밀번호"):""})}>{r.phase==="wait"?"입장":"진행 중"}</button></div>)}</>}
  </>
 }
-export function Flower({game,online,paused}:{game:number;online:boolean;paused:boolean}){
+export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:number;online:boolean;paused:boolean}){
  return <section className="fw" data-mode={online?"rooms":"practice"}>
  <details><summary>{game===3?"맞고 · 2인 · 7점":"고스톱 · 3인 · 3점"} 　게임 방법</summary>
  <p>같은 월의 패를 맞추세요. 금색 테두리는 바로 맞출 수 있는 패입니다. 바닥에 같은 월이 두 장이면 원하는 패를 선택하세요.</p>
  <p>광 3장부터 3점(비광 포함 2점), 열끗과 띠는 각각 5장부터 1점, 피는 10장부터 1점입니다. 고도리 5점, 홍단·청단·초단 각 3점입니다.</p>
  <p>목표 점수에 도달하면 스톱으로 승리하거나 고로 이어갑니다. 고를 한 뒤에는 점수를 더 내야 다시 선택할 수 있어요. 나가리 다음 판은 2배입니다.</p>
  <p>화투 48장과 보너스 쌍피 2장을 사용합니다. 처음 나온 보너스는 선이 받습니다. 함께하기는 20초 후 자동 선택되며 회원 잔액 변동이 없는 점수전입니다.</p></details>
- {online?<Online game={game} paused={paused}/>:<Practice game={game}/>}</section>
+ {online?<Online ads={ads} game={game} paused={paused}/>:<Practice game={game}/>}</section>
 }

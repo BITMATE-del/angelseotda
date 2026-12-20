@@ -1,3 +1,4 @@
+import {SponsorEditor} from "./Sponsors";
 import {BarChart3,Wallet,UserRound,UsersRound,ShieldCheck,MessageCircle,LogOut,ChevronRight,Settings,Medal} from "lucide-react";
 import "./member.css";
 const memberMenu=[
@@ -65,7 +66,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {data&&<>
  <Security staff enabled={data.otpEnabled}/>
  <div className="ar-metrics">{[["현재 접속",data.counts.online],["진행 중인 방",data.counts.active],["24시간 가입",data.counts.joined],["서버 오류",data.errors],["미답변 문의",data.tickets.filter((x:any)=>!x.answer).length]].map(([label,num])=><div key={label}>{label}<b>{num}</b></div>)}</div>
- <div className="at-combos">{["회원","방","이벤트","자유게시판","신고·문의","운영 기록",...(owner?["게임 기록","충전신청","총판 관리","수수료·손익","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <div className="at-combos">{["회원","방","이벤트","자유게시판","신고·문의","운영 기록",...(owner?["게임 기록","충전신청","총판 관리","수수료·손익","배너 관리","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
  {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
  {tab==="충전신청"&&<FundingPanel admin/>}
  {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
@@ -86,6 +87,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&<form onSubmit={e=>{e.preventDefault();void load()}}><input value={audit} onChange={e=>logTerm(e.target.value)} placeholder="담당자 · 작업 · 변경 내용"/><button>기록 검색</button></form>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
+ {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={async(k,v)=>{await save(k,v);await load()}}/>}
  {owner&&tab==="디자인·공지"&&<>
  <form className="ar-sec" key={data.options.notice+"|"+data.options.starts} onSubmit={async e=>{
  e.preventDefault();const form=new FormData(e.currentTarget),time=String(form.get("starts")||"");

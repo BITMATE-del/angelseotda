@@ -61,7 +61,8 @@ export function WebAdmin(){
  </div></main>
 }
 
-export function WebTables({game,dealer,paused}:{game:number;dealer?:string;paused?:boolean}){
+import {Sponsors} from "./Sponsors";
+export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;game:number;dealer?:string;paused?:boolean}){
  const [password,pw]=useState(""),[hidden,hide]=useState(false),[sorted,sort]=useState(false);
  const [messages,receive]=useState<TableMessage[]>([]),[muted,mute]=useState(false);
  const invite=typeof window==="undefined"?"":location.hash.split("/")[2]??"";
@@ -168,6 +169,7 @@ export function WebTables({game,dealer,paused}:{game:number;dealer?:string;pause
  const quick=rooms?.find(t=>!t.points&&!t.locked&&!t.privateRoom&&t.phase==="wait"&&t.players.length<t.max);
  const watching=rooms?.find(t=>t.id===watch);
  return <section className="aa-web">
+  {ads&&rooms&&!watching&&(!room||waiting)&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
   <div className="at-tools"><small>{live?"● 실시간 연결":"자동 새로고침"}</small><button onClick={()=>void refresh()}>새로고침</button></div>
   {credits&&(!room||room.phase!=="play")&&<details className="aa-box" open={!room&&!credits.today}>
    <summary>게임 포인트 · {fmt(credits.balance)} {credits.held?" · 사용 예약 "+fmt(credits.held):""} · 충전 및 내역</summary>

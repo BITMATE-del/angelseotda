@@ -1,3 +1,4 @@
+import {slots,readSponsor} from "../game/sponsor";
 import {community} from "./community.server";
 import {referrals} from "./referrals.server";
 import {eventPoints} from "./event-points.server";
@@ -5,7 +6,7 @@ import {fundingAction} from "./funding.server";
 function requireOk(ok:unknown,msg="STALE"){if(!ok)throw Error(msg)}
 const text=(value:unknown,max=140)=>typeof value==="string"?value.trim().slice(0,max):"";
 const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f-]{36}$/.test(v);
-const publicKeys=["notice","starts","emergency","banner","pause0","pause1","pause2","pause3","pause4","dealer3","dealer4","logo","dealer0","dealer1","dealer2","popup"];
+const publicKeys=[...slots,"notice","starts","emergency","banner","pause0","pause1","pause2","pause3","pause4","dealer3","dealer4","logo","dealer0","dealer1","dealer2","popup"];
 export async function lounge(sql:any,u:any,b:any){
  const id=u?.id,action=b.action;
  if(action==="communityRead"||action==="communityWrite")return community(sql,u,b);
@@ -18,7 +19,7 @@ export async function lounge(sql:any,u:any,b:any){
     sql`select game,count(*)::int as n from arena_people where seen>now()-interval '55 seconds' and not restricted group by game`,
     sql`select key,value from arena_options`
    ]);
-   const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)).map((r:any)=>[r.key,r.value]));
+   const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)&&(!slots.includes(r.key)||readSponsor(r.value,slots.indexOf(r.key)<6)?.active)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
    const [credits]=id?await sql`select units from arena_play_credits where member=${id}`:[];
    return {options,counts,authenticated:!!id,balance:u?.balance,playBalance:Number(credits?.units??0)/1000};
@@ -152,7 +153,12 @@ export async function lounge(sql:any,u:any,b:any){
       sql`select (select count(*) from arena_people where seen>now()-interval '55 seconds') as online,(select count(*) from arena_web_tables where state->>'phase'='play' and touched>now()-interval '2 hours') as active,(select count(*) from arena_events where action='signup' and at>now()-interval '24 hours') as joined`]);
      return {otpEnabled:!!auth?.enabled,errors:(globalThis as any).__arenaErrors??0,members:op.role==="owner"?members:members.map(({web_login,last_login,...safe}:any)=>safe),tickets,logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }
-   const key=b.key,value=text(b.value,500),other=b.other;
+   const key=b.key,other=b.other;
+   let value=text(b.value,500);
+   if(slots.includes(key)&&b.value!==""){
+     const parsed=readSponsor(b.value,slots.indexOf(key)<6);
+     requireOk(parsed);value=JSON.stringify(parsed)
+   }
    if(!["reply","quiet","close"].includes(key))requireOk(op.role==="owner","FORBIDDEN");
    await sql.begin(async(tx:any)=>{
      const [current]=await tx`select role from arena_operators where account_id=${id} for share`;
