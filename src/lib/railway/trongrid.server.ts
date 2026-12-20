@@ -68,6 +68,7 @@ async function fetchTransfers(wallet:string,since:number):Promise<TronTransfer[]
  }
  return result;
 }
+let cursor="00000000-0000-0000-0000-000000000000";
 let running=false,failures=0,retryAfter=0;
 export function depositAvailable(){return tronGridReady()&&Date.now()>=retryAfter}
 function fault(){
@@ -78,9 +79,10 @@ export async function scanTronGridDeposits(db:any):Promise<number>{
  running=true;
  let credited=0;
  try{
-  const rows=await db`select id,member,address,amount_usdt,created_at from arena_funding_deposit_requests
-    where status='pending' order by created_at asc limit 12`;
+  const rows=await db`select id,member,address,amount_usdt,expected_points,created_at from arena_funding_deposit_requests
+    where status='pending' order by (id > ${cursor}::uuid) desc,id asc limit 12`;
   for(const row of rows){
+   cursor=row.id;
    try{
     const micro=usdtMicro(String(row.amount_usdt));
     const from=new Date(row.created_at).getTime();
@@ -92,7 +94,7 @@ export async function scanTronGridDeposits(db:any):Promise<number>{
     for(const tx of matches){
      const outcome=await creditTronGridRequest(db,{
       requestId:row.id,accountId:row.member,txHash:tx.transaction_id!.toLowerCase(),
-      amountUsdt:toUsdt(micro),points:expectedPoints(micro),blockTimestamp:Number(tx.block_timestamp)
+      amountUsdt:toUsdt(micro),points:Number(row.expected_points),blockTimestamp:Number(tx.block_timestamp)
      });
      if(outcome.credited){credited++;break}
     }
@@ -105,7 +107,8 @@ export async function scanTronGridDeposits(db:any):Promise<number>{
  return credited;
 }
 export function startTronGridMonitor(db:any){
- if(!tronGridReady()||process.env.RAILWAY_ENVIRONMENT_NAME!=="staging"||process.env.BACKEND_MODE!=="railway_postgres_staging")return;
+ const env=process.env.RAILWAY_ENVIRONMENT_NAME;
+ if(!tronGridReady()||process.env.ARENA_SELFTEST==="1"||!["production","staging"].includes(env??"")||process.env.BACKEND_MODE!=="railway_postgres_"+env)return;
  const state=globalThis as any;
  if(state.__tronGridMonitor)return;
  const poll=()=>void scanTronGridDeposits(db).catch(()=>{fault();console.error("TRONGRID_POLL_FAILED")});
@@ -113,4 +116,3 @@ export function startTronGridMonitor(db:any){
  state.__tronGridMonitor.unref?.();
  poll();
 }
-

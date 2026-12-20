@@ -2,7 +2,7 @@ import {SponsorEditor} from "./Sponsors";
 import {BarChart3,Wallet,UserRound,UsersRound,ShieldCheck,MessageCircle,LogOut,ChevronRight,Settings,Medal} from "lucide-react";
 import "./member.css";
 const memberMenu=[
- ["","내 전적",BarChart3],["wallet","충전·출금",Wallet],["profile","프로필",UserRound],
+ ["","내 전적",BarChart3],["wallet","충전·내역",Wallet],["profile","프로필",UserRound],
  ["referrals","추천코드",UsersRound],["security","계정 보안",ShieldCheck],["support","고객센터",MessageCircle]
 ] as const;
 import {Security} from "./Security";
@@ -84,7 +84,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {t.answered_at&&<small> · 답변 {date(t.answered_at)}</small>}{t.target_login&&<p>신고 대상 · {t.target_login}</p>}<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
  {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
- {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&<form onSubmit={e=>{e.preventDefault();void load()}}><input value={audit} onChange={e=>logTerm(e.target.value)} placeholder="담당자 · 작업 · 변경 내용"/><button>기록 검색</button></form>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={async(k,v)=>{await save(k,v);await load()}}/>}
@@ -205,7 +205,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  </section>
  <section className="mp-card"><h3>최근 대전 <small>최대 30판</small></h3>
  <div className="mp-filter">{["전체",...games].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{pickGame(i-1);expand(false)}}>{name}</button>)}</div>
- {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.label==="나가리"?"무":x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>모의 팟 {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
+ {recent.slice(0,expanded?30:5).map((x:any)=><details className="mp-match" key={x.game+":"+x.at}><summary><i data-win={x.won}>{x.label==="나가리"?"무":x.won?"승":"패"}</i><span>{games[x.game]} · {x.label}<time>{date(x.at)}</time></span><ChevronRight size={16}/></summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}
 
  {!recent.length&&<div className="mp-empty"><p>{total?"최근 30판에 이 게임의 기록이 없어요.":"첫 대전을 마치면 여기서 다시 볼 수 있어요."}</p><a href={filter<0?"#games":"#"+slug[filter]+"/rooms"}>게임하러 가기 →</a></div>}
  {recent.length>5&&<button className="mp-more" onClick={()=>expand(!expanded)}>{expanded?"접기":"기록 "+(recent.length-5)+"개 더 보기"}</button>}</section>
@@ -272,5 +272,3 @@ function Economics({rows:all}:{rows:any[]}){
  </div>}
  </section>
 }
-
-

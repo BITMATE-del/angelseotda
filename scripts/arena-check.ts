@@ -80,30 +80,25 @@ try{
    check((await creditConfirmedDeposit(db,deposit)).credited);
    check((await creditConfirmedDeposit(db,deposit)).duplicate);
    check((await arena(a,{action:"fundingStatus"},db)).available===10000);
-   const withdrawal=await arena(a,{action:"fundingWithdrawal",points:4000},db);
-   check((await arena(a,{action:"fundingStatus"},db)).available===6000);
-   await arena(b,{action:"fundingWithdrawalReview",withdrawalId:withdrawal.id,decision:"approve"},db)
-     .then(()=>{throw Error("FORBIDDEN_FUNDING")},e=>check(e.message==="FORBIDDEN"));
-   check((await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalsQueue"},db)).rows.some(x=>x.id===withdrawal.id));
-   const approved=await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalReview",withdrawalId:withdrawal.id,decision:"approve"},db);
-   check(approved.status==="approved");
-   check((await arena(a,{action:"fundingStatus"},db)).balance===6000);
-   const second=await arena(a,{action:"fundingWithdrawal",points:3000},db);
-   check((await arena({id:operator.id,nickname:"admin"},{action:"fundingWithdrawalReview",withdrawalId:second.id,decision:"reject"},db)).status==="rejected");
-   check((await arena(a,{action:"fundingStatus"},db)).available===6000);
-   check((await arena(a,{action:"fundingStatus"},db)).withdrawals.length===2);
-   console.log("FUNDING_LEDGER_APPROVAL_ROLLBACK_OK");
+   for(const who of [a,b,{id:operator.id,nickname:"admin"}]){
+     for(const action of ["fundingWithdrawal","fundingWithdrawalReview","eventRequest","eventReview"]){
+       await arena(who,{action,points:4000,decision:"approve"},db)
+         .then(()=>{throw Error("UNEXPECTED_PAYOUT")},e=>check(e.message==="FORBIDDEN"));
+     }
+   }
+   check((await arena(a,{action:"fundingStatus"},db)).available===10000);
+   console.log("NONCASH_WALLET_OK");
    stage="trongrid";
    const oldKey=process.env.TRONGRID_API_KEY,oldRate=process.env.TRONGRID_POINTS_PER_USDT;
    process.env.TRONGRID_API_KEY="qa-test-only";
    process.env.TRONGRID_POINTS_PER_USDT="1000";
    try{
-     const sampleAddress="TJmmqjb1DK9TTZbQXzRQ2AuA94z4gKAPFh";
+     const sampleAddress="TA4Wt1DUCqz6YegbnsmqsWC5uUfbdBqPxm";
      const owner={id:operator.id,nickname:"admin"};
      check((await arena(owner,{action:"fundingAssignAddress",memberId:a.id,address:sampleAddress},db)).address===sampleAddress);
      await arena(b,{action:"fundingAssignAddress",memberId:b.id,address:"TEST"},db)
        .then(()=>{throw Error("FUNDING_ADMIN")},e=>check(e.message==="FORBIDDEN"));
-     const req=await arena(a,{action:"fundingDepositRequest",amountUsdt:"12.500000"},db);
+     const req=await arena(a,{action:"fundingDepositRequest",amountUsdt:"12.500000",gameOnly:true,expectedPoints:12500},db);
      const [pending]=await tx`select * from arena_funding_deposit_requests where id=${req.id}`;
      check(Number(pending.expected_points)===12500 && pending.status==="pending");
      const timestamp=new Date(pending.created_at).getTime()+1000;
@@ -118,8 +113,8 @@ try{
      check((await creditTronGridRequest(db,info)).credited);
      check((await creditTronGridRequest(db,info)).duplicate);
      const after=await arena(a,{action:"fundingStatus"},db);
-     check(after.balance===18500&&after.depositRequests.some(x=>x.id===req.id&&x.status==="confirmed"));
-     const cancelled=await arena(a,{action:"fundingDepositRequest",amountUsdt:"2.000000"},db);
+     check(after.balance===22500&&after.depositRequests.some(x=>x.id===req.id&&x.status==="confirmed"));
+     const cancelled=await arena(a,{action:"fundingDepositRequest",amountUsdt:"2.000000",gameOnly:true,expectedPoints:2000},db);
      check((await arena(a,{action:"fundingDepositCancel",requestId:cancelled.id},db)).status==="cancelled");
      console.log("TRONGRID_CONFIRMED_IDEMPOTENT_ROLLBACK_OK");
    }finally{
@@ -129,7 +124,7 @@ try{
 
    for(const member of members){
      await arena(member,{action:"freeCredits",game:0},db).then(()=>{throw Error("GRANT")},e=>check(e.message==="STALE"));
-     await arena(member,{action:"create",game:0,title:"QA",points:true},db).then(()=>{throw Error("CREDITS")},e=>check(e.message==="STALE"));
+     await arena(member,{action:"create",game:3,title:"QA",points:true},db).then(()=>{throw Error("CREDITS")},e=>check(e.message==="STALE"));
      const wallet=await arena(member,{action:"fundingStatus"},db);
      check((await arena(member,{action:"list",game:0},db)).credits.balance===wallet.balance);
    }
@@ -290,5 +285,6 @@ try{
  if(e!==done){console.error("ARENA_CHECK_FAILED",stage,e.code??e.name,e.stack?.split("\n").filter(line=>line.includes("arena-check.ts:")).slice(0,2));process.exitCode=1}
  else console.log("ARENA_CHECK_PASSED_ROLLED_BACK");
 }finally{await sql.end()}
+
 
 

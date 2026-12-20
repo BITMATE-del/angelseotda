@@ -58,6 +58,7 @@ export interface SimPlayer {
   seat:number;credit:string;contributed:string;folded:boolean;allIn:boolean;
 }
 export interface SimState {
+  whole?:boolean;
   dori?:boolean;pot:string;currentBet:string;baseBet:string;
   turnSeat:number|null;pending:number[];players:SimPlayer[];
   paidActions:number;complete:boolean;
@@ -101,12 +102,13 @@ export function applySimAction(state:SimState,seat:number,action:SimAction):SimS
   if(state.dori&&action==="check"&&current>0n)throw Error("CHECK_NOT_ALLOWED");
   if(!state.dori&&action==="ping"&&current>base)throw new Error("PING_NOT_ALLOWED");
   if(!state.dori&&action==="all_in"&&state.paidActions<2)throw new Error("ALL_IN_TOO_EARLY");
-  const amount=state.dori?BigInt(resolveDoriBet(action,{
+  let amount=state.dori?BigInt(resolveDoriBet(action,{
     pot:Number(pot)/1000,currentBet:Number(current)/1000,myBet:Number(personal)/1000,baseBet:Number(base)/1000,balance:Number(balance)/1000
   }).additionalAmount??0)*1000n:previewAdditionalAmount(action,{
     pot,currentBet:current,baseBet:base,stageBet:personal,balance,
     previousPaidActions:state.paidActions,
   });
+  if(state.whole&&amount!==null)amount=amount/1000n*1000n;
   if(amount===null || (action!=="die"&&action!=="check"&&amount<=0n))
     throw new Error("SIM_ACTION_NOT_ALLOWED");
   if((action==="ping"||action==="ttadang"||action==="half"||action==="quarter") &&
@@ -129,7 +131,7 @@ export function applySimAction(state:SimState,seat:number,action:SimAction):SimS
   const next=complete?null:nextSeat(players.map(p=>p.seat),pending,seat);
   if(!complete&&next===null)throw new Error("SIM_TURN_STATE_INVALID");
   return {
-    dori:!!state.dori,pot:fromMilli(pot+amount),currentBet:fromMilli(nextBet),
+    whole:state.whole,dori:!!state.dori,pot:fromMilli(pot+amount),currentBet:fromMilli(nextBet),
     baseBet:state.baseBet,players,turnSeat:next,pending,
     paidActions:state.paidActions+(amount>0n?1:0),complete,
   };
@@ -154,7 +156,7 @@ export function simPublicView(state:SimState,mySeat:number) {
 export const names={die:"다이",check:"체크",call:"콜",ping:"삥",ttadang:"따당",quarter:"쿼터",half:"하프",all_in:"올인"};
 export const stages={gusa:"94 재경기 안내",second:"2차 베팅",make:"짓기 선택",open:"공개패 선택",first:"1차 베팅",squeeze:"두 번째 패 쪼기",final:"최종 베팅",pair:"승부패 선택",end:"결과"};
 type Player={pos:number,id:string,name:string,hand:string[],pick:string[]|null,won:boolean,label:string,open?:string,shown?:boolean,last?:string};
-type Room={grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,originalN?:number,foldWin?:boolean},trial?:any};
+type Room={wagerVersion?:1,grade?:string,players:Player[],n:number,phase:string,deck:string[],turn:string,deadline:number,log:string[],dealer?:number,s?:{stage:keyof typeof stages,sim:SimState,rematch:number,originalN?:number,foldWin?:boolean},trial?:any};
 function must(ok:unknown):asserts ok{if(!ok)throw Error("STALE")}
 const active=(t:Room)=>t.players.filter(p=>!t.s!.sim.players.find(x=>x.seat===p.pos)!.folded);
 const note=(t:Room,msg:string)=>{t.log.push(msg);if(t.log.length>120)t.log.shift()};
@@ -174,7 +176,7 @@ export function begin(t:Room,deck:string[],again=false,shuffle?:()=>string[]){
  if(!again)t.dealer=nextDealerSeat(t.dealer??null,seats);
  const preset=t.n===5?doriGrade(t.grade??"beginner"):null;
  const base=preset?.ante??1000;
- const sim=newSimState(seats,String(base));sim.dori=t.n===5;
+ const sim=newSimState(seats,String(base));sim.dori=t.n===5;sim.whole=t.wagerVersion===1;
  let pot=again?toMilli(t.s!.sim.pot):0n;
  for(const p of sim.players){
    const old=again?t.s!.sim.players.find(y=>y.seat===p.seat):null;

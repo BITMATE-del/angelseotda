@@ -31,7 +31,7 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }catch(e){
      const msg=e instanceof Error?e.message:"";
      if(msg==="FORBIDDEN")return json({},403);
-     if(["SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
+     if(["INVALID_AMOUNT","PENDING_EXISTS","ADDRESS_ALREADY_ASSIGNED","INSUFFICIENT","ALREADY_PLAYING","NOT_CONFIGURED","ADDRESS_NOT_ASSIGNED","SEATED","STALE","MAINTENANCE","PASSWORD","RATE","TAKEN","NOT_READY"].includes(msg))return json({error:msg},409);
      if((e as any)?.code==="23505")return json({error:"TAKEN"},409);
      const state=globalThis as any;
      state.__arenaErrors=(state.__arenaErrors??0)+1;
@@ -39,4 +39,3 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
    }
  }
 }}});
-

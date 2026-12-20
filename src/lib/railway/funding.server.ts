@@ -1,15 +1,24 @@
-import {expectedPoints,pointsPerUsdt,depositAvailable,usdtMicro,toUsdt} from "./trongrid.server";
-// Vendor-confirmed USDT deposits and member-requested point withdrawal reviews.
-// This ledger is deliberately separate from the nonredeemable game-play credit engine.
-// No TRON signing, blockchain broadcast, or automated external payout.
+import {TRON_USDT,expectedPoints,pointsPerUsdt,depositAvailable,usdtMicro,toUsdt} from "./trongrid.server";
+import {createHash} from "node:crypto";
+function validTronAddress(address:unknown){
+ if(address===TRON_USDT||typeof address!=="string"||!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address))return false;
+ const alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+ let n=0n;
+ for(const ch of address)n=n*58n+BigInt(alphabet.indexOf(ch));
+ const raw=Buffer.from(n.toString(16).padStart(50,"0"),"hex");
+ const sha=(b:Buffer)=>createHash("sha256").update(b).digest();
+ return raw.length===25&&raw[0]===65&&sha(sha(raw.subarray(0,21))).subarray(0,4).equals(raw.subarray(21));
+}
 const isUUID=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function validPoints(v:unknown){return typeof v==="number"&&Number.isSafeInteger(v)&&v>0&&v<=Number.MAX_SAFE_INTEGER/1000}
 function must(v:unknown,why="STALE"):asserts v {if(!v)throw Error(why)}
 export async function fundingAction(db:any,user:{id:string},b:any){
  const id=user?.id;must(isUUID(id),"FORBIDDEN");
+ if(b.action==="fundingWithdrawal"||b.action==="fundingWithdrawalReview")throw Error("FORBIDDEN");
  if(b.action==="fundingStatus"){
   const [wallet]=await db`select points,reserved from arena_funding_balances where member=${id}`;
   const archived=await db`select game,at,spent,received,remaining from arena_play_log where member=${id} order by at desc limit 30`;
+  const gameEntries=await db`select r.game,r.settled_at as at,e.spent,e.received,e.balance_after as remaining,r.fee from arena_funding_game_entries e join arena_funding_game_rounds r on r.turn=e.turn where e.member=${id} order by r.settled_at desc limit 30`;
   const deposits=await db`select tx_hash,amount_usdt,points,at from arena_funding_deposits where member=${id} order by at desc limit 30`;
   const withdrawals=await db`select id,points,status,created_at,reviewed_at from arena_funding_withdrawals where member=${id} order by created_at desc limit 30`;
   const [assigned]=await db`select address from arena_funding_addresses where member=${id}`;
@@ -17,19 +26,8 @@ export async function fundingAction(db:any,user:{id:string},b:any){
     from arena_funding_deposit_requests where member=${id} order by created_at desc limit 30`;
   return {available:Number(wallet?.points??0)-Number(wallet?.reserved??0),
     balance:Number(wallet?.points??0),reserved:Number(wallet?.reserved??0),
-    address:assigned?.address??null,rate:pointsPerUsdt(),depositRequests:requests,
-    archived,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
- }
- if(b.action==="fundingWithdrawal"){
-  must(validPoints(b.points));
-  return db.begin(async(tx:any)=>{
-   const [user]=await tx`select id from angel_accounts where id=${id} and status='ACTIVE' for update`;must(user);
-   const [wallet]=await tx`select points,reserved from arena_funding_balances where member=${id} for update`;
-   must(wallet && Number(wallet.points)-Number(wallet.reserved)>=b.points,"INSUFFICIENT");
-   const [request]=await tx`insert into arena_funding_withdrawals(member,points) values(${id},${b.points}) returning id,status`;
-   await tx`update arena_funding_balances set reserved=reserved+${b.points} where member=${id}`;
-   return request;
-  });
+    address:validTronAddress(assigned?.address)?assigned.address:null,rate:pointsPerUsdt(),depositRequests:requests,
+    archived,gameEntries,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
  }
  if(b.action==="fundingWithdrawalsQueue"){
   const [op]=await db`select role from arena_operators where account_id=${id}`;must(op?.role==="owner","FORBIDDEN");
@@ -37,30 +35,16 @@ export async function fundingAction(db:any,user:{id:string},b:any){
    join angel_accounts a on a.id=w.member where w.status='pending' order by w.created_at limit 100`;
   return {rows};
  }
- if(b.action==="fundingWithdrawalReview"){
-  must(isUUID(b.withdrawalId)&&["approve","reject"].includes(b.decision));
-  return db.begin(async(tx:any)=>{
-   const [op]=await tx`select role from arena_operators where account_id=${id}`;must(op?.role==="owner","FORBIDDEN");
-   const [req]=await tx`select id,member,points,status from arena_funding_withdrawals where id=${b.withdrawalId} for update`;
-   must(req?.status==="pending");
-   const [wallet]=await tx`select points,reserved from arena_funding_balances where member=${req.member} for update`;
-   must(wallet && Number(wallet.reserved)>=Number(req.points));
-   const approved=b.decision==="approve";
-   const [result]=await tx`update arena_funding_withdrawals set status=${approved?"approved":"rejected"},reviewer=${id},reviewed_at=now()
-     where id=${req.id} and status='pending' returning id,status`;
-   must(result);
-   await tx`update arena_funding_balances set reserved=reserved-${req.points},points=points-${approved?req.points:0} where member=${req.member}`;
-   return result;
-  });
- }
  if(b.action==="fundingDepositRequest"){
+  must(b.gameOnly===true);
   must(typeof b.amountUsdt==="string"&&depositAvailable(),"NOT_CONFIGURED");
   const micro=usdtMicro(b.amountUsdt);
   const points=expectedPoints(micro);
+  must(validPoints(points)&&points===b.expectedPoints,"INVALID_AMOUNT");
   return db.begin(async(tx:any)=>{
    const [user]=await tx`select id from angel_accounts where id=${id} and status='ACTIVE' for update`;must(user);
    const [assigned]=await tx`select address from arena_funding_addresses where member=${id}`;
-   must(assigned,"ADDRESS_NOT_ASSIGNED");
+   must(assigned&&validTronAddress(assigned.address),"ADDRESS_NOT_ASSIGNED");
    const [prior]=await tx`select id from arena_funding_deposit_requests where member=${id} and status='pending'`;
    must(!prior,"PENDING_EXISTS");
    const [request]=await tx`insert into arena_funding_deposit_requests(member,address,amount_usdt,expected_points)
@@ -90,7 +74,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
    ]);
    return {requests,members,configured:depositAvailable(),rate:pointsPerUsdt()};
   }
-  must(isUUID(b.memberId) && typeof b.address==="string" && /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(b.address));
+  must(isUUID(b.memberId) && validTronAddress(b.address));
   return db.begin(async(tx:any)=>{
    const [user]=await tx`select id from angel_accounts where id=${b.memberId} and status='ACTIVE' for update`;
    must(user);
@@ -155,4 +139,3 @@ export async function creditTronGridRequest(db:any,data:{
   return {credited:true,duplicate:false};
  });
 }
-

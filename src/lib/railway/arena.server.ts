@@ -15,8 +15,8 @@ import { low } from "../game/arenaLow";
 import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
-type Player={watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={yut?:yut.State,flower?:flowers.Round,double?:boolean,points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Player={settled?:{spent:number,received:number,after:number},watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
+type Table={wagerVersion?:1,yut?:yut.State,flower?:flowers.Round,double?:boolean,points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 // Preserve occupied legacy seats until the hand ends, then move seat 6 into a vacancy.
@@ -31,7 +31,7 @@ function capacity(t:Table){
 function check(value:unknown):asserts value{
  if(!value)throw Error("STALE");
 }
-// Isolated staging model. Never reads or writes a wallet.
+// Shared fixed-stake calculation. Wallet updates occur only in settleFunding.
 export function trialFee(seats:number,winners:number,version:1|2=2,stake=1000){
  const pot=seats*stake;
  const fee=winners===1&&seats>=2?(version===1?Math.min(60,Math.floor(pot/100)):Math.floor(pot*33/1000)):0;
@@ -185,8 +185,8 @@ export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id&&!x.left);
  const viewer=mine?u.id:"";
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {yut:mine?t.yut:undefined,flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,limit:t.game>=3?0:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
-   max:capacity(t),players:t.players.map((p,i)=>({payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
+ return {yut:mine?t.yut:undefined,flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,wagerVersion:t.wagerVersion,limit:t.game>=3?0:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+   max:capacity(t),players:t.players.map((p,i)=>({settled:reveal&&p.id===viewer?p.settled:undefined,payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
 let pool:ReturnType<typeof postgres>|undefined;
@@ -206,14 +206,14 @@ export async function arena(u:User,b:any,sql=database()){
    return {summary,tables:tables.map(({seated,...row})=>({...row,names:seated.map((p:Player)=>p.name)}))};
  }
  const game=b.game;
- check(b.action!=="freeCredits"&&!(b.action==="create"&&b.points));
+ check(b.action!=="freeCredits"&&!(b.action==="create"&&b.points&&game>=3));
  check(Number.isInteger(game)&&game>=0&&game<limits.length);
  if(b.action==="list"){
    const invited=typeof b.invite==="string"&&/^[0-9a-f-]{36}$/.test(b.invite)?b.invite:"";
    const rows=await sql`select id,state from public.arena_web_tables where game=${game} and (touched>now()-interval '2 hours' or state->>'phase'='play')
      and (coalesce(state->>'privateRoom','false')<>'true' or id::text=${invited} or state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb)
      order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,(id::text=${invited}) desc,touched desc limit 60`;
-   const rooms=rows.map(r=>view(r['id'],r['state'],u)).filter(r=>!r.points||r.mine);
+   const rooms=rows.map(r=>view(r['id'],r['state'],u)).filter(r=>!r.points||r.mine||r.wagerVersion===1);
    const mine=rooms.find(r=>r.mine);
    if(mine){
      const seats=await sql`select id,seen>now()-interval '120 seconds' as present from arena_people
@@ -225,7 +225,7 @@ export async function arena(u:User,b:any,sql=database()){
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
     order by m.id desc limit 40`).reverse():[];
    const [account]=await sql`select points,reserved from arena_funding_balances where member=${u.id}`;
-   const balance=Number(account?.points??0),held=Number(account?.reserved??0);
+   const balance=Number(account?.['points']??0),held=Number(account?.['reserved']??0);
    return {rooms,messages,now:Date.now(),credits:{balance,held,available:balance-held}};
  }
  if(["join","create"].includes(b.action)){
@@ -245,7 +245,8 @@ export async function arena(u:User,b:any,sql=database()){
      const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[{...seat(u),pos:1}]};
      if(game===1)t.grade=doriGrade(b.grade)?.id??"beginner";
      if(game>=3){check(!b.points);t.n=game===5?4:game===3?10:7}
-     t.points=false;
+     t.points=b.points===true;
+     if(t.points)t.wagerVersion=1;
      t.privateRoom=b.privateRoom===true;
      if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
        const salt=randomBytes(16).toString("hex");t.secret=salt+":"+(await hash(b.password,salt,32) as Buffer).toString("hex");
@@ -259,14 +260,14 @@ export async function arena(u:User,b:any,sql=database()){
    const t:Table=row['state'];
    check(!["start","reset","transfer"].includes(b.action));
    if(b.action==="practice"){
-     check(t.points&&t.phase==="wait"&&t.turn===b.turn&&t.players.some(x=>x.id===u.id&&!x.left));
+     check(t.points&&!t.wagerVersion&&t.phase==="wait"&&t.turn===b.turn&&t.players.some(x=>x.id===u.id&&!x.left));
      t.points=false;
      if(t.title==="엔젤 포인트전")t.title="엔젤 연습방";
      reset(t);
      await tx`update public.arena_web_tables set state=${JSON.stringify(t)}::text::jsonb,touched=now() where id=${b.id}`;
      return view(b.id,t,u)
    }
-   if(t.points)check(!["ready","join","seat"].includes(b.action));
+   if(t.points&&!t.wagerVersion)check(!["ready","join","seat"].includes(b.action));
    if(b.action!=="tick")check(!t.players.some(x=>x.id===u.id&&x.left));
    if(b.action==="join"&&t.secret&&!t.players.some(p=>p.id===u.id)){
      const [salt,digest]=t.secret.split(":");
@@ -280,6 +281,14 @@ export async function arena(u:User,b:any,sql=database()){
    if(b.action==="ready"&&!t.players.find(p=>p.id===u.id)?.ready){
      const [pause]=await tx`select key from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
      if(pause)throw Error("MAINTENANCE");
+     if(t.points&&t.wagerVersion===1){
+       const cap=limitUnits(t)/1000;
+       check(b.turn===t.turn&&b.acceptLimit===cap);
+       const [w]=await tx`select points,reserved from arena_funding_balances where member=${u.id}`;
+       const [hold]=await tx`select member from arena_funding_game_holds where member=${u.id}`;
+       if(hold)throw Error("ALREADY_PLAYING");
+       if(!w||Number(w['points'])-Number(w['reserved'])<cap)throw Error("INSUFFICIENT");
+     }
    }
    await applyChange(tx,t,u,b);
    return view(b.id,t,u);
@@ -289,7 +298,61 @@ export async function arena(u:User,b:any,sql=database()){
 function limitUnits(t:Table){
  return 1000*(t.game===2?1000:t.game===1?doriGrade(t.grade)?.minPoints??100000:11000);
 }
-// Only rounds started before retirement can settle. This never writes to the funding ledger.
+/** Reserve a fixed per-player maximum in the one funding wallet, transactionally. */
+async function reserveFunding(tx:any,t:Table,room:string){
+ const active=readySeats(t).sort((a,b)=>a.id.localeCompare(b.id));
+ const cap=limitUnits(t)/1000;
+ check(active.length>=2&&t.wagerVersion===1&&t.game<3&&Number.isSafeInteger(cap)&&cap>0);
+ for(const p of active){
+   const [w]=await tx`select points,reserved from arena_funding_balances where member=${p.id} for update`;
+   const [hold]=await tx`select member from arena_funding_game_holds where member=${p.id}`;
+   if(!w||hold||Number(w['points'])-Number(w['reserved'])<cap){
+     for(const q of t.players)q.ready=false;
+     t.deadline=0;
+     return false;
+   }
+ }
+ for(const p of active){
+   await tx`update arena_funding_balances set reserved=reserved+${cap} where member=${p.id}`;
+   await tx`insert into arena_funding_game_holds(member,room,units) values(${p.id},${room},${cap})`;
+ }
+ return true;
+}
+/** Unique round and member entries make repeated settlement impossible. */
+async function settleFunding(tx:any,t:Table,room:string,players:Player[]){
+ check(t.wagerVersion===1&&t.trial&&players.length>=2);
+ const cap=limitUnits(t)/1000;
+ const {pot,fee,net}=t.trial;
+ const winners=players.filter(p=>p.won);
+ check(Number.isSafeInteger(pot)&&Number.isSafeInteger(fee)&&Number.isSafeInteger(net)&&
+       fee===(winners.length===1?Math.floor(pot*33/1000):0)&&net===pot-fee&&winners.length>=1);
+ const sim=t.s?.sim?.players;
+ let remainder=net;
+ const orderedWinners=winners.sort((a,b)=>a.pos!-b.pos!);
+ const entries=players.map(p=>{
+   const sample=sim?.find((x:any)=>x.seat===p.pos);
+   const rank=orderedWinners.findIndex(x=>x.id===p.id);
+   const received=rank<0?0:Math.floor(net/winners.length)+(rank<net%winners.length?1:0);
+   remainder-=received;
+   const spent=t.game===2?cap:cap+received-Number(sample?.credit);
+   check(Number.isSafeInteger(spent)&&spent>=0&&spent<=cap);
+   return {id:p.id,spent,received};
+ });
+ check(remainder===0&&entries.reduce((a,e)=>a+e.spent,0)===pot);
+ const [row]=await tx`insert into arena_funding_game_rounds(turn,room,game,pot,fee) values(${t.turn},${room},${t.game},${pot},${fee}) on conflict do nothing returning turn`;
+ check(row);
+ for(const e of entries.sort((a,b)=>a.id.localeCompare(b.id))){
+   const [hold]=await tx`delete from arena_funding_game_holds where member=${e.id} and room=${room} and units=${cap} returning member`;
+   check(hold);
+   const [after]=await tx`update arena_funding_balances set reserved=reserved-${cap},points=points-${e.spent}+${e.received}
+      where member=${e.id} and reserved>=${cap} and points>=${e.spent} returning points,reserved`;
+   check(after&&Number.isSafeInteger(Number(after.points))&&Number(after.points)>=Number(after.reserved));
+   players.find(p=>p.id===e.id)!.settled={spent:e.spent,received:e.received,after:Number(after.points)};
+   await tx`insert into arena_funding_game_entries(turn,member,spent,received,balance_after)
+      values(${t.turn},${e.id},${e.spent},${e.received},${after.points})`;
+ }
+}
+// Only rounds started before retirement can settle into the archived ledger.
 async function settlePlay(tx:any,t:Table,id:string,players:Player[]){
  const winners=players.filter(p=>p.won).sort((a,b)=>a.pos!-b.pos!);
  const pot=Math.round(t.trial!.pot*1000),fee=t.trial!.fee*1000,net=pot-fee;
@@ -371,7 +434,11 @@ export function flowerChange(t:Table,u:User,b:any){
 
 async function applyChange(tx:any,t:Table,u:User,b:any){
    const was=t.phase;
-   check(!(t.points&&["start","ready","seat","join"].includes(b.action)));
+   check(!(t.points&&!t.wagerVersion&&["start","ready","seat","join"].includes(b.action)));
+   if(t.points&&t.wagerVersion===1&&b.action==="start"&&!await reserveFunding(tx,t,b.id)){
+     await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${b.id}`;
+     return;
+   }
    if(t.game>=3)flowerChange(t,u,b);
    else if(b.action==="tick" &&!t.s){
      check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
@@ -387,7 +454,7 @@ async function applyChange(tx:any,t:Table,u:User,b:any){
    }
    if((was==="play"||t.game>=3&&was==="wait")&&t.phase==="end"){
      const playing=t.players.filter(p=>!p.watching);
-     if(t.points)await settlePlay(tx,t,b.id,playing);
+     if(t.points) {if(t.wagerVersion===1)await settleFunding(tx,t,b.id,playing);else await settlePlay(tx,t,b.id,playing);}
      else if(t.game<3)await split(tx,{...t,players:playing});
      const details={flower:t.flower?.seats.map(p=>p.pile),points:t.points,trial:t.trial,log:t.log??[],players:playing.map(p=>({name:p.name,payout:p.won&&playing.filter(x=>x.won).length===1?t.trial?.net:undefined,hand:t.s&&(p.label==="다이"||t.s.foldWin)?[]:p.hand,chosen:t.s&&(p.label==="다이"||t.s.foldWin)?null:p.pick,label:p.label,won:p.won,draws:p.draws??[]}))};
      for(const x of playing)await tx`insert into arena_scores(turn,member,game,won,label,details)
@@ -405,7 +472,7 @@ export async function advanceRoom(tx:any,id:string){
  if(!t.deadline||t.deadline>Date.now())return;
  if(t.phase==="wait"){
    const [paused]=await tx`select value from arena_options where key in ('emergency',${"pause"+t.game}) and value='1' limit 1`;
-   if(t.points||paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
+   if(t.points&&!t.wagerVersion||paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
      t.deadline=0;for(const p of t.players)p.ready=false;
      await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;
      return t.game;
@@ -445,7 +512,3 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
-
-
-
-

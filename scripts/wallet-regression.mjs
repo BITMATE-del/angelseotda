@@ -1,0 +1,96 @@
+// Node 24. Isolated SQLite ledger with mocked indexer responses. No application DB or network.
+import {readFileSync,existsSync} from "node:fs"
+import {registerHooks,stripTypeScriptTypes} from "node:module"
+import {fileURLToPath,pathToFileURL} from "node:url"
+import {resolve,basename} from "node:path"
+const root=fileURLToPath(new URL("../src/",import.meta.url))
+function file(path){
+  const full=resolve(root,path+".ts")
+  return existsSync(full)?full:resolve(basename(full))
+}
+registerHooks({resolve(spec,ctx,next){
+ if(spec.startsWith("@/")||spec.startsWith(".")){
+  const path=spec.startsWith("@/")?spec.slice(2):resolve(fileURLToPath(new URL(".",ctx.parentURL)),spec)
+  return {url:pathToFileURL(file(path)).href,shortCircuit:true}
+ }
+ return next(spec,ctx)
+}})
+const {fundingAction}=await import("@/lib/railway/funding.server")
+const {scanTronGridDeposits,TRON_USDT}=await import("@/lib/railway/trongrid.server")
+const source=readFileSync(file("lib/railway/arena.server"),"utf8")
+const names={}, deps=["game/arenaSeotda","game/arenaLow","game/dori/doriRules","game/dori/doriRooms","game/seatOrder","game/sutda2Rules"]
+for(const path of deps) Object.assign(names,await import("@/lib/"+path))
+const {randomInt}=await import("node:crypto")
+Object.assign(names,{limits:names.ROOM_LIMITS,randomInt,randomUUID:uuid})
+const script=source.slice(source.indexOf("type Player="),source.indexOf("export function startRoomClock")).replaceAll("export ","")
+const {applyChange,settleFunding,reserveFunding}=new Function(...Object.keys(names),stripTypeScriptTypes(script,{mode:"transform"})+";return {applyChange,settleFunding,reserveFunding} ")(...Object.values(names))
+const {info}=names
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import {createHash,randomUUID as uuid} from 'node:crypto'
+process.env.TRONGRID_API_KEY='test'
+process.env.TRONGRID_POINTS_PER_USDT='1000'
+const db=new DatabaseSync(':memory:')
+db.exec(`create table angel_accounts(id primary key,status);
+create table arena_funding_addresses(member,address);
+create table arena_funding_deposit_requests(id text default (lower(hex(randomblob(16)))),member,address,amount_usdt,expected_points,status default 'pending',created_at default current_timestamp,confirmed_at,tx_hash);
+create table arena_funding_deposits(member,tx_hash primary key,amount_usdt,points);
+create table arena_funding_balances(member primary key,points,reserved);
+create table arena_funding_game_holds(member primary key,room,units);
+create table arena_funding_game_rounds(turn primary key,room,game,pot,fee);
+create table arena_funding_game_entries(turn,member,spent,received,balance_after,primary key(turn,member));
+create table arena_scores(turn,member,game,won,label,details);
+create table arena_web_tables(id,state,touched);`)
+const tx=async(parts,...values)=>db.prepare(parts.join('?').replaceAll('public.','').replaceAll('::text::jsonb','').replaceAll('::uuid','').replaceAll(' for update','').replaceAll('now()','current_timestamp')).all(...values.map(v=>typeof v==='boolean'?+v:v))
+tx.begin=async f=>{db.exec('begin');try{const r=await f(tx);db.exec('commit');return r}catch(e){db.exec('rollback');throw e}}
+const users=Array.from({length:5},(_,i)=>({id:uuid(),nickname:String(i)}))
+for(const u of users){
+ const bytes=Buffer.concat([Buffer.from([65]),Buffer.alloc(20,1+Number(u.nickname))])
+ const sha=b=>createHash("sha256").update(b).digest()
+ let addr=""
+ for(let i=BigInt("0x"+Buffer.concat([bytes,sha(sha(bytes)).subarray(0,4)]).toString("hex"));i;i/=58n)
+   addr="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"[Number(i%58n)]+addr
+ await tx`insert into angel_accounts values(${u.id},'ACTIVE')`
+ await tx`insert into arena_funding_addresses values(${u.id},${addr})`
+ for(const action of ['fundingWithdrawal','fundingWithdrawalReview'])await assert.rejects(fundingAction(tx,u,{action}),/FORBIDDEN/)
+ const req=await fundingAction(tx,u,{action:'fundingDepositRequest',gameOnly:true,amountUsdt:'50000',expectedPoints:50000000})
+ await tx`update arena_funding_deposit_requests set id=${uuid()} where id=${req.id}`
+ global.fetch=async url=>({ok:true,json:async()=>({success:true,data:[{to:addr,type:'Transfer',transaction_id:(Number(u.nickname)+1+'').repeat(64),token_info:{address:TRON_USDT,decimals:6},block_timestamp:Date.now(),value:'50000000000'}]})})
+ assert.equal(await scanTronGridDeposits(tx),1)
+ assert.equal(await scanTronGridDeposits(tx),0)
+}
+console.log('deposit + duplicate + withdrawal blocks OK')
+let rounds=0,fees=0
+const total=()=>db.prepare('select sum(points) as n from arena_funding_balances').get().n
+assert.equal(total(),250000000)
+await tx`update arena_funding_balances set reserved=100 where member=${users[0].id}`
+for(let k=0;k<40;k++)for(const [game,n,count] of [[0,2,5],[0,3,5],[1,5,4],[2,4,5],[0,2,2],[1,5,2],[2,4,2]]){
+ const id=uuid(),t={game,n,grade:['beginner','normal','expert'][k%3],phase:'wait',points:true,wagerVersion:1,players:[],step:0,turn:uuid()}
+ const change=(action,u=users[0],extra={})=>tx.begin(x=>applyChange(x,t,u,{id,action,turn:t.turn,...extra}))
+ for(const u of users.slice(0,count)){await change('join',u);await change('ready',u)}
+ await change('start')
+ assert.equal(t.phase,'play')
+ assert.equal(await reserveFunding(tx,{...t,players:t.players.map(p=>({...p,ready:true}))},uuid()),false)
+ if(!k)await change('leave',users[1])
+ for(let i=0;t.phase==='play'&&i<200;i++){
+  if(t.s&&info(t,users[0].id).turnSeat&&k%2){
+   const p=t.players.find(x=>x.pos===t.s.sim.turnSeat)
+   const acts=info(t,p.id).actions
+   const move=(i<8?acts.find(x=>x.move==='quarter'):null)??acts.find(x=>['check','call'].includes(x.move))??acts[0]
+   if(!move){console.log(game,n,t.s);throw Error("empty")}
+   assert(Number.isInteger(move.cost))
+   await change('bet',p,{move:move.move})
+  }else{t.deadline=1;await change('tick')}
+ }
+ assert.equal(t.phase,'end')
+ for(const p of t.players){
+   assert.equal(p.settled.after,(await tx`select points from arena_funding_balances where member=${p.id}`)[0].points)
+   if(!p.won)assert.equal(p.settled.received,0)
+   if(p.won&&t.players.filter(v=>v.won).length===1)assert.equal(p.settled.received,t.trial.pot-Math.floor(t.trial.pot*33/1000))
+ }
+ await assert.rejects(tx.begin(x=>settleFunding(x,t,id,t.players)),/STALE/)
+ assert.equal(db.prepare('select count(*) n from arena_funding_game_holds').get().n,0)
+ assert.equal(db.prepare('select sum(reserved) n from arena_funding_balances').get().n,100)
+ fees+=t.trial.fee;rounds++;assert.equal(total()+fees,250000000)
+}
+console.log({rounds,fees,conserved:true})

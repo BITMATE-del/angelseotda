@@ -10,8 +10,9 @@ const publicKeys=[...slots,"notice","starts","emergency","banner","pause0","paus
 export async function lounge(sql:any,u:any,b:any){
  const id=u?.id,action=b.action;
  if(action==="communityRead"||action==="communityWrite")return community(sql,u,b);
- if(["eventBalance","eventRequest","eventQueue","eventReview"].includes(action))return eventPoints(sql,u,b);
- if(["fundingStatus","fundingWithdrawal","fundingWithdrawalsQueue","fundingWithdrawalReview","fundingDepositRequest","fundingDepositCancel","fundingDepositQueue","fundingAssignAddress"].includes(action))return fundingAction(sql,u,b);
+ if(["eventRequest","eventReview","fundingWithdrawal","fundingWithdrawalReview"].includes(action))throw Error("FORBIDDEN");
+ if(["eventBalance","eventQueue"].includes(action))return eventPoints(sql,u,b);
+ if(["fundingStatus","fundingWithdrawalsQueue","fundingDepositRequest","fundingDepositCancel","fundingDepositQueue","fundingAssignAddress"].includes(action))return fundingAction(sql,u,b);
  if(action==="lobby"){
    if(id)await sql`insert into arena_people(id,seen,game) values(${id},now(),${[0,1,2,3,4,5].includes(b.game)?b.game:null})
      on conflict(id) do update set seen=now(),game=excluded.game`;
@@ -209,6 +210,3 @@ export async function lounge(sql:any,u:any,b:any){
  }
  return null;
 }
-
-
-
