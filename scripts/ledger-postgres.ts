@@ -208,6 +208,54 @@ try{
  await assert.rejects(webLogin(req,{...payload,login:"regular"},db),/DENIED/);
  console.log("PASS operator password only, legacy enrollment, password rejection, member isolation and session revocation");
  console.log("PASS report, ad deduplication, balance drift detected");
+ const {securityAction,ANGEL_SESSION_COOKIE}=await import("../src/lib/railway/session.server");
+ const signed=new Request("https://test.invalid",{headers:{cookie:ANGEL_SESSION_COOKIE+"="+joined.token}});
+ const {code}=await securityAction(signed,{action:"recoveryCode",current:password},db);
+ const next=randomBytes(16).toString("hex");
+ const reset={action:"recover",login:signup.login,code,next};
+ await assert.rejects(securityAction(req,{...reset,code:"invalid"},db),/DENIED/);
+ await securityAction(req,reset,db);
+ assert.equal(await getRailwaySession(joined.token,db),null);
+ await assert.rejects(securityAction(req,reset,db),/DENIED/);
+ const loginAgain=()=>webLogin(req,{action:"login",login:signup.login,password:next},db);
+ const restored=await loginAgain();
+ const other=joined.account.id;
+ await call(owner,"manage",{key:"restricted",value:"1",other});
+ assert.equal(await getRailwaySession(restored.token,db),null);
+ await assert.rejects(loginAgain(),/DENIED/);
+ await call(owner,"manage",{key:"restricted",value:"0",other});
+ assert.equal((await loginAgain()).account.id,other);
+ assert.equal((await db`select count(*)::int n from arena_events where actor=${owner} and action='restricted'`)[0].n,2);
+ console.log("PASS recovery one use, revocation, restrict and restore, audit");
+ const {createHash}=await import("node:crypto");
+ const users=Array.from({length:500},(_,i)=>({id:uuid(),nickname:"sim"+i,telegram_id:5000+i}));
+ const tokens=users.map(()=>randomBytes(32).toString("hex"));
+ await db`insert into angel_accounts ${db(users)}`;
+ await db`insert into angel_wallets ${db(users.map(u=>({account_id:u.id})))}`;
+ await db`insert into angel_auth_sessions ${db(users.map((u,i)=>({account_id:u.id,token_sha256:createHash("sha256").update(tokens[i]).digest("hex"),expires_at:new Date(Date.now()+3600000)})))}`;
+ const pool=postgres("postgres://postgres:ci_local@127.0.0.1:5432/wallet_ci",{max:5,prepare:false});
+ const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch(r,s){if(!s.upgrade(r))return new Response("no")},websocket:{async message(ws,msg){
+  try{
+   const i=Number(msg),user=await getRailwaySession(tokens[i],pool);
+   assert.equal(user?.id,users[i].id);
+   const result=await arena(user!,{action:"lobby",game:i%6},pool) as any;
+   assert(result.authenticated&&Array.isArray(result.counts));ws.send("ok");
+  }catch{ws.send("error")}
+ }}});
+ try{
+ for(const size of [100,300,500]){
+   const sockets=Array.from({length:size},()=>new WebSocket("ws://127.0.0.1:"+server.port));
+   await Promise.all(sockets.map(ws=>new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject})));
+   const times:number[]=[];
+   for(let j=0;j<3;j++)await Promise.all(sockets.map((ws,i)=>new Promise<void>((resolve,reject)=>{
+     const start=performance.now(),timer=setTimeout(()=>reject(Error("timeout")),15000);
+     ws.onmessage=e=>{clearTimeout(timer);if(e.data!=="ok")return reject(Error("lobby"));times.push(performance.now()-start);resolve()};ws.send(String(i));
+   })));
+   assert(sockets.every(s=>s.readyState===1));sockets.forEach(s=>s.close());times.sort((a,b)=>a-b);
+   console.log("PASS BATCH",size,times.length,"p95ms",Math.ceil(times[Math.ceil(.95*times.length)-1]),"maxms",Math.ceil(times.at(-1)!));
+ }
+ }finally{server.stop(true);await pool.end()}
+
 }finally{await db.end()}
 
 
