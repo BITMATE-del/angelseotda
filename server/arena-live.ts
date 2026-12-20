@@ -14,7 +14,7 @@ export default defineWebSocketHandler({
  message(peer,message){
    if(!peers.has(peer))return;
    const text=message.text();
-   if(/^[0-4]$/.test(text))peers.set(peer,Number(text));
+   if(/^[0-5]$/.test(text))peers.set(peer,Number(text));
    else if(text==="ping")peer.send("pong");
    else peer.close(1008);
  },

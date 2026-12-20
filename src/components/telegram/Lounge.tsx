@@ -13,8 +13,8 @@ import {useEffect,useState} from "react";
 import {request} from "./requests";
 import {Replay} from "./PlayTools";
 
-const games=["섯다","도리짓고땡","바둑이","맞고","고스톱"];
-const slug=["seotda","dori","badugi","matgo","gostop"];
+const games=["섯다","도리짓고땡","바둑이","맞고","고스톱","윷놀이"];
+const slug=["seotda","dori","badugi","matgo","gostop","yut"];
 const date=(v:any)=>v?new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
 const level=(xp:number)=>["BRONZE","SILVER","GOLD","PLATINUM","DIAMOND","MASTER","ANGEL"][[0,100,300,700,1500,3000,6000].filter(x=>xp>=x).length-1];
 const pct=(x:any)=>x.games?Math.round(x.wins*100/x.games)+"%":"—";

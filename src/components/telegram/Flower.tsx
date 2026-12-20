@@ -1,3 +1,5 @@
+import {YutBoard,YutPractice,YutRules} from "./Yut";
+import type {State as YutState} from "@/lib/game/yut";
 import {DealerPortrait} from "./DealerPortrait";
 import {useState,useEffect,useCallback,useRef} from "react";
 import {start,move,automatic,publicRound,month,kind,score,cardName,type Move} from "@/lib/game/flower";
@@ -67,10 +69,10 @@ function Practice({game,dealer}:{game:number;dealer?:string}){
  return <><Field dealer={dealer} s={publicRound(s,0)} me={0} busy={false} act={act}/>
  {s.stage==="end"&&<button className="fw-primary" onClick={()=>set(deal(s.winner<0?2:1))}>다음 판 시작</button>}</>
 }
-type Room={id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{name:string;ready:boolean;me:boolean;left:boolean}[]};
+type Room={yut?:YutState;id:string;mine:boolean;title:string;max:number;phase:string;turn:string;deadline:number;locked:boolean;privateRoom:boolean;double:boolean;flower?:Board;players:{name:string;ready:boolean;me:boolean;left:boolean}[]};
 import {Sponsors} from "./Sponsors";
 function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:boolean}){
- const cap=game===3?2:3,slug=game===3?"matgo":"gostop";
+ const cap=game===5?4:game===3?2:3,slug=game===5?"yut":game===3?"matgo":"gostop";
  const [data,set]=useState<{rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
  const seq=useRef(0),pending=useRef(false);
  const refresh=useCallback(async()=>{
@@ -80,7 +82,7 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  },[game]);
  const live=useLive(game,refresh);
  useEffect(()=>{void refresh();let t=0,done=false;async function poll(){await refresh();if(!done)t=window.setTimeout(poll,live?4500:1700)}t=window.setTimeout(poll,live?4500:1700);const c=setInterval(()=>time(Date.now()),500);return ()=>{done=true;clearTimeout(t);clearInterval(c);seq.current++}},[refresh,live]);
- const room=data?.rooms.find(r=>r.mine),me=room?.players.findIndex(p=>p.me)??-1,s=room?.flower;
+ const room=data?.rooms.find(r=>r.mine),me=room?.players.findIndex(p=>p.me)??-1,s=room?.yut??room?.flower;
  const seconds=Math.max(0,Math.ceil(((room?.deadline||0)-clock-(data?.offset||0))/1000));
  useEffect(()=>{if(room?.deadline&&!seconds)void refresh()},[room?.deadline,seconds,refresh]);
  useEffect(()=>{if(s)sound(s.stage==="end"&&s.winner===me?"win":"deal")},[s?.rev,room?.turn]);
@@ -95,14 +97,14 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  {data&&!s&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
  {!data?<p>방 목록을 불러오는 중…</p>:room?<><div className="fw-row"><b>{room.title} · {room.players.length}/{cap}명</b>
  <button disabled={busy} onClick={()=>{if(room.phase!=="play"||window.confirm("나가면 이번 판은 자동 진행됩니다. 나갈까요?"))void send("leave")}}>나가기</button></div>
- {s?<><Field dealer={ads["dealer"+game]} s={s} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
+ {s?<>{room.yut?<YutBoard dealer={ads.dealer5} state={room.yut} me={me} seconds={seconds} busy={busy} act={m=>void send("pick",m)}/>:<Field dealer={ads["dealer"+game]} s={room.flower!} me={me} busy={busy} seconds={seconds} act={m=>void send("pick",m)}/>}{s.stage==="end"&&<p>{seconds}초 후 대기방으로 돌아갑니다.</p>}</>:<>
  {room.players.map((p,i)=><div className="fw-row" key={i}>{p.name}{p.me?" (나)":""}<b>{p.ready?"준비 완료":"대기 중"}</b></div>)}
- <p>{room.deadline?seconds+"초 후 시작":cap+"명이 모두 준비하면 자동 시작합니다."}{room.double&&" 나가리 2배"}</p>
+ <p>{room.deadline?seconds+"초 후 시작":game===5?"2~4명으로 입장한 전원이 준비하면 시작합니다.":cap+"명이 모두 준비하면 자동 시작합니다."}{room.double&&" 나가리 2배"}</p>
  <button className="fw-primary" disabled={busy||paused&&!room.players[me]?.ready} onClick={()=>send("ready")}>{room.players[me]?.ready?"준비 취소":"준비하기"}</button>
  <button onClick={async()=>{const link=location.origin+"/#"+slug+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);copy("복사했어요")}catch{copy(link)}}}>초대 링크 복사</button> {copied}</>}
  <TableChat key={room.id} roomId={room.id} game={game} messages={data.messages} refresh={refresh} muted={muted} toggle={()=>mute(!muted)}/></>:<>
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send("create",{title:f.get("title"),privateRoom:f.has("private")})}}>
- <input name="title" maxLength={30} aria-label="방 이름" defaultValue={game===3?"맞고 한 판":"고스톱 한 판"} required/>
+ <input name="title" maxLength={30} aria-label="방 이름" defaultValue={game===5?"윷놀이 한 판":game===3?"맞고 한 판":"고스톱 한 판"} required/>
  <label><input type="checkbox" name="private"/> 초대 전용</label>
  <button className="fw-primary" disabled={paused||busy}>방 만들기</button></form>
  {!data.rooms.length&&<p>열린 방이 없어요. 방을 만들고 친구를 초대해 보세요.</p>}
@@ -110,6 +112,7 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  </>
 }
 export function Flower({game,online,paused,ads}:{ads:Record<string,string>;game:number;online:boolean;paused:boolean}){
+ if(game===5)return <section className="fw yt" data-mode={online?"rooms":"practice"}><YutRules/>{online?<Online ads={ads} game={game} paused={paused}/>:<YutPractice dealer={ads.dealer5}/>}</section>
  return <section className="fw" data-mode={online?"rooms":"practice"}>
  <details><summary>{game===3?"맞고 · 2인 · 7점":"고스톱 · 3인 · 3점"} 　게임 방법</summary>
  <p>같은 월의 패를 맞추세요. 금색 테두리는 바로 맞출 수 있는 패입니다. 바닥에 같은 월이 두 장이면 원하는 패를 선택하세요.</p>

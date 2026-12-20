@@ -1,3 +1,4 @@
+import * as yut from "../game/yut";
 import * as flowers from "../game/flower";
 import {doriGrade} from "../game/dori/doriRooms";
 import {begin,play,info,visible} from "../game/arenaSeotda";
@@ -15,7 +16,7 @@ import { compareHands,evaluateSutda2 } from "../game/sutda2Rules";
 import { DORI_DECK,doriShuffle,doriWinners,doriBestMake } from "../game/dori/doriRules";
 
 type Player={watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:boolean,draws?:number[],portrait?:string,id:string,name:string,hand:string[],pick:string[]|null,label:string,won:boolean};
-type Table={flower?:flowers.Round,double?:boolean,points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
+type Table={yut?:yut.State,flower?:flowers.Round,double?:boolean,points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
 // Preserve occupied legacy seats until the hand ends, then move seat 6 into a vacancy.
@@ -184,7 +185,7 @@ export function view(id:string,t:Table,u:User){
  const mine=t.players.some(x=>x.id===u.id&&!x.left);
  const viewer=mine?u.id:"";
  const reveal=t.phase==="end"&&(mine||!t.secret&&!t.privateRoom);
- return {flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,limit:t.game>=3?0:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
+ return {yut:mine?t.yut:undefined,flower:mine&&t.flower?flowers.publicRound(t.flower,t.players.findIndex(p=>p.id===viewer)):undefined,double:t.double,points:t.points,limit:t.game>=3?0:limitUnits(t)/1000,grade:t.grade,flow:t.s?info(t as any,viewer):undefined,trial:reveal?t.trial:undefined,locked:!!t.secret,privateRoom:!!t.privateRoom,deadline:t.deadline,log:reveal?t.log:[],id,title:t.title,game:t.game,n:t.n,phase:t.phase,step:t.step,turn:t.turn,mine,
    max:capacity(t),players:t.players.map((p,i)=>({payout:reveal&&p.won&&t.players.filter(x=>x.won).length===1?t.trial?.net:undefined,watching:p.watching,left:p.left,pos:p.pos??i+1,id:mine?p.id:undefined,portrait:p.portrait,ready:p.ready,away:p.away,draws:p.draws,selected:reveal?p.pick:null,name:p.name,me:p.id===viewer,done:p.pick!==null,
     label:reveal?p.label:"",won:reveal&&p.won,hand:(mine&&p.id===u.id)||reveal?p.hand:[],...(t.s&&!p.watching?visible(t as any,p as any,viewer,reveal):{})}))};
 }
@@ -250,7 +251,7 @@ export async function arena(u:User,b:any,sql=database()){
      check(typeof b.title==="string"&&b.title.trim().length>0&&b.title.length<=30);
      const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[{...seat(u),pos:1}]};
      if(game===1)t.grade=doriGrade(b.grade)?.id??"beginner";
-     if(game>=3){check(!b.points);t.n=game===3?10:7}
+     if(game>=3){check(!b.points);t.n=game===5?4:game===3?10:7}
      t.points=b.points===true;
      t.privateRoom=b.privateRoom===true;
      if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
@@ -340,36 +341,45 @@ export function flowerChange(t:Table,u:User,b:any){
    t.players=t.players.filter(p=>!p.left);
    if(t.players.length)t.players.push(t.players.shift()!);
    t.players.forEach((p,j)=>{p.ready=false;p.pos=j+1;p.won=false;p.label=""});
-   t.phase="wait";t.deadline=0;t.flower=undefined;t.turn=randomUUID();t.log=[];return
+   t.phase="wait";t.deadline=0;t.yut=undefined;t.flower=undefined;t.turn=randomUUID();t.log=[];return
  }
  if(b.action==="join"){
    check(t.phase==="wait"&&!player&&t.players.length<cap);
-   t.players.push({...seat(u),pos:t.players.length+1});return
+   t.players.push({...seat(u),pos:t.players.length+1});t.deadline=0;return
  }
  check(player);
  if(b.action==="leave"){
-   if(t.phase==="wait"){t.players.splice(i,1);t.players.forEach((p,j)=>p.pos=j+1);t.deadline=0}
-   else{player.left=true;if(t.phase==="play"&&t.flower?.actor===i)t.deadline=Date.now()}
+   if(t.phase==="wait"){t.players.splice(i,1);t.players.forEach((p,j)=>p.pos=j+1);t.deadline=t.game===5&&t.players.length>=2&&t.players.every(x=>x.ready)?Date.now()+3000:0}
+   else{player.left=true;if(t.phase==="play"&&(t.yut??t.flower)?.actor===i)t.deadline=Date.now()}
    return
  }
  if(t.phase==="wait"){
    if(b.action==="ready"){
      player.ready=!player.ready;
-     t.deadline=t.players.length===cap&&t.players.every(p=>p.ready)?Date.now()+3000:0;
+     t.deadline=(t.game===5?t.players.length>=2:t.players.length===cap)&&t.players.every(p=>p.ready)?Date.now()+3000:0;
      return
    }
-   check(b.action==="start"&&t.players.length===cap&&t.players.every(p=>p.ready));
-   t.flower=flowers.start(t.players.map(p=>p.name),n=>randomInt(n),t.double?2:1);
+   check(b.action==="start"&&(t.game===5?t.players.length>=2:t.players.length===cap)&&t.players.every(p=>p.ready));
+   if(t.game===5)t.yut=yut.start(t.players.map(p=>p.name));
+   else t.flower=flowers.start(t.players.map(p=>p.name),n=>randomInt(n),t.double?2:1);
    t.phase="play";t.turn=randomUUID()
  }else{
-   const s=t.flower;
+   const s=t.yut??t.flower;
    check(t.phase==="play"&&s&&b.turn===t.turn);
    if(b.action==="tick"){
-     check(t.deadline&&t.deadline<=Date.now());flowers.move(s!,flowers.automatic(s!))
+     check(t.deadline&&t.deadline<=Date.now());if(t.yut)yut.move(t.yut,yut.auto(t.yut),n=>randomInt(n));else flowers.move(t.flower!,flowers.automatic(t.flower!))
    }else{
      check(b.action==="pick"&&i===s!.actor&&b.rev===s!.rev&&t.deadline!>Date.now()&&!player.left);
-     flowers.move(s!,b)
+     if(t.yut)yut.move(t.yut,b,n=>randomInt(n));else flowers.move(t.flower!,b)
    }
+ }
+ if(t.yut){
+   const r=t.yut;
+   if(r.stage==="end"){
+     t.phase="end";t.log=r.events;t.deadline=Date.now()+15000;
+     t.players.forEach((p,j)=>{p.won=r.winner===j;p.label=yut.done(r.players[j]!)+"/4 완주 · "+r.players[j]!.captures+"개 잡기"})
+   }else t.deadline=Date.now()+(t.players[r.actor]!.left?700:20000);
+   return
  }
  const f=t.flower!;
  if(f.stage==="end"){
@@ -418,7 +428,7 @@ export async function advanceRoom(tx:any,id:string){
  if(!t.deadline||t.deadline>Date.now())return;
  if(t.phase==="wait"){
    const [paused]=await tx`select value from arena_options where key in ('emergency',${"pause"+t.game}) and value='1' limit 1`;
-   if(paused?.value==="1"||readySeats(t).length<(t.game>=3?limits[t.game]!:2)){
+   if(paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
      t.deadline=0;for(const p of t.players)p.ready=false;
      await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;
      return t.game;

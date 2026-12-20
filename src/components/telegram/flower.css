@@ -4,8 +4,7 @@
 @media(min-width:730px){
  .aa.ar .aa-lobby .aa-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
  .aa.ar .aa-grid .ar-card{grid-column:span 2}
- .aa.ar .aa-grid .ar-card:nth-child(n+4){grid-column:span 3}
- .aa.ar .ar-card:nth-child(n+4) .aa-tile{aspect-ratio:2.8}
+
 }
 .aa.ar.flower-mode .aa-inner{max-width:960px;width:100%}
 .aa.ar .fw{color:#182c39;overflow-wrap:anywhere;font-size:14px;--card:clamp(39px,7vw,69px)}

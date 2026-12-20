@@ -23,7 +23,7 @@ const games = [
   {name:"섯다", en:"SEOTDA", hint:"2장 · 3장 섯다"},
   {name:"도리짓고땡", en:"DORI", hint:"세 장의 합을 10, 20, 30으로 맞추세요"},
   {name:"바둑이", en:"BADUGI", hint:"아침 · 점심 · 저녁, 세 번의 교환"},
-  {name:"맞고",en:"MATGO",hint:"2인 · 7점"}, {name:"고스톱",en:"GOSTOP",hint:"3인 · 3점"}
+  {name:"맞고",en:"MATGO",hint:"2인 · 7점"}, {name:"고스톱",en:"GOSTOP",hint:"3인 · 3점"}, {name:"윷놀이",en:"YUT",hint:"2~4인 · 말 4개"}
 ];
 function deal(game:number,count=3){
   const n=[count,5,4][game]!;
@@ -186,7 +186,7 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
       <div className="aa-grid">
       {games.map((g,i)=><article key={g.en} className="ar-card">
       <a className="aa-tile" href={"#"+g.en.toLowerCase()} aria-label={g.name+" 연습하기"}>
-        {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" data-host={i} style={{backgroundPositionX:(i>=3?(i-3)*100:i*50)+"%"}} aria-hidden="true"/>}
+        {opt["dealer"+i]?<img className="aa-photo custom" src={opt["dealer"+i]} referrerPolicy="no-referrer" alt=""/>:<span className="aa-photo" data-host={i} style={{backgroundPositionX:(i===5?50:i>=3?(i-3)*100:i*50)+"%"}} aria-hidden="true"/>}
         <small>{g.en}</small><h2>{g.name}</h2>
         <span className="ar-status"><UsersRound size={14}/>{(opt.emergency==="1"||opt["pause"+i]==="1")?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
       </a>
@@ -198,7 +198,7 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       {game<3&&<Tools game={game}/>}
       {rooms&&(opt.emergency==="1"||opt["pause"+game]==="1")&&<p>점검 중입니다. 진행 중인 판은 마칠 수 있어요.</p>}
-      {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>{game<3?"2~":""}{limits[game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
+      {rooms&&!signedIn&&<div className="aa-box ar-locked"><UsersRound/><h2>{current?.name} 함께하기</h2><p>{game<3||game===5?"2~":""}{limits[game]}명 · {location.hash.split("/")[2]?"초대받은 방에 입장하려면 로그인하세요.":"로그인 후 방을 만들거나 친구의 방에 입장하세요."}</p><button className="aa-go" onClick={toggleAccount}>로그인 · 회원가입</button></div>}
       {game>=3?(!rooms||signedIn?<Flower ads={opt} key={game+":"+rooms} game={game} online={rooms} paused={opt.emergency==="1"||opt["pause"+game]==="1"}/>:null):rooms?signedIn?<><WebTables ads={opt} paused={opt.emergency==="1"||opt["pause"+game]==="1"} key={game} game={game} dealer={opt["dealer"+game]}/></>:null:game<=1?<PracticeSeotda key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>:<Practice key={game} game={game} guest={!signedIn} dealer={opt["dealer"+game]}/>}</>}
     {["board","events","rank"].includes(page)&&<>{page!=="rank"&&<Sponsors options={opt} compact main/>}<Sponsors options={opt} compact/></>}
     <footer><Sections active={active}/></footer>
