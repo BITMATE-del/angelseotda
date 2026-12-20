@@ -1,6 +1,6 @@
 import {doriGrade} from "../game/dori/doriRooms";
 import {begin,play,info,visible} from "../game/arenaSeotda";
-import {emptySeatNumbers} from "../game/seatOrder";
+import {emptySeatNumbers,ROOM_LIMITS as limits} from "../game/seatOrder";
 import {split} from "./referrals.server";
 import {lounge} from "./lounge.server";
 import {startTronGridMonitor} from "./trongrid.server";
@@ -17,7 +17,6 @@ type Player={watching?:boolean,left?:boolean,pos?:number,ready?:boolean,away?:bo
 type Table={points?:boolean,grade?:string,s?:any,dealer?:number,trialVersion?:1|2,trial?:ReturnType<typeof trialFee>,secret?:string,deadline?:number,privateRoom?:boolean,log?:string[],title:string,game:number,n:number,phase:"wait"|"play"|"end",step:number,turn:string,players:Player[],deck:string[]};
 type User={id:string,nickname:string};
 const seat=(u:User):Player=>({id:u.id,name:u.nickname,portrait:(u as any).portrait??"♠",hand:[],pick:null,label:"",won:false});
-const limits=[5,4,5];
 // Preserve occupied legacy seats until the hand ends, then move seat 6 into a vacancy.
 function capacity(t:Table){
  const limit=limits[t.game]!;
@@ -407,5 +406,6 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
+
 
 

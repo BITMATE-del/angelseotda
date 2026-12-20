@@ -6,7 +6,10 @@
  * 참조 구현이며, 게임 코어(카드/베팅/정산)에는 관여하지 않는다.
  */
 
-/** 방 좌석번호는 1부터 시작한다 (0번 좌석은 존재하지 않는다) */
+/** 섯다(2장·3장), 도리짓고땡, 바둑이 순서 */
+export const ROOM_LIMITS = [5, 4, 5] as const;
+
+/** 방 좌석번호는 1부터 시작한다. */
 export const FIRST_SEAT_NUMBER = 1;
 
 /** 좌석번호 유효성 — 1..maxPlayers */
@@ -52,3 +55,4 @@ export function seatOrderFrom(dealerSeat: number, occupied: readonly number[]) {
     (a, b) => ((a - dealerSeat + 100) % 100) - ((b - dealerSeat + 100) % 100),
   );
 }
+

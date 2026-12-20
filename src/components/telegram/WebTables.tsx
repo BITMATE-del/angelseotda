@@ -1,3 +1,4 @@
+import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {doriGrade,DORI_GRADES} from "@/lib/game/dori/doriRooms";
 import {TableChat,type TableMessage} from "./TableChat";
 import {Felt,Decision} from "./Felt";
@@ -186,7 +187,7 @@ export function WebTables({game,dealer,paused}:{game:number;dealer?:string;pause
     {watching.phase==="end"&&<Replay players={watching.players} log={watching.log}/>}<button onClick={()=>observe("")}>닫기</button></div>}
   {(error||connection)&&<p role="alert">{connection||error}</p>}
   {!rooms?<p>대기방 조회 중…</p>:!room&&paused?<div className="aa-box" role="status"><h2>대전 점검 중</h2><p>새 대전은 잠시 쉬어 갑니다. 점검이 끝나면 방 목록이 자동으로 열립니다.</p><a href="#games">게임 라운지로</a></div>:!room?<><button className="aa-go" disabled={!quick||busy} onClick={()=>quick&&join(quick)}>{quick?"빠른 입장":"현재 빈 공개방이 없어요"}</button>
-    <details className="aa-box" open={!rooms.length}><summary>새 방 만들기 · 최대 {game===1?4:5}명</summary>
+    <details className="aa-box" open={!rooms.length}><summary>새 방 만들기 · 최대 {limits[game]}명</summary>
     <div className="aa-tabs">{[false,true].map(v=><button key={String(v)} aria-pressed={v===points} onClick={()=>{modePoints(v);if(["엔젤 연습방","엔젤 포인트전"].includes(title))name(v?"엔젤 포인트전":"엔젤 연습방")}}>{v?"포인트전":"연습방"}</button>)}</div>
     <label>방 이름<input value={title} onChange={e=>name(e.target.value)} maxLength={30}/></label>
     {game===0&&<div className="aa-tabs">{[2,3].map(x=><button key={x} aria-pressed={n===x} onClick={()=>mode(x)}>{x}장 섯다</button>)}</div>}
@@ -244,5 +245,6 @@ export function WebTables({game,dealer,paused}:{game:number;dealer?:string;pause
     <p>{room?.points?"이번 판에 사용한 게임 포인트만 정산합니다.":room?"포인트 차감 없는 연습방입니다.":"포인트전에서만 게임 포인트가 변동됩니다."} 2시간 동안 진행이 없으면 자동 종료됩니다.</p>
   </section>
 }
+
 
 

@@ -1,3 +1,4 @@
+import {ROOM_LIMITS as limits} from "@/lib/game/seatOrder";
 import {DealerPortrait} from "./DealerPortrait";
 import {useState} from "react";
 import {ArrowUpRight,Check,ChevronRight,Gamepad2,Link2,Send,UsersRound,Trophy,ChartNoAxesColumn,History,UserRoundPlus,DoorOpen,MessagesSquare} from "lucide-react";
@@ -5,7 +6,6 @@ import {ArenaArt} from "./ArenaArt";
 import "./guest.css";
 
 const names=["섯다","도리짓고땡","바둑이"],slugs=["seotda","dori","badugi"];
-const limits=[6,4,3];
 type Round={game:number,result:number,label:string};
 function records():Round[]{
  try{const list=JSON.parse(sessionStorage.getItem("arenaPracticeLog")||"[]");return Array.isArray(list)?list.filter(x=>x&&names[x.game]&&typeof x.label==="string").slice(0,30):[]}catch{return []}
@@ -76,3 +76,4 @@ export function GuestHub({page,login,signup,last,options,signed=false}:{page:str
  {guide.map(([Icon,title,body]:any)=><div className="gh-step" key={title}><i><Icon size={21}/></i><div><b>{title}</b><p>{body}</p></div></div>)}
  </section></div></div>
 }
+
