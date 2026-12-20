@@ -29,7 +29,8 @@ export function sound(kind="tap"){
    src.connect(filter).connect(ctx.destination);src.start();
  }catch{}
 }
-export function Tools({game}:{game:number}){
+export function Tools({game,userId}:{game:number;userId?:string}){
+ useEffect(()=>{if(userId)bindProfile(userId)},[userId]);
  const [on,set]=useState(false),[rules,toggle]=useState(false);
  const [full,wide]=useState(false),[settings,open]=useState(false);
  const [choice,change]=useState<Record<string,boolean>>({});

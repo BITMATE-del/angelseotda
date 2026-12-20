@@ -45,6 +45,13 @@ try{
   await page.locator("select[aria-label='운영 메뉴']").evaluate(el=>{el.value="일일 보고서";el.dispatchEvent(new Event("change",{bubbles:true}))});
   await page.getByText("현재 원장 대조").waitFor();await fits();
   await page.setViewportSize({width:844,height:390});await fits();
+  await page.goto("https://ops.test/?qa#replay");
+  await click("처음부터 재생");await click("일시정지");
+  await click("결과 보기");await page.getByText("본인",{exact:false}).waitFor();
+  await click("소리·화면");await click("애니메이션 켜짐");
+  assert(await page.evaluate(()=>document.documentElement.classList.contains("arena-lite")));
+  await fits();assert.deepEqual(errors,[]);
+  console.log("PASS replay and animation preferences",width);
   await page.close();
  }
 }finally{await browser.close()}

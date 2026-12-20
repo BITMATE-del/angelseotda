@@ -317,6 +317,7 @@
 @keyframes arenaDrift{from{opacity:0;transform:translateY(-13px);filter:blur(4px)}}
 @keyframes arenaBurst{0%{opacity:0;transform:translateY(-10px)}25%{opacity:1}100%{opacity:0;transform:translateY(clamp(-135px,-10cqw,-52px)) scale(.4)}}
 @keyframes arenaCue{0%{opacity:0;transform:scaleX(.7)}14%,75%{opacity:1;transform:scaleX(1)}100%{opacity:0}}
+@keyframes arenaPalm{from{opacity:.2;scale:.83;translate:0 -9px}to{opacity:1;scale:1;translate:0 0}}
 @keyframes arenaDeal{from{opacity:.1;translate:0 -12px;rotate:-7deg}}
 @keyframes arenaTurn{from{box-shadow:0 0 0 3px #ffe0a3,0 0 24px #ffd445}}
 @keyframes arenaFlip{from{opacity:0;transform:perspective(280px) rotateY(90deg)}}
@@ -330,7 +331,12 @@
  .aa.ar .felt .seat-action,.aa.ar .seat-table .room-caption span{animation:arenaDrift .22s both}
  .aa.ar .felt[data-state=play] .pot-amount,.aa.ar .felt[data-urgent=true] time{animation:arenaGold .4s ease-out}
  .aa.ar .felt[data-state=play] .lit .bust{animation:arenaTurn 1s ease-in-out infinite alternate}
- .aa.ar .felt[data-state=play] .handstrip>*,.aa.ar .seat-table .mycards button>.aa-face{animation:arenaDeal .22s ease-out}
+ .aa.ar .felt[data-state=play] .handstrip>*{animation:arenaDeal .22s ease-out}
+ .aa.ar .seat-table .mycards button>.aa-face{animation:arenaPalm .24s cubic-bezier(.22,.8,.25,1) backwards}
+ .aa.ar .seat-table .mycards button:nth-child(2)>.aa-face{animation-delay:40ms}
+ .aa.ar .seat-table .mycards button:nth-child(3)>.aa-face{animation-delay:80ms}
+ .aa.ar .seat-table .mycards button:nth-child(4)>.aa-face{animation-delay:120ms}
+ .aa.ar .seat-table .mycards button:nth-child(5)>.aa-face{animation-delay:160ms}
  .aa.ar .felt[data-state=end] .handstrip>*{animation:arenaFlip .33s ease-out backwards}
  .aa.ar .felt .handstrip>:nth-child(2){animation-delay:45ms}
  .aa.ar .felt .handstrip>:nth-child(3){animation-delay:90ms}
@@ -409,3 +415,4 @@
  .aa.ar .aa-inner:has(.decision)>.at-tools{flex-wrap:nowrap;overflow-x:auto}
  .aa.ar .aa-inner:has(.decision)>.at-tools button{white-space:nowrap;min-height:32px}
 }
+

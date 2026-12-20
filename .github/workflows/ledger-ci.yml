@@ -48,7 +48,9 @@ jobs:
           import {createRoot} from "react-dom/client";
           import "./src/components/telegram/arena.css";
           import {WebAdmin} from "./src/components/telegram/WebTables";
-          createRoot(document.getElementById("app")!).render(<WebAdmin/>);
+          import {Replay,Tools} from "./src/components/telegram/PlayTools";
+          const replay=<main className="aa ar"><Tools game={4}/><Replay players={[{name:"본인",won:true,hand:[],label:"승리"}]} log={["패 분배","대전 종료"]}/></main>;
+          createRoot(document.getElementById("app")!).render(location.hash==="#replay"?replay:<WebAdmin/>);
           EOF
           bun build ops.tsx --outdir .qa-ui --target browser --external '/brand/*' --external '/fonts/*' --external 'https://*' --define 'process.env.NODE_ENV="production"'
           cp scripts/ops-browser.mjs .qa-ui/check.mjs
