@@ -151,7 +151,7 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
         <b>{["섯다","도리짓고땡","바둑이"][e.game]} · {Number(e.received)-Number(e.spent)>=0?"+":""}{fmt(Number(e.received)-Number(e.spent))}P</b>
         <time>{stamp(e.at)}</time></div>
         <span>투입 {fmt(e.spent)}P · 수령 {fmt(e.received)}P · 정산 후 {fmt(e.remaining)}P</span>
-      </div>)}</div></details>
+      </div>)}</div></details>}
     {!!data.archived?.length&&<details><summary>이전 게임 기록 · 사용 종료</summary>
     <p>무료 지급분과 이전 승패 기록은 보유잔액에 포함되지 않습니다. 최근 30건까지 표시합니다.</p>
     <div className="af-list">{data.archived.map((r:any,i:number)=><div key={i}><div><b>{r.game==null?"기존 지급":["섯다","도리짓고땡","바둑이"][r.game]}</b><time>{stamp(r.at)}</time></div><span>{fmt((Number(r.received)-Number(r.spent))/1000)} P · 당시 {fmt(Number(r.remaining)/1000)} P</span></div>)}</div></details>}
