@@ -208,7 +208,7 @@ export async function lounge(sql:any,u:any,b:any){
          }else if(key==="moderator"){
            await tx`update angel_auth_sessions set revoked_at=now() where account_id=${other} and revoked_at is null`;
            before=o?"1":"0";
-           if(value==="1")await tx`insert into arena_operators(account_id,role) values(${other},'moderator') on conflict do nothing`;
+           if(value==="1")await tx`insert into arena_operators(account_id,role,scope) values(${other},'moderator','support') on conflict do nothing`;
            else await tx`delete from arena_operators where account_id=${other} and role='moderator'`;
          }else{
            await tx`insert into arena_people(id) values(${other}) on conflict do nothing`;

@@ -4,6 +4,8 @@ import {randomUUID as uuid, randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import postgres from "postgres";
+import {securityAction,webLogin,getRailwaySession,otpValue,ANGEL_SESSION_COOKIE} from "../src/lib/railway/session.server";
+import {scryptSync} from "node:crypto";
 import {installInsights,report} from "../src/lib/railway/insights.server";
 import {operations,installOperations} from "../src/lib/railway/operations.server";
 import {advanceRoom,arena} from "../src/lib/railway/arena.server";
@@ -33,12 +35,12 @@ if(mode==="recover"){
 }
 try{
  const ddl=readFileSync("scripts/prepare-production.ts","utf8");
- for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores","arena_events","angel_auth_sessions","arena_people","arena_cases","arena_links","arena_funding_withdrawals"]){
+ for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores","arena_events","angel_auth_sessions","arena_people","arena_cases","arena_links","arena_funding_withdrawals","arena_security","angel_wallets"]){
    const statement=ddl.split("\x60").find(s=>s.startsWith("create table if not exists "+(name==="arena_web_tables"?"public.":"")+name+"("));
    assert(statement&&!statement.includes("$"));
    await db.unsafe(statement);
  }
- await db`alter table angel_accounts add column web_login text`;
+ await db`alter table angel_accounts add column web_login text,add column web_digest text,alter column telegram_id drop not null`;
  await db`create table arena_operators(account_id uuid primary key,role text not null)`;
  await installOperations(db);
  await installInsights(db);await installInsights(db);
@@ -173,6 +175,22 @@ try{
  await db`update arena_funding_balances set points=points+1 where member=${a}`;
  assert.equal((await report(db,owner)).balances.length,1);
  await db`update arena_funding_balances set points=points-1 where member=${a}`;
+ const password=randomBytes(16).toString("hex"),salt=uuid();
+ const digest=salt+":"+scryptSync(password,salt,64,{N:32768,r:8,p:3,maxmem:67108864}).toString("hex");
+ await db`update angel_accounts set web_login='owner',telegram_id=null,web_digest=${digest} where id=${owner}`;
+ await db`insert into angel_wallets(account_id) values(${owner})`;
+ const payload={login:"owner",password,operatorLogin:true,action:"login"};
+ const req=new Request("https://test.invalid");
+ const auth=await webLogin(req,payload,db);
+ assert(!auth.account.verifiedStaff);
+ const signed=new Request(req,{headers:{cookie:ANGEL_SESSION_COOKIE+"="+auth.token}});
+ await securityAction(signed,{action:"otpStart",current:password},db);
+ const [record]=await db`select enrolling from arena_security where member=${owner}`;
+ const otp=otpValue(String(record!.enrolling),Math.floor(Date.now()/30000));
+ await securityAction(signed,{action:"otpConfirm",current:password,otp},db);
+ assert((await getRailwaySession(auth.token,db))?.verifiedStaff);
+ await assert.rejects(webLogin(req,{...payload,otp},db),/OTP/);
+ console.log("PASS OTP enrollment and reuse denied");
  console.log("PASS report, ad deduplication, balance drift detected");
 }finally{await db.end()}
 

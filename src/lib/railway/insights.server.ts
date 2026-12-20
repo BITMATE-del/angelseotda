@@ -50,7 +50,7 @@ export async function report(sql:any,id:string,yesterday=false){
  if(op?.role!=="owner")throw Error("FORBIDDEN");
  const date=new Date(Date.now()+32400000-(yesterday?86400000:0)).toISOString().slice(0,10);
  const start=date+"T00:00:00+09:00",end=new Date(Date.parse(start)+86400000).toISOString();
- const [[summary],games,ads,pairs,alerts,balances,broken]=await Promise.all([
+ const [[summary],games,ads,pairs,alerts,balances,[broken]]=await Promise.all([
  sql`select (select count(*) from angel_accounts where created_at>=${start} and created_at<${end}) joined,
  (select count(distinct actor) from arena_events where action='login' and at>=${start} and at<${end}) logins,
  (select count(*) from arena_cases where answered_at>=${start} and answered_at<${end}) resolved,

@@ -53,4 +53,11 @@ jobs:
           bun build ops.tsx --outdir .qa-ui --target browser --external '/brand/*' --external '/fonts/*' --external 'https://*' --define 'process.env.NODE_ENV="production"'
           cp scripts/ops-browser.mjs .qa-ui/check.mjs
           node .qa-ui/check.mjs
+      - name: Full tables in landscape and portrait
+        run: |
+          mkdir "$RUNNER_TEMP/tables"
+          cp src/components/telegram/{arena.css,felt.css,Felt.tsx} scripts/mobile-check.cjs "$RUNNER_TEMP/tables/"
+          cd "$RUNNER_TEMP/tables"
+          npm install --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node mobile-check.cjs
 
