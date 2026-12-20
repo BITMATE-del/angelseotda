@@ -184,7 +184,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  <a href="#me/profile" aria-label="프로필 설정"><Settings size={19}/></a>
  </div>
  {badges.includes(bestTitle)&&<div className="mp-title"><Medal size={16}/>{bestTitle}</div>}
- <a className="mp-credit" href="#me/wallet"><span>게임 포인트</span><b>{balance==null?"—":Number(balance).toLocaleString("ko-KR")+" P"}</b><ChevronRight size={16}/></a>
+ <a className="mp-credit" href="#me/wallet"><span>보유잔액</span><b>{balance==null?"—":Number(balance).toLocaleString("ko-KR")+" P"}</b><ChevronRight size={16}/></a>
  <div className="mp-menu" role="navigation" aria-label="마이페이지 메뉴">
  {memberMenu.map(([key,label,Icon])=><a key={key} href={key?"#me/"+key:"#me"} aria-current={tab===key?"page":undefined}><Icon size={20}/>{label}</a>)}
  </div>
@@ -213,7 +213,7 @@ export function Member({page,user,section="",balance,logout}:{page:string,user:a
  <p>누적 모의 수수료 (전체 기간 합산) {stats.reduce((s:number,r:any)=>s+Number(r.burden??0),0).toLocaleString()}P · 본인 단독 승리 기준, 실제 차감 없음</p>
 </section></>)}
  {tab!==""&&<div className="mp-heading"><h2>{current[1]}</h2><a href="#me">내 전적</a></div>}
- {tab==="wallet"&&<><p>게임 포인트는 보유잔액에 포함되지 않아요.</p><FundingPanel/></>}
+ {tab==="wallet"&&<FundingPanel/>}
  {tab==="referrals"&&<Referrals/>}
  <div hidden={tab!=="profile"} className="mp-card">
   <h3>프로필 편집</h3>

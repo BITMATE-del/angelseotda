@@ -112,9 +112,9 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
   const [index,rotate]=useState(0);
   const [alert,announce]=useState("");
   useEffect(()=>{
-    const sync=(e:any)=>{if(Number.isFinite(e.detail))load((old:any)=>old.playBalance===e.detail?old:{...old,playBalance:e.detail})};
-    window.addEventListener("playBalance",sync);
-    return()=>window.removeEventListener("playBalance",sync);
+    const sync=(e:any)=>{if(Number.isFinite(e.detail))load((old:any)=>old.fundingBalance===e.detail?old:{...old,fundingBalance:e.detail})};
+    window.addEventListener("fundingBalance",sync);
+    return()=>window.removeEventListener("fundingBalance",sync);
   },[]);
   const opt=lobby.options;
   const online=lobby.counts.reduce((n:number,r:any)=>n+r.n,0);
@@ -171,10 +171,10 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
   const active=page||(game!==null||hashGames?"games":"");
   const current=game===null?null:games[game];
   return <main className={game!==null&&game>=3?"aa ar flower-mode":"aa ar"} data-game={game??"home"} onClickCapture={e=>{if((e.target as Element).closest("button,a"))sound()}}><div className={game===null&&(!page||page==="me")?"aa-inner aa-lobby":"aa-inner"}>
-    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{Number(lobby.playBalance??0).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
+    <header><a href="/" aria-label="엔젤아레나 홈">{opt.logo?<img src={opt.logo} className="at-logo" alt="ANGEL ARENA" referrerPolicy="no-referrer"/>:<strong><svg width="38" height="32" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 31 22 5l12 26-12-6zM3 9l11 4-2 4-7-3m3 5 3 1M41 9l-11 4 2 4 7-3m-3 5-3 1M22 15l2 5-2 2-2-2Z"/></svg>ANGEL <em>ARENA</em></strong>}</a><div className="ar-nav"><Sections active={active}/></div><div className="at-user">{user&&<span>{lobby.fundingBalance==null?"—":Number(lobby.fundingBalance).toLocaleString("ko-KR")} P</span>}<button className="aa-login" onClick={toggleAccount}>{user?.photo?<img className="at-profile" src={user.photo} alt=""/>:user?<UserRound size={16}/>:<LogIn size={16}/>}<span>{identity}</span></button></div></header>
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.playBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
+    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.fundingBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
        <ArenaArt/>
        <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
        <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>

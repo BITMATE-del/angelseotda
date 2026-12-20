@@ -39,6 +39,8 @@ try{
      await webLogin(request,{login,password:password+"X",action:"login"},db).then(()=>{throw Error("PASSWORD")},e=>check(e.message==="DENIED"));
      members.push(next.account);
      stage="wallet";
+     check((await arena(next.account,{action:"fundingStatus"},db)).balance===0);
+     check((await arena(next.account,{action:"lobby"},db)).fundingBalance===0);
      check(Number((await getOwnRailwayWallet(first.account.id,db)).balance)===0);
    }
    const [a,b]=members;
@@ -126,14 +128,16 @@ try{
    }
 
    for(const member of members){
-     check((await arena(member,{action:"freeCredits",game:0},db)).claimed);
-     check(!(await arena(member,{action:"freeCredits",game:0},db)).claimed);
+     await arena(member,{action:"freeCredits",game:0},db).then(()=>{throw Error("GRANT")},e=>check(e.message==="STALE"));
+     await arena(member,{action:"create",game:0,title:"QA",points:true},db).then(()=>{throw Error("CREDITS")},e=>check(e.message==="STALE"));
+     const wallet=await arena(member,{action:"fundingStatus"},db);
+     check((await arena(member,{action:"list",game:0},db)).credits.balance===wallet.balance);
    }
-   for(const points of [false,true])for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
+   for(const [game,n] of [[0,2],[0,3],[1,5],[2,4]]){
      let id,turn;
      async function run(u,action,extra={}){
-       stage=(points?"points_":"practice_")+game+"_"+n+"_"+action;
-       const r=await arena(u,{action,game,id,turn,n,title:"QA",points,acceptLimit:game===0?11000:game===1?100000:1000,...extra},db);
+       stage="practice_"+game+"_"+n+"_"+action;
+       const r=await arena(u,{action,game,id,turn,n,title:"QA",...extra},db);
        if(r.turn)turn=r.turn;
        return r;
      }
@@ -141,9 +145,8 @@ try{
      check((await run(b,"list")).rooms.some(r=>r.id===id));
      await run(b,"join");
      await run(a,"start").then(()=>{throw Error("READY")},e=>check(e.message==="STALE"));
-     if(points)await run(b,"ready",{acceptLimit:0}).then(()=>{throw Error("LIMIT")},e=>check(e.message==="STALE"));
      await run(b,"ready");
-     if(!points&&game===0&&n===2){
+     if(game===0&&n===2){
        await run(a,"say",{body:"hello"});check((await run(b,"list")).messages.length===1);
        await arena(b,{action:"link",other:a.id,kind:"block"},db);
        check((await run(b,"list")).messages.length===0);
@@ -154,7 +157,7 @@ try{
      let r=(await run(a,"list")).rooms.find(x=>x.id===id);turn=r.turn;
      check(r.phase==="play");
      await arena(a,{action:"manage",key:"close",other:id},db).then(()=>{throw Error("ACTIVE_CLOSE")},e=>check(e.message==="STALE"));
-     check((await run(a,"list")).credits.held===(points?r.limit:0));
+     check((await run(a,"list")).credits.balance===(await arena(a,{action:"fundingStatus"},db)).balance);
      if(game<=1){
        for(let i=0;r.phase==="play"&&i<80;i++){
          if(r.flow.stage==="gusa"){
@@ -186,25 +189,15 @@ try{
      await advanceRoom(tx,id);
      check((await run(b,"list")).rooms.find(x=>x.id===id).phase==="end");
      const logs=await tx`select * from arena_play_log where turn=${r.turn}`;
-     check(logs.length===(points?2:0));
-     if(points){
-       check(logs.reduce((s,x)=>s+Number(x.spent),0)===r.trial.pot*1000);
-       check(logs.reduce((s,x)=>s+Number(x.received),0)===r.trial.net*1000);
-       check(logs.reduce((s,x)=>s+Number(x.fee),0)===r.trial.fee*1000);
-       for(const member of members){
-         const credits=(await run(member,"list")).credits;
-         check(!credits.held&&credits.balance===Number(logs.find(x=>x.member===member.id).remaining)/1000);
-         check(Number((await getOwnRailwayWallet(member.id,db)).balance)===0);
-       }
-     }
+     check(logs.length===0);
      await due(id);
      check((await run(a,"list")).rooms.find(x=>x.id===id).phase==="wait");
      check((await run(a,"leave")).players[0].name===b.nickname);
      await run(b,"leave");
    }
-   console.log("PLAY_CREDITS_SETTLED_ALL_GAMES");
+   console.log("RETIRED_CREDITS_BLOCKED_PRACTICE_OK");
    stage="history";
-   check((await arena(a,{action:"history"},db)).matches.length===8);
+   check((await arena(a,{action:"history"},db)).matches.length===4);
    check((await arena(b,{action:"rank",period:"month",game:-1},db)).rows.length>0);
    stage="extra";
    check((await arena(a,{action:"history"},db)).active===1);

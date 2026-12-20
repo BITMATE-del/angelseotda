@@ -206,13 +206,14 @@ export async function arena(u:User,b:any,sql=database()){
    return {summary,tables:tables.map(({seated,...row})=>({...row,names:seated.map((p:Player)=>p.name)}))};
  }
  const game=b.game;
+ check(b.action!=="freeCredits"&&!(b.action==="create"&&b.points));
  check(Number.isInteger(game)&&game>=0&&game<limits.length);
  if(b.action==="list"){
    const invited=typeof b.invite==="string"&&/^[0-9a-f-]{36}$/.test(b.invite)?b.invite:"";
    const rows=await sql`select id,state from public.arena_web_tables where game=${game} and (touched>now()-interval '2 hours' or state->>'phase'='play')
      and (coalesce(state->>'privateRoom','false')<>'true' or id::text=${invited} or state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb)
      order by (state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb) desc,(id::text=${invited}) desc,touched desc limit 60`;
-   const rooms=rows.map(r=>view(r['id'],r['state'],u));
+   const rooms=rows.map(r=>view(r['id'],r['state'],u)).filter(r=>!r.points||r.mine);
    const mine=rooms.find(r=>r.mine);
    if(mine){
      const seats=await sql`select id,seen>now()-interval '120 seconds' as present from arena_people
@@ -223,10 +224,9 @@ export async function arena(u:User,b:any,sql=database()){
     from arena_messages m join angel_accounts a on a.id=m.actor left join arena_people p on p.id=m.actor
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
     order by m.id desc limit 40`).reverse():[];
-   const [account]=await sql`select c.units,h.units as held,c.claimed=(now() at time zone 'Asia/Seoul')::date as today
-     from arena_play_credits c left join arena_play_holds h using(member) where c.member=${u.id}`;
-   const recent=await sql`select game,at,spent,received,fee,remaining from arena_play_log where member=${u.id} order by at desc limit 10`;
-   return {rooms,messages,now:Date.now(),credits:{balance:Number(account?.units??0)/1000,held:Number(account?.held??0)/1000,today:!!account?.today,recent}};
+   const [account]=await sql`select points,reserved from arena_funding_balances where member=${u.id}`;
+   const balance=Number(account?.points??0),held=Number(account?.reserved??0);
+   return {rooms,messages,now:Date.now(),credits:{balance,held,available:balance-held}};
  }
  if(["join","create"].includes(b.action)){
    const [paused]=await sql`select value from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
@@ -236,13 +236,6 @@ export async function arena(u:User,b:any,sql=database()){
    const [user]=await tx`select id from public.angel_accounts where id=${u.id} and status='ACTIVE' for update`;
    check(user);
    await tx`delete from public.arena_web_tables where touched<=now()-interval '2 hours' and state->>'phase'<>'play'`;
-   if(b.action==="freeCredits"){
-     const [grant]=await tx`insert into arena_play_credits(member,units,claimed) values(${u.id},800000000,(now() at time zone 'Asia/Seoul')::date)
-       on conflict(member) do update set units=arena_play_credits.units+excluded.units,claimed=excluded.claimed
-       where arena_play_credits.claimed is distinct from excluded.claimed returning units`;
-     if(grant)await tx`insert into arena_play_log(member,turn,spent,received,fee,remaining) values(${u.id},${randomUUID()},0,800000000,0,${grant.units})`;
-     return {claimed:!!grant};
-   }
    if(b.action==="create"||b.action==="join"){
      const [other]=await tx`select id from public.arena_web_tables where game=${game} and state->'players' @> ${JSON.stringify([{id:u.id}])}::text::jsonb limit 1`;
      if(other&&(b.action==="create"||other['id']!==b.id))throw Error("SEATED");
@@ -252,7 +245,7 @@ export async function arena(u:User,b:any,sql=database()){
      const t:Table={game,title:b.title.trim(),n:game===0?(b.n===2?2:3):game===1?5:4,phase:"wait",step:0,turn:randomUUID(),deck:[],players:[{...seat(u),pos:1}]};
      if(game===1)t.grade=doriGrade(b.grade)?.id??"beginner";
      if(game>=3){check(!b.points);t.n=game===5?4:game===3?10:7}
-     t.points=b.points===true;
+     t.points=false;
      t.privateRoom=b.privateRoom===true;
      if(b.password){check(typeof b.password==="string"&&b.password.length>=4&&b.password.length<=32);
        const salt=randomBytes(16).toString("hex");t.secret=salt+":"+(await hash(b.password,salt,32) as Buffer).toString("hex");
@@ -265,6 +258,15 @@ export async function arena(u:User,b:any,sql=database()){
    check(row);
    const t:Table=row['state'];
    check(!["start","reset","transfer"].includes(b.action));
+   if(b.action==="practice"){
+     check(t.points&&t.phase==="wait"&&t.turn===b.turn&&t.players.some(x=>x.id===u.id&&!x.left));
+     t.points=false;
+     if(t.title==="엔젤 포인트전")t.title="엔젤 연습방";
+     reset(t);
+     await tx`update public.arena_web_tables set state=${JSON.stringify(t)}::text::jsonb,touched=now() where id=${b.id}`;
+     return view(b.id,t,u)
+   }
+   if(t.points)check(!["ready","join","seat"].includes(b.action));
    if(b.action!=="tick")check(!t.players.some(x=>x.id===u.id&&x.left));
    if(b.action==="join"&&t.secret&&!t.players.some(p=>p.id===u.id)){
      const [salt,digest]=t.secret.split(":");
@@ -279,14 +281,6 @@ export async function arena(u:User,b:any,sql=database()){
      const [pause]=await tx`select key from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
      if(pause)throw Error("MAINTENANCE");
    }
-   if(t.points&&b.action==="ready"){
-     check(t.turn===b.turn&&b.acceptLimit===limitUnits(t)/1000);
-     if(!t.players.find(p=>p.id===u.id)?.ready){
-       const [ok]=await tx`select member from arena_play_credits where member=${u.id} and units>=${limitUnits(t)}
-         and not exists(select 1 from arena_play_holds where member=${u.id})`;
-       check(ok);
-     }
-   }
    await applyChange(tx,t,u,b);
    return view(b.id,t,u);
  });
@@ -295,21 +289,7 @@ export async function arena(u:User,b:any,sql=database()){
 function limitUnits(t:Table){
  return 1000*(t.game===2?1000:t.game===1?doriGrade(t.grade)?.minPoints??100000:11000);
 }
-async function reservePlay(tx:any,t:Table,id:string){
- const seats=readySeats(t).sort((a,b)=>a.id.localeCompare(b.id));
- const units=limitUnits(t);
- for(const p of seats){
-   const [credit]=await tx`select units from arena_play_credits where member=${p.id} for update`;
-   const [other]=await tx`select member from arena_play_holds where member=${p.id}`;
-   if(!credit||Number(credit.units)<units||other){
-     for(const x of seats)x.ready=false;
-     t.deadline=0;
-     return false;
-   }
- }
- for(const p of seats)await tx`insert into arena_play_holds(member,room,units) values(${p.id},${id},${units})`;
- return true;
-}
+// Only rounds started before retirement can settle. This never writes to the funding ledger.
 async function settlePlay(tx:any,t:Table,id:string,players:Player[]){
  const winners=players.filter(p=>p.won).sort((a,b)=>a.pos!-b.pos!);
  const pot=Math.round(t.trial!.pot*1000),fee=t.trial!.fee*1000,net=pot-fee;
@@ -391,10 +371,7 @@ export function flowerChange(t:Table,u:User,b:any){
 
 async function applyChange(tx:any,t:Table,u:User,b:any){
    const was=t.phase;
-   if(t.points&&b.action==="start"&&!await reservePlay(tx,t,b.id)){
-     await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${b.id}`;
-     return;
-   }
+   check(!(t.points&&["start","ready","seat","join"].includes(b.action)));
    if(t.game>=3)flowerChange(t,u,b);
    else if(b.action==="tick" &&!t.s){
      check(t.phase==="play"&&t.deadline&&Date.now()>=t.deadline&&b.turn===t.turn&&t.players.some(p=>p.id===u.id));
@@ -428,7 +405,7 @@ export async function advanceRoom(tx:any,id:string){
  if(!t.deadline||t.deadline>Date.now())return;
  if(t.phase==="wait"){
    const [paused]=await tx`select value from arena_options where key in ('emergency',${"pause"+t.game}) and value='1' limit 1`;
-   if(paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
+   if(t.points||paused?.value==="1"||readySeats(t).length<(t.game===5?t.players.length:t.game>=3?limits[t.game]!:2)){
      t.deadline=0;for(const p of t.players)p.ready=false;
      await tx`update arena_web_tables set state=${JSON.stringify(t)}::text::jsonb where id=${id}`;
      return t.game;

@@ -9,6 +9,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
  const id=user?.id;must(isUUID(id),"FORBIDDEN");
  if(b.action==="fundingStatus"){
   const [wallet]=await db`select points,reserved from arena_funding_balances where member=${id}`;
+  const archived=await db`select game,at,spent,received,remaining from arena_play_log where member=${id} order by at desc limit 30`;
   const deposits=await db`select tx_hash,amount_usdt,points,at from arena_funding_deposits where member=${id} order by at desc limit 30`;
   const withdrawals=await db`select id,points,status,created_at,reviewed_at from arena_funding_withdrawals where member=${id} order by created_at desc limit 30`;
   const [assigned]=await db`select address from arena_funding_addresses where member=${id}`;
@@ -17,7 +18,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   return {available:Number(wallet?.points??0)-Number(wallet?.reserved??0),
     balance:Number(wallet?.points??0),reserved:Number(wallet?.reserved??0),
     address:assigned?.address??null,rate:pointsPerUsdt(),depositRequests:requests,
-    deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
+    archived,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
  }
  if(b.action==="fundingWithdrawal"){
   must(validPoints(b.points));

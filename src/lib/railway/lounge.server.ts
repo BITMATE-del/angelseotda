@@ -21,8 +21,8 @@ export async function lounge(sql:any,u:any,b:any){
    ]);
    const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)&&(!slots.includes(r.key)||readSponsor(r.value,slots.indexOf(r.key)<6)?.active)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
-   const [credits]=id?await sql`select units from arena_play_credits where member=${id}`:[];
-   return {options,counts,authenticated:!!id,balance:u?.balance,playBalance:Number(credits?.units??0)/1000};
+   const [credits]=id?await sql`select points from arena_funding_balances where member=${id}`:[];
+   return {options,counts,authenticated:!!id,balance:u?.balance,fundingBalance:Number(credits?.points??0)};
  }
  requireOk(id,"FORBIDDEN");
  if(action==="partners"||action==="myPartner")return referrals(sql,id,b);
