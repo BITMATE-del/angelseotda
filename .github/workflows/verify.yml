@@ -27,7 +27,7 @@ jobs:
       # Build first so new file-based routes exist before strict TypeScript checks.
       - name: Production build and route generation
         run: bun run build
-      - name: Typecheck
-        run: bunx tsc --noEmit
       - name: Unit tests
         run: bun run test
+      - name: Typecheck
+        run: bunx tsc --noEmit

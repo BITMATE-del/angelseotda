@@ -45,6 +45,22 @@ try {
    if(!install?.verified || !(await tx`select 1 from pg_constraint where conrelid='public.arena_web_tables'::regclass and conname='arena_game_range_v3'`).length){
      await tx`alter table public.arena_web_tables drop constraint if exists arena_web_tables_game_check, drop constraint if exists arena_game_range_v2, drop constraint if exists arena_game_range_v3, add constraint arena_game_range_v3 check(game between 0 and 5)`;
    }
+   // Unified funding ledger: reservations are never a separate spendable balance.
+   await tx`create table if not exists arena_funding_game_holds(
+     member uuid primary key references angel_accounts(id),
+     room uuid not null references arena_web_tables(id) on delete cascade,
+     units bigint not null check(units>0))`;
+   await tx`create index if not exists arena_funding_game_room on arena_funding_game_holds(room)`;
+   await tx`create table if not exists arena_funding_game_rounds(
+     turn uuid primary key,room uuid not null,game int not null,
+     pot bigint not null check(pot>=0),fee bigint not null check(fee>=0 and fee<=pot),
+     settled_at timestamptz not null default now())`;
+   await tx`create table if not exists arena_funding_game_entries(
+     turn uuid not null references arena_funding_game_rounds(turn),
+     member uuid not null references angel_accounts(id),
+     spent bigint not null check(spent>=0),received bigint not null check(received>=0),
+     balance_after bigint not null check(balance_after>=0),primary key(turn,member))`;
+   await tx`create index if not exists arena_funding_game_member on arena_funding_game_entries(member,turn)`;
    // Non-transferable play credits in thousandths of a point, isolated from payment wallets.
    await tx`create table if not exists arena_play_credits(
      member uuid primary key references angel_accounts(id), units bigint not null default 0 check(units>=0), claimed date)`;
