@@ -27,7 +27,7 @@ test('unsafe inputs are rejected',()=> {
 
 test('large sample conserves points and charges no more than the whole-pot fee', () => {
   for (let n = 2; n <= 5; n++) {
-    for (let j = 0; j < 5000; j++) {
+    for (let j = 0; j < 25000; j++) {
       const contributions = Array.from({length:n},(_,i)=>((i+17)*(j+31)*137)%100001);
       const winner = j % n;
       const sample = contributions.map((contributed,i)=>({member:'member-'+i,contributed,winner:i===winner}));
