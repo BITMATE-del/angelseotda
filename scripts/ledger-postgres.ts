@@ -267,6 +267,9 @@ try{
    assert(sockets.every(s=>s.readyState===1));sockets.forEach(s=>s.close());times.sort((a,b)=>a-b);
    console.log("PASS BATCH",size,times.length,"p95ms",Math.ceil(times[Math.ceil(.95*times.length)-1]),"maxms",Math.ceil(times.at(-1)!));
  }
+ const started=performance.now();let batches=0;
+ const initial=process.memoryUsage().rss;
+ do{
  const startGames=performance.now();
  const rooms=await Promise.all(Array.from({length:100},async(_,k)=>{
    const seats=users.slice(k*5,k*5+5);
@@ -293,8 +296,12 @@ try{
    throw Error("timeout in table")
  }));
  const [total]=await db`select count(*)::int n,count(distinct turn)::int games from arena_scores where member in ${db(users.map(x=>x.id))}`;
- assert.equal(total.n,500);assert.equal(total.games,100);
+ batches++;
+ assert.equal(total.n,500*batches);assert.equal(total.games,100*batches);
+ await db`delete from arena_web_tables where id in ${db(rooms)}`;
  console.log("PASS TABLES",total.games,total.n,"maxTicks",Math.max(...complete),"elapsedMs",Math.round(performance.now()-startGames));
+ }while(performance.now()-started<180000);
+ console.log("PASS SOAK",batches,"batches",Math.round(performance.now()-started),"ms",initial,process.memoryUsage().rss);
  }finally{server.stop(true);await pool.end()}
 
 }finally{await db.end()}

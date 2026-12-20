@@ -37,6 +37,15 @@ try{
   console.log("PASS private profile",width);
   await click("차감");await page.getByPlaceholder("정수로 입력").fill('37001');
   await page.locator("textarea").fill("테스트");
+  if(width===360){
+   await page.setViewportSize({width,height:380});
+   await page.locator("textarea").focus();
+   await page.locator("textarea").scrollIntoViewIfNeeded();
+   await fits();await page.getByRole("button",{name:"내용 확인"}).scrollIntoViewIfNeeded();
+   assert(await page.getByRole("button",{name:"내용 확인"}).evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1));
+   await page.setViewportSize({width,height:840});
+   console.log("PASS keyboard viewport");
+  }
   assert(await page.getByRole("button",{name:"내용 확인"}).isDisabled());await fits();
   await click("지급");await page.getByPlaceholder("정수로 입력").fill("500");
   await page.locator("textarea").fill("테스트");await click("내용 확인");await click("지급 확정");
