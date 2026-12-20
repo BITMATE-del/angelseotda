@@ -278,6 +278,15 @@ export async function arena(u:User,b:any,sql=database()){
      check(!online&&t.players.some(x=>x.id===u.id));
    }
    if(b.action==="tick")check(t.phase==="play"&&t.players.some(p=>p.id===u.id&&!p.left&&!p.watching));
+   if(b.action==="ready"&&t.points&&t.wagerVersion===1){
+     check(b.turn===t.turn&&(t.phase==="wait"||t.phase==="end"));
+     const member=t.players.find(p=>p.id===u.id&&!p.left);
+     check(member);
+     // Funded readiness describes a desired state, so retries cannot reverse it.
+     const consent=b.acceptLimit===limitUnits(t)/1000;
+     check(consent||b.acceptLimit===undefined);
+     if(!!member.ready===consent)return view(b.id,t,u);
+   }
    if(b.action==="ready"&&!t.players.find(p=>p.id===u.id)?.ready){
      const [pause]=await tx`select key from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
      if(pause)throw Error("MAINTENANCE");

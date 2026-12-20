@@ -86,6 +86,8 @@ try{
  assert.equal(splits.length,1);assert.equal(splits[0]!.partner,p);assert.equal(Number(splits[0]!.cut),20);
  const balances=await db`select member,points,reserved from arena_funding_balances`;
  const amount=(id:string)=>Number(balances.find(x=>x.member===id)?.points??0);
+ assert.equal(balances.reduce((sum,row)=>sum+Number(row.points),0)+46,60000);
+ assert.equal((await db`select * from arena_scores`).length,2);
  assert.equal(amount(a),20934);assert.equal(amount(t.players[1].id),19000);assert.equal(amount(p),20);assert.equal(amount(q),0);
  assert(balances.every(x=>Number(x.reserved)===0));assert.equal((await db`select * from arena_funding_game_holds`).length,0);
  assert.equal((await db`select * from arena_funding_game_entries`).length,2);
