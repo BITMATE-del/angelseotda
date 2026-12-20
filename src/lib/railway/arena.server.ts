@@ -225,7 +225,7 @@ export async function arena(u:User,b:any,sql=database()){
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
     order by m.id desc limit 40`).reverse():[];
    const [account]=await sql`select points,reserved from arena_funding_balances where member=${u.id}`;
-   const balance=Number(account?.points??0),held=Number(account?.reserved??0);
+   const balance=Number(account?.['points']??0),held=Number(account?.['reserved']??0);
    return {rooms,messages,now:Date.now(),credits:{balance,held,available:balance-held}};
  }
  if(["join","create"].includes(b.action)){
@@ -285,7 +285,7 @@ export async function arena(u:User,b:any,sql=database()){
        const cap=limitUnits(t)/1000;
        const [w]=await tx`select points,reserved from arena_funding_balances where member=${u.id}`;
        const [hold]=await tx`select member from arena_funding_game_holds where member=${u.id}`;
-       if(!w||hold||Number(w.points)-Number(w.reserved)<cap)throw Error("INSUFFICIENT");
+       if(!w||hold||Number(w['points'])-Number(w['reserved'])<cap)throw Error("INSUFFICIENT");
      }
    }
    await applyChange(tx,t,u,b);
@@ -304,7 +304,7 @@ async function reserveFunding(tx:any,t:Table,room:string){
  for(const p of active){
    const [w]=await tx`select points,reserved from arena_funding_balances where member=${p.id} for update`;
    const [hold]=await tx`select member from arena_funding_game_holds where member=${p.id}`;
-   if(!w||hold||Number(w.points)-Number(w.reserved)<cap){
+   if(!w||hold||Number(w['points'])-Number(w['reserved'])<cap){
      for(const q of t.players)q.ready=false;
      t.deadline=0;
      return false;
