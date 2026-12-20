@@ -1,0 +1,47 @@
+// Browser isolation: no live requests, login or application database.
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const browser=await chromium.launch({channel:'chrome',headless:true});
+try{
+ for(const width of [360,768,1366]){
+  const page=await browser.newPage({viewport:{width,height:840}});
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  let account={id:"member",web_login:"tester",nickname:"테스트회원",points:50000,reserved:13000,revision:0,status:"ACTIVE",sessions:1,cases:0,frozen:false};
+  let requests=0;
+  await page.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!=="https://ops.test")return route.abort();
+   if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:'<meta charset="UTF-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/ops.css"><div id="app"></div><script type="module" src="/ops.js"></script>'});
+   if(url.pathname==="/ops.js"||url.pathname==="/ops.css")return route.fulfill({contentType:url.pathname.endsWith(".js")?"application/javascript":"text/css",body:readFileSync(".qa-ui"+url.pathname)});
+   if(url.pathname!=="/api/public/arena")return route.abort();
+   const b=route.request().postDataJSON();
+   if(b.action==="opsChange"){
+    requests++;account={...account,revision:account.revision+1,frozen:b.kind==="freeze",points:account.points+(b.kind==="credit"?b.amount:0)};
+   }
+   const data={overview:{tables:[],summary:{total:1,web:1}},staff:{role:"owner",otpEnabled:true,counts:{online:1,active:0,joined:1},options:{},tickets:[],summary:{balance:account.points,open:0},errors:0},
+   opsMembers:{rows:[account]},opsWallet:{account,rows:[]},opsChange:{ok:true}};
+   return route.fulfill({json:data[b.action]??{}});
+  });
+  page.setDefaultTimeout(5000);
+  const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+  const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+width);
+  await page.goto("https://ops.test/");
+  await page.getByText("전체 회원 보유잔액").waitFor();await fits();
+  await click("회원 포인트 관리");
+  await page.getByText("테스트회원").click();
+  await click("차감");await page.getByPlaceholder("정수로 입력").fill('37001');
+  await page.locator("textarea").fill("테스트");
+  assert(await page.getByRole("button",{name:"내용 확인"}).isDisabled());await fits();
+  await click("지급");await page.getByPlaceholder("정수로 입력").fill("500");
+  await page.locator("textarea").fill("테스트");await click("내용 확인");await click("지급 확정");
+  await page.getByText("50,500P",{exact:true}).first().waitFor();
+  await click("포인트 동결");await page.locator("textarea").fill("테스트");await click("내용 확인");await click("포인트 동결 확정");
+  await page.getByRole("button",{name:"동결 해제",exact:true}).waitFor();
+  assert(await page.getByRole("button",{name:"차감",exact:true}).isDisabled());
+  await fits();assert.deepEqual(errors,[]);assert.equal(requests,2);
+  console.log("PASS admin browser",width,"overview, member, debit guard, credit, freeze, no overflow");
+  await page.close();
+ }
+}finally{await browser.close()}

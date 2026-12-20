@@ -26,3 +26,16 @@ jobs:
           node-version: 24
       - run: node scripts/wallet-regression.mjs
       - run: bun run build
+
+      - name: Check admin screens with synthetic accounts
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false --prefix .qa-ui playwright-core@1.55.0
+          cat > ops.tsx <<'EOF'
+          import {createRoot} from "react-dom/client";
+          import "./src/components/telegram/arena.css";
+          import {WebAdmin} from "./src/components/telegram/WebTables";
+          createRoot(document.getElementById("app")!).render(<WebAdmin/>);
+          EOF
+          bun build ops.tsx --outdir .qa-ui --target browser --define 'process.env.NODE_ENV="production"'
+          cp scripts/ops-browser.mjs .qa-ui/check.mjs
+          node .qa-ui/check.mjs

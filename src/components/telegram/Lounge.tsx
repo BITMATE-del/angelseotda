@@ -1,3 +1,4 @@
+import {Desk,Directory} from "./OpsDesk";
 import {SponsorEditor} from "./Sponsors";
 import {BarChart3,Wallet,UserRound,UsersRound,ShieldCheck,MessageCircle,LogOut,ChevronRight,Settings,Medal} from "lucide-react";
 import "./member.css";
@@ -38,7 +39,8 @@ return <details className="aa-box"><summary>비밀번호 변경</summary>
 }
 
 export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
- const [data,set]=useState<any>(null),[query,q]=useState(""),[message,show]=useState(""),[tab,select]=useState("회원");
+ const [data,set]=useState<any>(null),[query,q]=useState(""),[message,show]=useState(""),[tab,select]=useState("홈"),[filter,chooseFilter]=useState("all");
+ function navigate(k:string,f="all"){select(k);chooseFilter(f);show("");window.scrollTo(0,0)}
  const [audit,logTerm]=useState(""),[ticket,caseTerm]=useState("");
  async function load(term=query){
   try{set(await request({action:"staff",query:term,audit,ticket}))}catch(e){show((e as Error).message)}
@@ -53,7 +55,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
    return()=>clearInterval(timer)
  },[]);
  async function save(key:string,value:string,other?:string){
-   if((other||key==="emergency")&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
+   if((other||key==="emergency"||key.startsWith("pause"))&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
    try{await request({action:"manage",key,value:key==="starts"&&value?new Date(value).toISOString():value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
  }
  const owner=data?.role==="owner";
@@ -64,12 +66,12 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  return <section className="at-panel">
  {message&&<p role="status">{message}</p>}
  {data&&<>
- <Security staff enabled={data.otpEnabled}/>
- <div className="ar-metrics">{[["현재 접속",data.counts.online],["진행 중인 방",data.counts.active],["24시간 가입",data.counts.joined],["서버 오류",data.errors],["미답변 문의",data.tickets.filter((x:any)=>!x.answer).length]].map(([label,num])=><div key={label}>{label}<b>{num}</b></div>)}</div>
- <div className="at-combos">{["회원","방","이벤트","자유게시판","신고·문의","운영 기록",...(owner?["게임 기록","충전신청","총판 관리","수수료·손익","배너 관리","디자인·공지"]:[])].map(x=><button aria-pressed={x===tab} key={x} onClick={()=>select(x)}>{x}</button>)}</div>
+ <Desk data={data} overview={overview} tab={tab} go={navigate} refresh={refresh}>
+ {tab==="보안"&&<div className="op-box"><Security staff enabled={data.otpEnabled}/><Password/></div>}
+ {owner&&(tab==="회원"||tab==="포인트")&&<Directory key={tab+filter} initial={filter} log={tab==="포인트"} refresh={refresh}/>}
  {(tab==="이벤트"||tab==="자유게시판")&&<Community key={tab} kind={tab==="이벤트"?"events":"board"} admin user={{}}/>}
- {tab==="충전신청"&&<FundingPanel admin/>}
- {tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
+ {owner&&tab==="충전신청"&&<FundingPanel admin/>}
+ {!owner&&tab==="회원"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input placeholder="아이디·닉네임 검색" value={query} onChange={e=>q(e.target.value)}/><button>검색</button></form>
  {data.members.map((m:any)=><div className="aa-row" key={m.id}><div><b>{m.alias||m.nickname} · {m.web_login||"회원"}</b><p>{m.online?"접속 중":owner?"최근 로그인":"오프라인"} {owner&&date(m.last_login)} {m.role==="owner"?"최고관리자":m.role?"운영자":""}</p></div>
  {m.role!=="owner"&&(owner||!m.role)&&<div className="at-combos">
  <button onClick={()=>save("quiet",m.quiet?"0":"1",m.id)}>{m.quiet?"채팅 허용":"채팅 제한"}</button>
@@ -78,13 +80,13 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  </div>)}</>}
  {tab==="방"&&<>{owner&&<button className="aa-go" onClick={()=>save("emergency",data.options.emergency==="1"?"0":"1")}>{data.options.emergency==="1"?"전체 긴급점검 해제":"전체 긴급점검 시작"}</button>}{owner&&<div className="at-combos">{games.map((g,i)=><button key={g} aria-pressed={data.options["pause"+i]==="1"} onClick={()=>save("pause"+i,data.options["pause"+i]==="1"?"0":"1")}>{g} {data.options["pause"+i]==="1"?"재개":"점검 시작"}</button>)}</div>}
  <p>점검 중에는 새 방과 입장, 시작이 제한됩니다. 진행 중인 판은 끝까지 진행됩니다.</p>
- {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button onClick={()=>save("close","",t.id)}>종료</button></div>)}
+ {overview.tables.map((t:any)=><div key={t.id} className="aa-row"><div>{games[t.game]} · {t.title} · {t.phase==="play"?"진행":t.phase==="end"?"결과":"대기"}<p>{t.names.join(", ")}</p></div><button disabled={t.phase==="play"} onClick={()=>save("close","",t.id)}>종료</button></div>)}
  {!overview.tables.length&&<p>열린 방이 없습니다.</p>}</>}
  {tab==="신고·문의"&&<><form onSubmit={e=>{e.preventDefault();void load()}}><input value={ticket} onChange={e=>caseTerm(e.target.value)} placeholder="접수번호 · 닉네임 · 내용"/><button>처리 이력 검색</button></form>{data.tickets.map((t:any)=><div key={t.id} className="aa-box">{date(t.at)} · {t.kind} · {t.nickname} · #{t.id.slice(0,8)} · {t.answer?"답변 완료":"접수"}
  {t.answered_at&&<small> · 답변 {date(t.answered_at)}</small>}{t.target_login&&<p>신고 대상 · {t.target_login}</p>}<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{t.body}</p>{t.answer||<form onSubmit={e=>{e.preventDefault();void save("reply",String(new FormData(e.currentTarget).get("reply")),t.id)}}><input name="reply" required maxLength={500} placeholder="답변"/><button>등록</button></form>}</div>)}{!data.tickets.length&&<p>접수된 문의가 없습니다.</p>}</>}
  {owner&&tab==="총판 관리"&&<Referrals admin/>}
  {owner&&tab==="수수료·손익"&&<Economics rows={data.trials??[]}/>}
- {tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
+ {owner&&tab==="게임 기록"&&<>{data.history.map((x:any)=><details key={x.turn}><summary>{date(x.at)} · {games[x.game]} · {x.details.players.map((p:any)=>p.name).join(", ")}</summary>{x.details.trial&&<p>{x.details.points?"총 팟":"모의 팟"} {x.details.trial.pot}P · 수수료 {x.details.trial.fee===0?"면제":x.details.trial.version===2?"3.3%":"1%"} · {x.details.trial.fee}P · 정산액 {x.details.trial.net}P (모의)</p>}<Replay {...x.details}/></details>)}{!data.history.length&&<p>종료된 대전이 없습니다.</p>}</>}
  {tab==="운영 기록"&&<form onSubmit={e=>{e.preventDefault();void load()}}><input value={audit} onChange={e=>logTerm(e.target.value)} placeholder="담당자 · 작업 · 변경 내용"/><button>기록 검색</button></form>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={async(k,v)=>{await save(k,v);await load()}}/>}
@@ -98,7 +100,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {field("banner","배너 문구 (줄 구분은 | 사용)")}
  <p>이미지 주소는 HTTPS로 등록합니다. 빈 값으로 저장하면 기본 디자인으로 복구됩니다.</p>
  {field("logo","로고 이미지 주소","url")}{games.map((name,i)=>field("dealer"+i,name+" 딜러 이미지 주소","url"))}</>}
- </>}
+ </Desk></>}
  </section>
 }
 
@@ -270,4 +272,5 @@ function Economics({rows:all}:{rows:any[]}){
  </div>}
  </section>
 }
+
 

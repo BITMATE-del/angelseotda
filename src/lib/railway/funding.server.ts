@@ -16,7 +16,7 @@ export async function fundingAction(db:any,user:{id:string},b:any){
  const id=user?.id;must(isUUID(id),"FORBIDDEN");
  if(b.action==="fundingWithdrawal"||b.action==="fundingWithdrawalReview")throw Error("FORBIDDEN");
  if(b.action==="fundingStatus"){
-  const [wallet]=await db`select points,reserved from arena_funding_balances where member=${id}`;
+  const [wallet]=await db`select points,reserved,frozen from arena_funding_balances where member=${id}`;
   const archived=await db`select game,at,spent,received,remaining from arena_play_log where member=${id} order by at desc limit 30`;
   const gameEntries=await db`select r.game,r.settled_at as at,e.spent,e.received,e.balance_after as remaining,r.fee from arena_funding_game_entries e join arena_funding_game_rounds r on r.turn=e.turn where e.member=${id} order by r.settled_at desc limit 30`;
   const commissions=await db`select game,at,cut,balance_after from arena_funding_splits where partner=${id} and cut>0 order by at desc limit 30`;
@@ -25,7 +25,8 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   const [assigned]=await db`select address from arena_funding_addresses where member=${id}`;
   const requests=await db`select id,amount_usdt,expected_points,status,tx_hash,created_at,confirmed_at
     from arena_funding_deposit_requests where member=${id} order by created_at desc limit 30`;
-  return {available:Number(wallet?.points??0)-Number(wallet?.reserved??0),
+  const adjustments=await db`select at,kind,delta,remaining from arena_wallet_actions where member=${id} and kind in ('credit','debit','freeze','thaw') order by at desc limit 50`;
+  return {adjustments,frozen:!!wallet?.frozen,available:wallet?.frozen?0:Number(wallet?.points??0)-Number(wallet?.reserved??0),
     balance:Number(wallet?.points??0),reserved:Number(wallet?.reserved??0),
     address:validTronAddress(assigned?.address)?assigned.address:null,rate:pointsPerUsdt(),depositRequests:requests,
     archived,gameEntries,commissions,deposits,withdrawals,automaticDepositEnabled:depositAvailable()};
@@ -44,6 +45,8 @@ export async function fundingAction(db:any,user:{id:string},b:any){
   must(validPoints(points)&&points===b.expectedPoints,"INVALID_AMOUNT");
   return db.begin(async(tx:any)=>{
    const [user]=await tx`select id from angel_accounts where id=${id} and status='ACTIVE' for update`;must(user);
+   const [wallet]=await tx`select frozen from arena_funding_balances where member=${id} for update`;
+   must(!wallet?.frozen,"FROZEN");
    const [assigned]=await tx`select address from arena_funding_addresses where member=${id}`;
    must(assigned&&validTronAddress(assigned.address),"ADDRESS_NOT_ASSIGNED");
    const [prior]=await tx`select id from arena_funding_deposit_requests where member=${id} and status='pending'`;

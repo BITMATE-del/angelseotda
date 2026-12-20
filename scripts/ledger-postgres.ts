@@ -4,6 +4,7 @@ import {randomUUID as uuid, randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import postgres from "postgres";
+import {operations,installOperations} from "../src/lib/railway/operations.server";
 import {advanceRoom,arena} from "../src/lib/railway/arena.server";
 import {migrateReferrals,migrateFundingSplits} from "../src/lib/railway/referrals.server";
 import {creditConfirmedDeposit} from "../src/lib/railway/funding.server";
@@ -31,12 +32,14 @@ if(mode==="recover"){
 }
 try{
  const ddl=readFileSync("scripts/prepare-production.ts","utf8");
- for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores"]){
+ for(const name of ["angel_accounts","arena_web_tables","arena_funding_balances","arena_funding_deposits","arena_funding_game_holds","arena_funding_game_rounds","arena_funding_game_entries","arena_scores","arena_events","angel_auth_sessions","arena_people","arena_cases"]){
    const statement=ddl.split("\x60").find(s=>s.startsWith("create table if not exists "+(name==="arena_web_tables"?"public.":"")+name+"("));
    assert(statement&&!statement.includes("$"));
    await db.unsafe(statement);
  }
- await db`create table arena_people(id uuid primary key,restricted boolean)`;
+ await db`alter table angel_accounts add column web_login text`;
+ await db`create table arena_operators(account_id uuid primary key,role text not null)`;
+ await installOperations(db);
  await db`create table arena_options(key text,value text)`;
  await migrateReferrals(db);await migrateFundingSplits(db);
  const ids=Array.from({length:5},()=>uuid());
@@ -50,6 +53,34 @@ try{
  }
  await db`insert into arena_partners(partner,code,rate,pot_milli) values(${p},'AAAA',0,1000),(${q},'BBBB',0,2200)`;
  await db`insert into arena_referrals(member,partner) values(${a},${p}),(${b},${q}),(${c},${q})`;
+ const owner=uuid(),moderator=uuid();
+ await db`insert into angel_accounts(id,telegram_id,nickname) values(${owner},91,'owner'),(${moderator},92,'support')`;
+ await db`insert into arena_operators values(${owner},'owner'),(${moderator},'moderator')`;
+ const change=(kind:string,amount:number,revision:number,before=100000,reserved=0,frozen=false)=>({
+   action:"opsChange",member:a,kind,amount,revision,before,reserved,frozen,token:uuid(),reason:"QA check"
+ });
+ const run=(body:any)=>operations(db,owner,body);
+ const gift=change("credit",500,0);
+ await assert.rejects(operations(db,moderator,gift),/FORBIDDEN/);
+ await assert.rejects(operations(db,a,{action:"opsLog"}),/FORBIDDEN/);
+ await assert.rejects(run({...gift,member:owner}),/STALE/);
+ await assert.rejects(run({...gift,reason:" "}),/STALE/);
+ await assert.rejects(run({...gift,amount:0.5}),/STALE/);
+ const dup=await Promise.all(Array.from({length:8},()=>run(gift)));
+ assert.equal(dup.filter((r:any)=>r.duplicate).length,7);
+ await assert.rejects(run({...gift,token:uuid()}),/WALLET_CHANGED/);
+ await run(change("debit",500,1,100500));
+ await run(change("freeze",0,2));
+ await assert.rejects(run(change("debit",5,3,100000,0,true)),/FROZEN/);
+ await assert.rejects(arena({id:a,nickname:"test"},{action:"create",title:"frozen",game:0,points:true,tier:100000},db),/FROZEN/);
+ const directory:any=await run({action:"opsMembers",filter:"frozen"});
+ assert.equal(directory.rows.length,1);assert.equal(directory.rows[0].id,a);
+ await run(change("thaw",0,3,100000,0,true));
+ await run(change("note",0,4));
+ const snapshot:any=await run({action:"opsWallet",member:a});
+ assert.equal(snapshot.rows.length,6);
+ assert.equal((await run({action:"opsLog",query:"QA check"}) as any).rows.length,5);
+ console.log("PASS owner access, duplicate grant x8, stale balance, debit, freeze, block, thaw, note, ledger search");
  // Exercise the server entry point, including attempts to supply an arbitrary tier or limit.
  const call=(id:string,action:string,body:object)=>arena({id,nickname:"test"},{action,game:4,...body},db) as Promise<any>;
  const create={points:true,title:"tier check",tier:100000};
@@ -89,6 +120,8 @@ try{
    assert.equal((await db`select * from arena_funding_game_rounds`).length,0);
  };
  await checkHeld();
+ await assert.rejects(run(change("debit",98001,5,100000,2000)),/HELD_POINTS/);
+ await run(change("freeze",0,5,100000,2000));
  console.log("PASS duplicate credits and concurrent rooms: 24 callbacks, 32 starts, one pair reserved");
  for(let n=1;n<=2;n++){await expire(room);await race(room);assert.equal((await state(room)).step,n)}
  // Fixed valid final hands, including the best four-suit low for seat one.
@@ -114,5 +147,10 @@ try{
  assert.equal(amount(a),101868);assert.equal(amount(t.players[1].id),98000);assert.equal(amount(p),40);assert.equal(amount(q),0);
  assert(balances.every(x=>Number(x.reserved)===0));assert.equal((await db`select * from arena_funding_game_holds`).length,0);
  assert.equal((await db`select * from arena_funding_game_entries`).length,2);
+ const result:any=await run({action:"opsWallet",member:a});
+ assert.equal(result.account.frozen,true);assert.equal(Number(result.account.points),101868);
+ await run(change("thaw",0,6,101868,0,true));
+ console.log("PASS reserved funds protected, settlement preserved under freeze");
  console.log("PASS SIGKILL rollback, fresh process replay, winner 101868 loser 98000 partner 40 other partner 0 house 92");
 }finally{await db.end()}
+

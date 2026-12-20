@@ -5,7 +5,7 @@ import {TableChat,type TableMessage} from "./TableChat";
 import {Felt,Decision} from "./Felt";
 
 import {request} from "./requests";
-import {Password,Staff} from "./Lounge";
+import {Staff} from "./Lounge";
 import {Hint,ordered,sound,Replay,useLive} from "./PlayTools";
 import {useEffect,useRef,useState} from "react";
 import {Face} from "./Face";
@@ -50,10 +50,9 @@ export function WebAdmin(){
  }
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);return()=>clearInterval(timer)},[]);
  return <main className="aa ar ar-admin" data-game="home"><div className="aa-inner aa-lobby">
-  <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>새로고침</button></header>
+  <header><a href="/">← 로비</a><strong>엔젤아레나 운영센터</strong><button onClick={refresh}>{data?"전체 갱신":"다시 확인"}</button></header>
   {error?<OperatorLogin/>:!data?<p>조회 중…</p>:<>
-  <h2>전체 회원 {data.summary.total}명 · 웹 가입 {data.summary.web}명</h2>
-  <Staff overview={data} refresh={refresh}/><Password/>
+  <Staff overview={data} refresh={refresh}/>
   <button className="aa-go operator-exit" onClick={async()=>{
     try{const r=await fetch("/api/public/railway-auth",{method:"DELETE"});if(r.ok){location.replace("/admin");return}}catch{}
     alert("로그아웃에 실패했어요. 다시 시도하세요.")
@@ -165,7 +164,7 @@ export function WebTables({game,dealer,paused,ads}:{ads?:Record<string,string>;g
  return <section className="aa-web">
   {ads&&rooms&&!watching&&(!room||waiting)&&<><Sponsors options={ads} compact main/><Sponsors options={ads} compact/></>}
   <div className="at-tools"><small>{live?"● 실시간 연결":"자동 새로고침"}</small><button onClick={()=>void refresh()}>새로고침</button></div>
-  {credits&&!room&&<div className="aa-row"><span>보유잔액 <b>{fmt(credits.balance)}</b> · 이용 가능 {fmt(credits.available)}</span><a href="#me/wallet">충전·내역 ›</a></div>}
+  {credits&&!room&&<div className="aa-row"><span>{credits.frozen?"포인트 동결 · ":""}보유잔액 <b>{fmt(credits.balance)}</b> · 이용 가능 {fmt(credits.available)}</span><a href="#me/wallet">충전·내역 ›</a></div>}
   {note&&<p role="status" onClick={()=>info("")}>{note}</p>}
   {!room&&watching&&<div className="aa-box at-table seat-table"><b>{watching.phase==="wait"?"빈자리를 선택하세요":"관전"} · {watching.title}</b>
   <Felt room={watching} game={game} seconds={Math.max(0,Math.ceil((watching.deadline-Date.now()-delta.current)/1000))} dealer={dealer} busy={busy} move={(pos:number)=>join(watching,pos)}/><p>{phase(watching.phase)} · {watching.players.map(p=>p.name+(p.done?" ✓":"")).join(" / ")}</p>

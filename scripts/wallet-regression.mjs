@@ -35,7 +35,7 @@ db.exec(`create table angel_accounts(id primary key,status);
 create table arena_funding_addresses(member,address);
 create table arena_funding_deposit_requests(id text default (lower(hex(randomblob(16)))),member,address,amount_usdt,expected_points,status default 'pending',created_at default current_timestamp,confirmed_at,tx_hash);
 create table arena_funding_deposits(member,tx_hash primary key,amount_usdt,points);
-create table arena_funding_balances(member primary key,points,reserved);
+create table arena_funding_balances(member primary key,points,reserved,frozen default 0);
 create table arena_funding_game_holds(member primary key,room,units);
 create table arena_funding_game_rounds(turn primary key,room,game,pot,fee);
 create table arena_funding_game_entries(turn,member,spent,received,balance_after,primary key(turn,member));

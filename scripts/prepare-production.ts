@@ -1,3 +1,4 @@
+import {installOperations} from "../src/lib/railway/operations.server";
 import {randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
 import {migrateReferrals,migrateFundingSplits} from "../src/lib/railway/referrals.server";
@@ -91,6 +92,7 @@ try {
      member uuid primary key references angel_accounts(id),
      points bigint not null default 0 check(points>=0),
      reserved bigint not null default 0 check(reserved>=0 and reserved<=points))`;
+   await installOperations(tx);
    await tx`create table if not exists arena_funding_deposits(
      tx_hash text primary key,member uuid not null references angel_accounts(id),
      amount_usdt numeric(24,6) not null check(amount_usdt>0),

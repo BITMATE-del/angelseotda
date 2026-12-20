@@ -7,7 +7,7 @@ const status=(s:string)=>s==="confirmed"?"충전 완료":s==="pending"?"확인 �
 function Balance({data}:{data:any}){
  const amount=(v:unknown)=>v==null?"—":fmt(v)+" P";
  return <div className="af-balance" aria-live="polite">
- <div>보유잔액<strong>{amount(data?.balance)}</strong></div>
+ <div>{data?.frozen?"보유잔액 · 동결":"보유잔액"}<strong>{amount(data?.balance)}</strong></div>
  <div>이용 가능<b>{amount(data?.available)}</b></div>
  <div>예약 중<b>{amount(data?.reserved)}</b></div>
  </div>
@@ -110,7 +110,7 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
     <div className="af-columns" data-history={history}>
     <section><h3>포인트 충전</h3>
     <p>충전 및 승리 포인트는 게임 전용이며 출금·환전할 수 없습니다. 충전 신청 후 안내된 수량만 보내 주세요.</p>
-     {!data.automaticDepositEnabled?<div className="af-empty">USDT(TRC20) 자동 충전 준비 중입니다.<br/><a href="#me/support">고객센터로 이동 →</a></div>:<>
+     {data.frozen?<p role="status">포인트 이용이 동결되어 새 충전 신청과 포인트전 참여가 제한됩니다. <a href="#me/support">고객센터 문의</a></p>:!data.automaticDepositEnabled?<div className="af-empty">USDT(TRC20) 자동 충전 준비 중입니다.<br/><a href="#me/support">고객센터로 이동 →</a></div>:<>
      <b>USDT(TRC20)</b>
      {!data?.address?<p>충전 주소가 아직 등록되지 않았어요. 고객센터에 주소 등록을 요청해 주세요.</p>:!active?null:
       <div style={{display:"grid",justifyItems:"center",gap:12,margin:"18px 0"}}>
@@ -133,6 +133,9 @@ export function FundingPanel({admin=false}:{admin?:boolean}){
      </>}
     </section>
     <section><Records data={data}/>
+    {!!data.adjustments?.length&&<details><summary>잔액 변경 내역</summary><div className="af-list">
+    {data.adjustments.map((e:any,i:number)=><div key={i}><div><b>{({credit:"지급",debit:"차감",freeze:"포인트 동결",thaw:"동결 해제"} as any)[e.kind]} {Number(e.delta)?(Number(e.delta)>0?"+":"")+fmt(e.delta)+"P":""}</b><time>{stamp(e.at)}</time></div><span>잔액 {fmt(e.remaining)}P</span></div>)}
+    </div></details>}
     {!!data.commissions?.length&&<details><summary>총판 배분 내역</summary><div className="af-list">
      {data.commissions.map((e:any,i:number)=><div key={i}><div><b>{["섯다","도리짓고땡","바둑이","맞고","고스톱"][e.game]} · +{fmt(e.cut)}P</b><time>{stamp(e.at)}</time></div><span>적립 후 {fmt(e.balance_after)}P</span></div>)}
     </div></details>}

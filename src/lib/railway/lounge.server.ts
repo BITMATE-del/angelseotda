@@ -1,3 +1,4 @@
+import {operations} from "./operations.server";
 import {slots,readSponsor} from "../game/sponsor";
 import {community} from "./community.server";
 import {referrals} from "./referrals.server";
@@ -26,6 +27,7 @@ export async function lounge(sql:any,u:any,b:any){
    return {options,counts,authenticated:!!id,balance:u?.balance,fundingBalance:Number(credits?.points??0)};
  }
  requireOk(id,"FORBIDDEN");
+ if(["opsChange","opsLog","opsMembers","opsWallet"].includes(action))return operations(sql,id,b);
  if(action==="partners"||action==="myPartner")return referrals(sql,id,b);
  if(action==="history"){
    const [matches,stats,sessions,issues,active,results]=await Promise.all([
@@ -141,7 +143,7 @@ export async function lounge(sql:any,u:any,b:any){
        left join arena_people p on p.id=a.id left join arena_operators o on o.account_id=a.id
        where concat_ws(' ',case when ${op.role==='owner'} then a.web_login end,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
       sql`select c.*,a.nickname,target.nickname as target_login from arena_cases c join angel_accounts a on a.id=c.member left join angel_accounts target on target.id=c.subject where concat_ws(' ',c.id::text,c.kind,c.body,c.answer,a.nickname,target.nickname) ilike ${filter} order by (c.answer is null) desc,c.at desc limit 60`,
-      sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' and (${op.role==='owner'} or e.actor=${id}) and concat_ws(' ',e.action,e.detail,a.nickname) ilike ${term} order by e.id desc limit 60`,
+      sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' and (${op.role==='owner'} or e.actor=${id}) and (e.action<>'wallet' or ${op.role==='owner'}) and concat_ws(' ',e.action,e.detail,a.nickname) ilike ${term} order by e.id desc limit 60`,
       sql`select key,value from arena_options`,
       op.role==="owner"?sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`:[],
       op.role==="owner"?sql`with rounds as (
@@ -151,7 +153,15 @@ export async function lounge(sql:any,u:any,b:any){
        coalesce(sum(fee) filter(where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),0)::text as today
        from rounds group by game,model`:[],
       sql`select (select count(*) from arena_people where seen>now()-interval '55 seconds') as online,(select count(*) from arena_web_tables where state->>'phase'='play' and touched>now()-interval '2 hours') as active,(select count(*) from arena_events where action='signup' and at>now()-interval '24 hours') as joined`]);
-     return {otpEnabled:!!auth?.enabled,errors:(globalThis as any).__arenaErrors??0,members:op.role==="owner"?members:members.map(({web_login,last_login,...safe}:any)=>safe),tickets,logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
+     const [summary]=op.role==="owner"?await sql`select count(*) filter(where frozen)::int as frozen,
+       count(*) filter(where reserved>0)::int as held,coalesce(sum(points),0)::text as balance,
+       coalesce(sum(reserved),0)::text as reserved,coalesce(sum(points-reserved) filter(where frozen),0)::text as blocked,
+       (select count(*) from arena_funding_deposit_requests where status='pending') as deposits,
+       (select count(*) from arena_cases where answer is null) as open,
+       (select count(*) from arena_funding_game_rounds where settled_at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul') as rounds,
+       (select coalesce(sum(delta),0) from arena_wallet_actions where at>=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul') as changed
+       from arena_funding_balances`:[];
+     return {summary,otpEnabled:!!auth?.enabled,errors:(globalThis as any).__arenaErrors??0,members:op.role==="owner"?members:members.map(({web_login,last_login,...safe}:any)=>safe),tickets,logs,history,trials,counts:counts[0],role:op.role,options:Object.fromEntries(options.map((r:any)=>[r.key,r.value]))};
    }
    const key=b.key,other=b.other;
    let value=text(b.value,500);
@@ -183,7 +193,7 @@ export async function lounge(sql:any,u:any,b:any){
          requireOk(r);
        }else{
          requireOk(["quiet","restricted","moderator"].includes(key)&&["0","1"].includes(value));
-         const [member]=await tx`select id from angel_accounts where id=${other} for update`;
+         const [member]=await tx`select id from angel_accounts where id=${other} and status='ACTIVE' for update`;
          requireOk(member);
          const [o]=await tx`select role from arena_operators where account_id=${other}`;
          requireOk(!o||o.role==="moderator"&&op.role==="owner","FORBIDDEN");

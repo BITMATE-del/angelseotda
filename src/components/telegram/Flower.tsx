@@ -75,7 +75,7 @@ import {Sponsors} from "./Sponsors";
 function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:boolean}){
  const cap=game===5?4:game===3?2:3,slug=game===5?"yut":game===3?"matgo":"gostop";
  const [points,wager]=useState(false),[tier,choose]=useState(100000);
- const [data,set]=useState<{credits:{balance:number;available:number};rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
+ const [data,set]=useState<{credits:{frozen?:boolean;balance:number;available:number};rooms:Room[];messages:any[];offset:number}>(),[error,report]=useState(""),[busy,lock]=useState(false),[muted,mute]=useState(false),[clock,time]=useState(Date.now),[copied,copy]=useState("");
  const seq=useRef(0),pending=useRef(false);
  const refresh=useCallback(async()=>{
  const id=++seq.current;
@@ -108,7 +108,7 @@ function Online({game,paused,ads}:{ads:Record<string,string>;game:number;paused:
  <button className="fw-primary" disabled={busy||(paused||!!room.tier&&data.credits.available<room.tier)&&!room.players[me]?.ready} onClick={()=>send("ready")}>{room.players[me]?.ready?"준비 취소":room.tier&&data.credits.available<room.tier?"등급 잔액 부족":"준비하기"}</button>
  <button onClick={async()=>{const link=location.origin+"/#"+slug+"/rooms/"+room.id;try{await navigator.clipboard.writeText(link);copy("복사했어요")}catch{copy(link)}}}>초대 링크 복사</button> {copied}</>}
  <TableChat key={room.id} roomId={room.id} game={game} messages={data.messages} refresh={refresh} muted={muted} toggle={()=>mute(!muted)}/></>:<>
- {game<5&&<><p>이용 가능 {data.credits.available.toLocaleString()}P</p><div className="aa-tabs"><button aria-pressed={!points} onClick={()=>wager(false)}>연습방</button><button aria-pressed={points} onClick={()=>wager(true)}>포인트전</button></div>
+ {game<5&&<><p>{data.credits.frozen?"포인트 동결 · ":""}이용 가능 {data.credits.available.toLocaleString()}P</p><div className="aa-tabs"><button aria-pressed={!points} onClick={()=>wager(false)}>연습방</button><button aria-pressed={points} onClick={()=>wager(true)}>포인트전</button></div>
  {points&&<TierPicker game={game} value={tier} choose={choose} available={data.credits.available}/>}</>}
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send("create",{points,tier:points?tier:undefined,title:f.get("title"),privateRoom:f.has("private")})}}>
  <input name="title" maxLength={30} aria-label="방 이름" defaultValue={game===5?"윷놀이 한 판":game===3?"맞고 한 판":"고스톱 한 판"} required/>

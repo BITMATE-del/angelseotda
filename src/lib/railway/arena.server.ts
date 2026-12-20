@@ -225,9 +225,9 @@ export async function arena(u:User,b:any,sql=database()){
     from arena_messages m join angel_accounts a on a.id=m.actor left join arena_people p on p.id=m.actor
     where m.room=${mine.id} and not exists(select 1 from arena_links where kind='block' and ((a=${u.id} and b=m.actor) or (b=${u.id} and a=m.actor)))
     order by m.id desc limit 40`).reverse():[];
-   const [account]=await sql`select points,reserved from arena_funding_balances where member=${u.id}`;
+   const [account]=await sql`select points,reserved,frozen from arena_funding_balances where member=${u.id}`;
    const balance=Number(account?.['points']??0),held=Number(account?.['reserved']??0);
-   return {rooms,messages,now:Date.now(),credits:{balance,held,available:balance-held}};
+   return {rooms,messages,now:Date.now(),credits:{balance,held,frozen:!!account?.['frozen'],available:account?.['frozen']?0:balance-held}};
  }
  if(["join","create"].includes(b.action)){
    const [paused]=await sql`select value from arena_options where key in ('emergency',${"pause"+game}) and value='1' limit 1`;
@@ -299,8 +299,9 @@ export async function arena(u:User,b:any,sql=database()){
      if(t.points&&t.wagerVersion===1){
        const cap=limitUnits(t)/1000;
        check(b.turn===t.turn&&b.acceptLimit===cap);
-       const [w]=await tx`select points,reserved from arena_funding_balances where member=${u.id}`;
+       const [w]=await tx`select points,reserved,frozen from arena_funding_balances where member=${u.id}`;
        const [hold]=await tx`select member from arena_funding_game_holds where member=${u.id}`;
+       if(w?.['frozen'])throw Error("FROZEN");
        if(hold)throw Error("ALREADY_PLAYING");
        if(!w||Number(w['points'])-Number(w['reserved'])<(t.tier??cap))throw Error("INSUFFICIENT");
      }
@@ -311,7 +312,8 @@ export async function arena(u:User,b:any,sql=database()){
 }
 
 async function requireTier(tx:any,id:string,minimum:number){
- const [w]=await tx`select points,reserved from arena_funding_balances where member=${id}`;
+ const [w]=await tx`select points,reserved,frozen from arena_funding_balances where member=${id}`;
+ if(w?.frozen)throw Error("FROZEN");
  if(!w||Number(w.points)-Number(w.reserved)<minimum)throw Error("INSUFFICIENT");
 }
 function limitUnits(t:Table){
@@ -324,9 +326,10 @@ async function reserveFunding(tx:any,t:Table,room:string){
  const cap=limitUnits(t)/1000;
  check(active.length>=2&&t.wagerVersion===1&&t.game<5&&Number.isSafeInteger(cap)&&cap>0);
  for(const p of active){
-   const [w]=await tx`select points,reserved from arena_funding_balances where member=${p.id} for update`;
+   const [w]=await tx`select points,reserved,frozen from arena_funding_balances where member=${p.id} for update`;
    const [hold]=await tx`select member from arena_funding_game_holds where member=${p.id}`;
-   if(!w||hold||Number(w['points'])-Number(w['reserved'])<(t.tier??cap)){
+   const [blocked]=await tx`select id from arena_people where id=${p.id} and restricted`;
+   if(!w||w.frozen||blocked||hold||Number(w['points'])-Number(w['reserved'])<(t.tier??cap)){
      for(const q of t.players)q.ready=false;
      t.deadline=0;
      return false;
