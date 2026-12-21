@@ -359,10 +359,7 @@ export function AdminItems({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               }}
             />
           </div>
-          <div className="space-y-1.5 md:col-span-3">
-            <Label>이미지 경로 / 외부 URL</Label>
-            <Input value={form.assetPath} onChange={(e) => setForm({ ...form, assetPath: e.target.value })} />
-          </div>
+          <div className="md:col-span-3">{form.assetPath && <button type="button" className="text-xs underline" onClick={()=>{setForm({...form,assetPath:""});setLocalPreview(null);setLocalMeta(null)}}>이미지 제거</button>}</div>
         </div>
 
         <div className="mt-3 grid gap-3 lg:grid-cols-2">

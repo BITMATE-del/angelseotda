@@ -1,5 +1,5 @@
 import {Desk,Directory} from "./OpsDesk";
-import {SponsorEditor} from "./Sponsors";
+import {SponsorEditor,ImageSetting} from "./Sponsors";
 import {BarChart3,Wallet,UserRound,UsersRound,ShieldCheck,MessageCircle,LogOut,ChevronRight,Settings,Medal} from "lucide-react";
 import "./member.css";
 const memberMenu=[
@@ -58,6 +58,10 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
    if((other||key==="emergency"||key.startsWith("pause"))&&!confirm("선택한 항목에 변경을 적용할까요?"))return;
    try{await request({action:"manage",key,value:key==="starts"&&value?new Date(value).toISOString():value,other});show("저장됐어요.");refresh()}catch(e){show((e as Error).message)}
  }
+ async function saveImage(key:string,value:string,image?:string){
+  await request({action:"manage",key,value,image});
+  await load();refresh()
+ }
  const owner=data?.role==="owner";
  function field(key:string,label:string,type="text"){
    return <form key={key+data.options[key]} onSubmit={e=>{e.preventDefault();void save(key,String(new FormData(e.currentTarget).get("value")??""))}}><label>{label}
@@ -90,7 +94,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  {tab==="운영 기록"&&<form onSubmit={e=>{e.preventDefault();void load()}}><input value={audit} onChange={e=>logTerm(e.target.value)} placeholder="담당자 · 작업 · 변경 내용"/><button>기록 검색</button></form>}
  {tab==="운영 기록"&&data.logs.map((l:any,i:number)=><p key={i} style={{overflowWrap:"anywhere"}}>{date(l.at)} · {l.nickname} · {l.action} · {l.detail}</p>)}
  {owner&&tab==="일일 보고서"&&<Daily/>}
- {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={async(k,v)=>{await save(k,v);await load()}}/>}
+ {owner&&tab==="배너 관리"&&<SponsorEditor options={data.options} save={saveImage}/>}
  {owner&&tab==="디자인·공지"&&<>
  <form className="ar-sec" key={data.options.notice+"|"+data.options.starts} onSubmit={async e=>{
  e.preventDefault();const form=new FormData(e.currentTarget),time=String(form.get("starts")||"");
@@ -99,8 +103,7 @@ export function Staff({overview,refresh}:{overview:any,refresh:()=>void}){
  <label>예약 시각 · 기기 현지 시간 (비우면 즉시 게시)<input type="datetime-local" name="starts" defaultValue={data.options.starts?new Date(Date.parse(data.options.starts)-new Date(data.options.starts).getTimezoneOffset()*60000).toISOString().slice(0,16):""}/></label><button>공지 저장</button></form>
  <button onClick={()=>save("popup",data.options.popup==="1"?"0":"1")}>팝업 {data.options.popup==="1"?"끄기":"켜기"}</button>
  {field("banner","배너 문구 (줄 구분은 | 사용)")}
- <p>이미지 주소는 HTTPS로 등록합니다. 빈 값으로 저장하면 기본 디자인으로 복구됩니다.</p>
- {field("logo","로고 이미지 주소","url")}{games.map((name,i)=>field("dealer"+i,name+" 딜러 이미지 주소","url"))}</>}
+ <div className="sp-settings">{["logo",...games.map((_,i)=>"dealer"+i)].map((k,i)=><ImageSetting key={k+(data.options[k]||"")} name={k} label={i?games[i-1]+" 딜러":"사이트 로고"} current={data.options[k]||""} save={saveImage}/>)}</div></>}
  </Desk></>}
  </section>
 }

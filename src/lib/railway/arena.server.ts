@@ -195,6 +195,11 @@ function database(){
  if(process.env['BACKEND_MODE']!=="railway_postgres_production"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="production"||!process.env['DATABASE_URL'])throw Error("DISABLED");
  return pool??=postgres(process.env['DATABASE_URL'],{max:5,prepare:false,connect_timeout:8});
 }
+export async function imageBytes(asset:string){
+ const sql=database();
+ const [row]=await sql`select value from arena_options where key=${"media:"+asset}`;
+ return row?Buffer.from(String(row["value"]),"base64"):null;
+}
 export async function arena(u:User,b:any,sql=database()){
  if(sql===pool)startArenaWorkers()
  const extra=await lounge(sql,u,b);
@@ -578,4 +583,5 @@ export function startRoomClock(){
  state.__arenaClock=setInterval(sweep,1000);state.__arenaClock.unref?.();
  void sweep();
 }
+
 

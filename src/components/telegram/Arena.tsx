@@ -176,14 +176,14 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
     {signedIn&&user?.id&&<Inbox key={user.id} uid={user.id} active={rooms?game:null}/>}
     {alert&&<aside role="alert" className="at-alert">{alert}<button onClick={()=>announce("")}>닫기</button></aside>}
     {accountPanel&&<dialog className="aa-dialog" aria-label="회원 메뉴" onCancel={toggleAccount}><button aria-label="닫기" className="aa-close" onClick={toggleAccount}>×</button>{accountPanel}</dialog>}
-    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.fundingBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><section className="ar-hero">
+    {page==="events"||page==="board"?<Community key={page+":"+topic+":"+!!user} kind={page} topic={topic} user={user} login={toggleAccount}/>:page?(user?<><Member page={page} user={user} key={page+":"+user.id} section={topic} balance={lobby.fundingBalance} logout={logout}/>{page==="friends"&&<GuestHub signed page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>}</>:<GuestHub key={page} page={page} login={toggleAccount} signup={signup} last={last} options={opt}/>):game===null?<><div className="sp-home"><section className="ar-hero">
        <ArenaArt/>
        <div><small>ANGEL ARENA</small><h1>한 판의 즐거움,<br/>엔젤아레나</h1>
        <a href={"#"+(resume?.en.toLowerCase()??"seotda")}>{resume?resume.name:"섯다"} 연습하기 <ArrowRight size={16}/></a></div>
       </section>
       {opt.emergency==="1"&&<div className="at-notice" role="status">전체 대전 긴급점검 중 · 진행 중인 판은 정상 종료됩니다.</div>}
       {opt.notice&&<div className="at-notice"><b>공지</b> {opt.notice}</div>}
-      <Sponsors options={opt} main/>
+      
       <div className="ar-heading" id="games"><h2>게임 라운지</h2><span><i/>{lobby.pending?"집계 중":"현재 "+online+"명 접속"}</span></div>
       <div className="aa-grid">
       {games.map((g,i)=><article key={g.en} className="ar-card">
@@ -193,9 +193,9 @@ export function Arena({logout,user,children,choose,identity,busy,accountPanel,to
         <span className="ar-status"><UsersRound size={14}/>{(opt.emergency==="1"||opt["pause"+i]==="1")?"대전 점검 중":lobby.pending?"집계 중":(lobby.counts.find((x:any)=>x.game===i)?.n??0)+"명 접속"}</span>
       </a>
       <div className="ar-actions"><a href={"#"+g.en.toLowerCase()}>혼자 연습</a><a href={"#"+g.en.toLowerCase()+"/rooms"}>함께하기 <ChevronRight size={16}/></a></div>
-      </article>)}</div>
+      </article>)}</div><div className="sp-wings"><Sponsors options={opt} main rail/><Sponsors options={opt} rail/></div></div>
       <div className="ar-news"><button onClick={()=>rotate(index+1)}><Volume2 size={18}/><span>{banners[index%banners.length]}</span><ChevronRight size={16}/></button>
-      {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div><Sponsors options={opt}/></>:
+      {resume?<a href={"#"+last}><History size={18}/>최근 플레이 · {resume.name} {last.includes("/")?"함께하기":"혼자 연습"}<ChevronRight size={16}/></a>:<button onClick={signedIn?()=>{location.hash="me"}:toggleAccount}><UserRound size={18}/>{signedIn?"내 전적 확인하기":"로그인하고 친구와 플레이하기"}<ChevronRight size={16}/></button>}</div></>:
       <><nav><button disabled={busy} onClick={()=>{location.hash=""}}>← 로비</button><b>{current?.name}</b><small>{rooms?"대기방":"연습"}</small></nav>
       {<div className="aa-tabs"><button disabled={busy} aria-pressed={!rooms} onClick={()=>{location.hash=current!.en.toLowerCase()}}>혼자 연습</button><button disabled={busy} aria-pressed={rooms} onClick={()=>{location.hash=current!.en.toLowerCase()+"/rooms"}}>함께하기</button></div>}
       <Tools key={(user?.id||"guest")+":"+game} game={game} userId={user?.id||"guest"}/>
@@ -248,3 +248,4 @@ function Inbox({uid,active}:{uid:string;active:number|null}){
  {waiting&&data.friends.length>0&&<details><summary>친구 초대</summary>{data.friends.map((p:any)=><button key={p.id} onClick={async()=>{try{await request({action:"inviteFriend",other:p.id,room:room.id});show("초대를 보냈어요")}catch(e){show((e as Error).message)}}}>{p.name} · {p.online?"접속 중":"오프라인"}</button>)}</details>}
  </aside>
 }
+

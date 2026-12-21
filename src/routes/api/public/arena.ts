@@ -1,6 +1,14 @@
 import {createFileRoute} from "@tanstack/react-router";
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"private, no-store"}});
 export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
+ GET:async({request})=>{
+   const asset=new URL(request.url).searchParams.get("asset");
+   if(process.env["ARENA_WEB_ENABLED"]!=="true"||!asset||!/^(?:dealer[0-5]|logo|sponsor(?:[0-9]|1[0-5]))-[a-f0-9]{32}$/.test(asset))return json({},404);
+   const {imageBytes}=await import("@/lib/railway/arena.server");
+   const bytes=await imageBytes(asset);
+   if(!bytes)return json({},404);
+   return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"image/webp","Cache-Control":"private, max-age=3600","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"}});
+ },
  POST:async({request})=>{
    if(process.env['BACKEND_MODE']!=="railway_postgres_production"||process.env['RAILWAY_ENVIRONMENT_NAME']!=="production"||process.env['ARENA_WEB_ENABLED']!=="true")return json({},404);
    const {isSameOriginPost,getRailwaySession,tokenFromCookie}=await import("@/lib/railway/session.server");
@@ -10,11 +18,15 @@ export const Route=createFileRoute("/api/public/arena")({server:{handlers:{
      const u=token?await getRailwaySession(token):null;
 
      const body=await request.text();
-     if(body.length>35000)return json({},413);
+     const upload=u?.role==="owner"&&u.verifiedStaff;
+     if(body.length>(upload?710000:35000))return json({},413);
      const {arena}=await import("@/lib/railway/arena.server");
      let input;
      try{input=JSON.parse(body)}catch{return json({},400)}
-     if(!input||typeof input.action!=="string"||(input.action!=="profile"&&body.length>(input.action==="communityWrite"?6500:2048)))return json({},400);
+     if(!input||typeof input.action!=="string")return json({},400);
+     const limit=input.action==="profile"?35000:input.action==="communityWrite"?6500:2048;
+     const imageSize=upload&&input.action==="manage"&&typeof input.image==="string"?Math.min(input.image.length,700000):0;
+     if(body.length>limit+imageSize)return json({},413);
      if(input.action==="otherSessions"&&u&&token){
        const {revokeOthers}=await import("@/lib/railway/session.server");
        return json({count:await revokeOthers(u.id,token)});

@@ -21,7 +21,7 @@ export async function lounge(sql:any,u:any,b:any){
      on conflict(id) do update set seen=now(),game=excluded.game`;
    const [counts,opt]=await Promise.all([
     sql`select game,count(*)::int as n from arena_people where seen>now()-interval '55 seconds' and not restricted group by game`,
-    sql`select key,value from arena_options`
+    sql`select key,value from arena_options where key not like 'media:%'`
    ]);
    const options=Object.fromEntries(opt.filter((r:any)=>publicKeys.includes(r.key)&&(!slots.includes(r.key)||readSponsor(r.value,slots.indexOf(r.key)<6)?.active)).map((r:any)=>[r.key,r.value]));
    if(Date.parse(options.starts)>Date.now()){delete options.notice;delete options.popup}
@@ -147,7 +147,7 @@ export async function lounge(sql:any,u:any,b:any){
        where concat_ws(' ',case when ${op.role==='owner'} then a.web_login end,a.nickname,p.alias) ilike ${('%'+search+'%')} order by p.last_login desc nulls last limit 60`,
       sql`select c.*,a.nickname,target.nickname as target_login from arena_cases c join angel_accounts a on a.id=c.member left join angel_accounts target on target.id=c.subject where concat_ws(' ',c.id::text,c.kind,c.body,c.answer,a.nickname,target.nickname) ilike ${filter} order by (c.answer is null) desc,c.at desc limit 60`,
       sql`select e.at,e.action,e.detail,a.nickname from arena_events e left join angel_accounts a on a.id=e.actor where e.action<>'login' and (${op.role==='owner'} or e.actor=${id}) and (e.action<>'wallet' or ${op.role==='owner'}) and concat_ws(' ',e.action,e.detail,a.nickname) ilike ${term} order by e.id desc limit 60`,
-      sql`select key,value from arena_options`,
+      sql`select key,value from arena_options where key not like 'media:%'`,
       op.role==="owner"?sql`select distinct on(at,turn) at,turn,game,details from arena_scores order by at desc,turn limit 30`:[],
       op.role==="owner"?sql`with rounds as (
        select turn,game,settled_at as at,'2'::text as model,pot,fee from arena_funding_game_rounds)
@@ -168,9 +168,26 @@ export async function lounge(sql:any,u:any,b:any){
    }
    const key=b.key,other=b.other;
    let value=text(b.value,500);
+   const imageKey=typeof key==="string"&&/^(?:logo|dealer[0-5])$/.test(key);
+   let media="",src="";
+   if(b.image!==undefined){
+     requireOk(op.role==="owner"&&u.verifiedStaff&&(imageKey||slots.includes(key)),"FORBIDDEN");
+     requireOk(typeof b.image==="string"&&b.image.length<=700000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image));
+     media=b.image.slice(23);
+     const buf=Buffer.from(media,"base64");
+     requireOk(buf.length>=30&&buf.toString("ascii",0,4)==="RIFF"&&buf.readUInt32LE(4)===buf.length-8&&buf.toString("ascii",8,12)==="WEBP");
+     const format=buf.toString("ascii",12,16);
+     let w=0,h=0;
+     if(format==="VP8 "&&buf.readUIntLE(23,3)===0x2a019d){w=buf.readUInt16LE(26)&16383;h=buf.readUInt16LE(28)&16383}
+     if(format==="VP8L"&&buf[20]===47){const bits=buf.readUInt32LE(21);w=(bits&16383)+1;h=((bits>>>14)&16383)+1}
+     if(format==="VP8X"&&!(buf.readUInt8(20)&2)){w=1+buf.readUIntLE(24,3);h=1+buf.readUIntLE(27,3)}
+     requireOk(w>0&&h>0&&w<=1600&&h<=1600);
+     src="/api/public/arena?asset="+key+"-"+crypto.randomUUID().replaceAll("-","");
+     if(imageKey)value=src;
+   }
    if(slots.includes(key)&&b.value!==""){
-     const parsed=readSponsor(b.value,slots.indexOf(key)<6);
-     requireOk(parsed);value=JSON.stringify(parsed)
+     const parsed=readSponsor(b.value,slots.indexOf(key)<6,!!src);
+     requireOk(parsed);if(src){parsed.banner=src;parsed.logo=""}value=JSON.stringify(parsed)
    }
    if(!["reply","quiet","close"].includes(key))requireOk(op.role==="owner","FORBIDDEN");
    await sql.begin(async(tx:any)=>{
@@ -184,7 +201,18 @@ export async function lounge(sql:any,u:any,b:any){
        before=previous?.value??"(미설정)";
        if(key.startsWith("pause")||key==="popup"||key==="emergency")requireOk(["0","1"].includes(value));
        if(key==="starts"&&value)requireOk(Number.isFinite(Date.parse(value)));
-       if((key.startsWith("dealer")||key==="logo")&&value)requireOk(/^https:\/\/[a-z0-9.-]+\/[a-z0-9._~/%-]+$/i.test(value));
+       if(imageKey||slots.includes(key)){
+         const previousSrc=imageKey?previous?.value:readSponsor(previous?.value,slots.indexOf(key)<6)?.banner;
+         const nextSrc=imageKey?value:readSponsor(value,slots.indexOf(key)<6)?.banner;
+         requireOk(!nextSrc||nextSrc===src||nextSrc===previousSrc);
+         if(media){
+           requireOk(nextSrc===src);
+           await tx`insert into arena_options(key,value) values(${"media:"+src.split("=")[1]},${media})`;
+         }
+         if(previousSrc?.startsWith("/api/public/arena?asset="+key+"-")&&previousSrc!==nextSrc){
+           await tx`delete from arena_options where key=${"media:"+previousSrc.split("=")[1]}`;
+         }
+       }
        await tx`insert into arena_options(key,value) values(${key},${value}) on conflict(key) do update set value=excluded.value`;
      }else{
        requireOk(uuid(other)&&other!==id);
