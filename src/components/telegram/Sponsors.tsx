@@ -7,7 +7,7 @@ function Mark({ad}:{ad:Sponsor}){
  return ad.logo&&!bad?<img src={ad.logo} onError={()=>fail(true)} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span aria-hidden="true">{ad.name.slice(0,1).toUpperCase()}</span>
 }
 let visit="";
-function Unit({ad,main,preview,slot}:{slot?:string;ad:Sponsor;main:boolean;preview:boolean}){
+function Unit({ad,main,preview,slot,inline=false}:{inline?:boolean;slot?:string;ad:Sponsor;main:boolean;preview:boolean}){
  const ref=useRef<HTMLAnchorElement>(null);
  function record(event:string){
  if(preview||!slot||!ad.active)return;
@@ -24,12 +24,12 @@ function Unit({ad,main,preview,slot}:{slot?:string;ad:Sponsor;main:boolean;previ
  },[slot,ad.name,preview]);
  const content=ad.banner?<><img className="sp-art" src={ad.banner} alt={ad.name}/><em>광고</em></>:<><i key={ad.logo}><Mark ad={ad}/></i><span><strong>{ad.name}</strong>{main&&<b>{ad.copy}</b>}</span>{main&&<em>광고</em>}</>;
  const style="sp-unit "+(ad.banner?"sp-poster":main?"sp-main":"sp-logo");
- return preview?<div className={style} data-tone={ad.tone}>{content}</div>:<a ref={ref} onClick={()=>record("click")} className={style} data-tone={ad.tone} href={ad.link} aria-label={"광고 · "+ad.name+" "+ad.copy+" 새 창"} rel="noopener noreferrer sponsored" target="_blank">{content}</a>
+ return preview?<div className={style} data-tone={ad.tone}>{content}</div>:<a style={inline && ad.banner ? {maxWidth:180,height:"auto",aspectRatio:"10 / 7",justifySelf:"center",alignSelf:"center",background:"transparent"} : undefined} ref={ref} onClick={()=>record("click")} className={style} data-tone={ad.tone} href={ad.link} aria-label={"광고 · "+ad.name+" "+ad.copy+" 새 창"} rel="noopener noreferrer sponsored" target="_blank">{content}</a>
 }
 export function Sponsors({options,main=false,compact=false,preview=false,rail=false}:{options:Record<string,string>;main?:boolean;compact?:boolean;preview?:boolean;rail?:boolean}){
  const [mobile,size]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(max-width:729px)").matches);
  const [index,step]=useState(0),[paused,pause]=useState(false),[hover,hold]=useState(false),[focused,focus]=useState(false);
- const items=slots.slice(main?0:6,main?6:16).flatMap(key=>{const ad=readSponsor(options?.[key],main);return ad?.active?[{ad,key}]:[]});
+ const items=slots.slice(main?0:6,main?6:16).flatMap(key=>{const ad=readSponsor(options?.[key],main);return ad?.active && !(main && ad.banner && !rail && !preview) ? [{ad,key}] : []});
  const [wide,setWide]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(min-width:1500px)").matches);
  useEffect(()=>{
    if(!rail)return;
@@ -57,7 +57,7 @@ export function Sponsors({options,main=false,compact=false,preview=false,rail=fa
  {n>count&&<div className="sp-controls">
  <button type="button" aria-label={paused?"광고 자동 전환 시작":"광고 자동 전환 정지"} onClick={()=>pause(!paused)}>{paused?"▶":"Ⅱ"}</button>
  <button type="button" aria-label="다음 광고" onClick={()=>step(x=>(x+count)%n)}>›</button></div>}</div>
- <div className="sp-items">{Array.from({length:count},(_,i)=>{const {ad,key}=items[(i+index)%n]!;return <Unit slot={key} key={key} ad={ad} main={main} preview={preview}/>})}</div>
+ <div className="sp-items">{Array.from({length:count},(_,i)=>{const {ad,key}=items[(i+index)%n]!;return <Unit inline={!rail && !main} slot={key} key={key} ad={ad} main={main} preview={preview}/>})}</div>
  </section>
 }
 const blank:Sponsor={name:"",copy:"",link:"",logo:"",tone:0,active:true};
@@ -114,7 +114,8 @@ export function SponsorEditor({options,save}:{options:Record<string,string>;save
  }
  return <section className="sp-admin">
  <h3>배너 관리</h3>
- <p>왼쪽 메인 1개 · 오른쪽 서브 최대 4개 · 8초마다 교체</p>
+ <p>홈 왼쪽 메인 1개 · 오른쪽 서브 최대 4개 · 8초마다 교체</p>
+ <p>메인 이미지는 홈에만 표시돼요. 대기방에는 서브 이미지를 등록해 주세요.</p>
  <div className="sp-slots">{slots.map((k,i)=><button key={k} disabled={busy} aria-pressed={slot===i} onClick={()=>{pick(i);toggle(false);show("")}}>{i<6?"메인 "+(i+1):"서브 "+(i-5)}<small>{readSponsor(options[k],i<6)?.active?"게시 중":options[k]?"중지":"비어 있음"}</small></button>)}</div>
  <form onChange={()=>show("")} className="sp-form" onSubmit={e=>{e.preventDefault();if(valid&&!busy)void submit(value)}}>
  <FilePicker key={key} busy={busy} lock={lock} label={main?"메인 이미지 · 권장 600 × 1800px":"서브 이미지 · 권장 600 × 420px"} change={data=>{setImage(data);show("");toggle(false)}}/>
